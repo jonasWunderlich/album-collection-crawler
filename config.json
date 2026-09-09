@@ -7,9 +7,14 @@
         "max_album_length": 80
     },
     "urlCrawler": {
-        "musicbrainz": {
-            "enabled": true,
+        "discogs": {
+            "enabled": false,
             "missing_only": false,
+            "full": true
+        },
+        "musicbrainz": {
+            "enabled": false,
+            "missing_only": true,
             "full": false
         },
         "bandcamp": {

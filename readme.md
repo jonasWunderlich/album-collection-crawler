@@ -333,7 +333,7 @@ This script needs to uses the same implementation for normalizing cover file nam
 
 ## Future Development
 
-- if in the log for the album there is a url at ***ALBUM_LINK***, it should be used as a link in the album title on the album name.
+- if in the log for the album there is a url at ***ALBUM_LINK***, it should be used as a link in the album tile on the album name.
 
 ***Add logs after build***
 

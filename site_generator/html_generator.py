@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .navigation import build_nav_html
 from .utils import find_cover_file, get_log_path, load_data_log, sanitize_filename, save_data_log
-from .external_links import fetch_bandcamp_links, fetch_musicbrainz_data, get_wikipedia_from_mb
+from .external_links import fetch_bandcamp_links, fetch_musicbrainz_data, get_wikipedia_from_mb, fetch_discogs_release
 
 def generate_page_html(
     page_type: str,
@@ -32,6 +32,11 @@ def generate_page_html(
     url_crawler_cfg = config.get("urlCrawler", {})
     mb_cfg = url_crawler_cfg.get("musicbrainz", {})
     bc_cfg = url_crawler_cfg.get("bandcamp", {})
+    d_cfg = url_crawler_cfg.get("discogs", {})
+
+    search_discogs = enable_external_crawlers and d_cfg.get("enabled", True)
+    search_discogs_missing = d_cfg.get("missing_only", False)
+    search_discogs_full = d_cfg.get("full", False)
 
     search_mb = enable_external_crawlers and mb_cfg.get("enabled", True)
     search_mb_missing = mb_cfg.get("missing_only", False)
@@ -120,6 +125,7 @@ def generate_page_html(
         video_from_record = album["video"]
         search_text = album["search_text"]
         log_key = album["log_key"]
+        discogs_release_id = album["discogs_release_id"]
 
         if tag_date not in data_log_cache:
             data_log_cache[tag_date] = load_data_log(tag_date, log_dir)
@@ -167,6 +173,21 @@ def generate_page_html(
             links["VIDEO_LINK"] = video_from_record
             data_log[log_key]["links"] = links
 
+        if search_discogs:
+            has_discogs_data = "discogs" in data_log[log_key] and not data_log[log_key]["discogs"].get("not_found", False)
+            needs_discogs_search = search_discogs_full or (search_discogs_missing and not has_discogs_data)
+        
+            if needs_discogs_search:
+                if discogs_release_id:
+                    print(f"Suche Discogs-Daten für ID {discogs_release_id}: {log_key}")
+                    discogs_data = fetch_discogs_release(discogs_release_id)
+                    if not discogs_data:
+                        discogs_data = {"not_found": True}
+                    data_log[log_key]["discogs"] = discogs_data
+                    data_dirty_years.add(tag_date)
+                else:
+                    print(f"Keine Discogs Release ID für {log_key} gefunden. Bitte manuell hinzufügen.")
+
         # MusicBrainz Crawler Check
         mb_entry = data_log[log_key].get("musicbrainz")
         needs_mb_search = False
@@ -181,7 +202,7 @@ def generate_page_html(
         if search_mb:
             if needs_mb_search:
                 print(f"Suche MusicBrainz-Daten für: {log_key}")
-                mb_data = fetch_musicbrainz_data(display_artist, title)
+                mb_data = fetch_musicbrainz_data(artist_raw, title)
                 if not mb_data:
                     mb_data = {"not_found": True}
                 data_log[log_key]["musicbrainz"] = mb_data

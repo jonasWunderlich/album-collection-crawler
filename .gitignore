@@ -4,7 +4,6 @@ archived/
 venv
 .env
 .settings.json
-.sync.ffs_db
 test_*
 
 album_covers/

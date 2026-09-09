@@ -2,9 +2,19 @@ import json
 import time
 import urllib.parse
 import urllib.request
-from typing import Any, Dict
+import os
+from dotenv import load_dotenv
 
-USER_AGENT = "MusicCrawler/1.0 ( https://github.com/yourusername/musiccrawler ; contact@yourdomain.com )"
+load_dotenv()
+
+USER_AGENT = os.getenv(
+    "USER_AGENT", 
+    "MusicCrawler/1.0 (+https://github.com/jonasWunderlich/music_crawler)"
+)
+
+if not USER_AGENT:
+    print("Meldung: Keinen DISCOGS_TOKEN in den Umgebungsvariablen oder der .env gefunden.")
+
 
 def make_mb_request(url, retries=4, backoff_factor=2):
     """
