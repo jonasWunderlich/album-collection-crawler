@@ -5,12 +5,17 @@ venv
 .env
 .settings.json
 test_*
+pyrightconfig.json
+config_user.json
 
 album_covers/
 
 log/
 
-export/thumb/
-export/*.html
+# Export directory
+export/
+!export/assets/
+!export/style-music.css
+!export/robots.txt
 
 library.json

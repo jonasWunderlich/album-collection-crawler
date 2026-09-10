@@ -24,7 +24,7 @@ if not DISCOGS_TOKEN:
 raw_logger = logging.getLogger("discogs_raw")
 raw_logger.setLevel(logging.INFO)
 
-file_handler = logging.FileHandler("discogs_responses.log", encoding="utf-8")
+file_handler = logging.FileHandler("log/discogs_responses.log", encoding="utf-8")
 file_handler.setFormatter(logging.Formatter("%(asctime)s | %(message)s"))
 raw_logger.addHandler(file_handler)
 
