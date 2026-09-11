@@ -57,6 +57,7 @@ def normalize_album(raw: Dict[str, Any]) -> Dict[str, Any]:
         rating_str = "?"
 
     added_date = str(raw.get("addedDate") or "0000-00-00 00:00:00").strip()
+    last_played_date = str(raw.get("lastPlayedDate") or "0000-00-00 00:00:00").strip()
     video = str(raw.get("video") or "").strip()
     if video == "?" or video.lower() == "none" or video.lower() == "null":
         video = ""
@@ -101,6 +102,7 @@ def normalize_album(raw: Dict[str, Any]) -> Dict[str, Any]:
         "rating": rating_str,
         "rating_int": rating_int,
         "addedDate": added_date,
+        "lastPlayedDate": last_played_date,
         "video": video,
         "hidden": hidden,
         "reissue": reissue,

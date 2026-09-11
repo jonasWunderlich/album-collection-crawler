@@ -67,6 +67,7 @@ def sort_records(
     Kriterien:
       - 'rating': Nach Bewertung
       - 'addedDate' / 'added': Nach Hinzugefügt-Datum
+      - 'lastPlayedDate': Nach Zuletzt gespielt-Datum
       - 'releaseYear' / 'year': Nach Erscheinungsjahr
       - 'artist': Nach Sortier-Künstler (erster albumArtist oder artist)
     """
@@ -84,11 +85,19 @@ def sort_records(
             )
         )
 
-    if key in ["addeddate", "added"]:
+    if key in ["addeddate"]:
         is_desc = direction != "asc"
         return sorted(
             records,
             key=lambda x: x["addedDate"],
+            reverse=is_desc
+        )
+
+    if key in ["lastplayeddate", "lastplayed"]:
+        is_desc = direction != "asc"
+        return sorted(
+            records,
+            key=lambda x: x["lastPlayedDate"],
             reverse=is_desc
         )
 

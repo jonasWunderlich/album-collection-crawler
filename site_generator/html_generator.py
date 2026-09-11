@@ -58,9 +58,11 @@ def generate_page_html(
     sort_ui = f"""
     <div class="sort-controls">
         <div class="sort-group">
+            <!--<button class="sort-button" onclick="sortPosters('year', this)">Jahr</button>
+            <button class="sort-button" onclick="sortPosters('artist', this)">Artist</button>-->
             <button class="sort-button" onclick="sortPosters('rating', this)">Bewertung</button>
-            <button class="sort-button" onclick="sortPosters('artist', this)">Artist</button>
             <button class="sort-button" onclick="sortPosters('added', this)">Hinzugefügt</button>
+            <button class="sort-button" onclick="sortPosters('played', this)">Zuletzt Gehört</button>
 {year_button_html}        </div>
         <div class="filter-group">
             <button class="filter-button" data-filter="tino" onclick="toggleFilter('tino', this)">Tino</button>
@@ -107,7 +109,6 @@ def generate_page_html(
         sort_artist = album["sort_artist"]
         artist_raw = album["artist"]
         title = album["title"]
-        rating_str = album["rating"]
         rating_int = album["rating_int"]
         label = album["label"]
         country = album["country"]
@@ -122,6 +123,7 @@ def generate_page_html(
         tino = 1 if album["tino"] else 0
         wire = 1 if album["wire"] else 0
         added = album["addedDate"]
+        played = album["lastPlayedDate"]
         video_from_record = album["video"]
         search_text = album["search_text"]
         log_key = album["log_key"]
@@ -264,6 +266,7 @@ def generate_page_html(
              data-tino="{tino}"
              data-wire="{wire}"
              data-added="{html.escape(added)}"
+             data-played="{html.escape(played)}"
              data-year="{html.escape(tag_date)}">
             {img_html}
             {f'<div class="vinyl-overlay" title="Owned (Vinyl)"></div>' if own else ''}
@@ -309,9 +312,11 @@ def generate_page_html(
         js_criteria = "rating"
     elif sort_key_normalized in ["artist"]:
         js_criteria = "artist"
-    elif sort_key_normalized in ["addeddate", "added"]:
+    elif sort_key_normalized in ["addeddate"]:
         js_criteria = "added"
-    elif sort_key_normalized in ["releaseyear", "year"]:
+    elif sort_key_normalized in ["lastplayeddate"]:
+        js_criteria = "played"
+    elif sort_key_normalized in ["releaseyear"]:
         js_criteria = "year"
     else:
         js_criteria = "rating"
@@ -434,7 +439,7 @@ def generate_page_html(
                 currentSort.direction *= -1;
             }} else {{
                 currentSort.criteria = criteria;
-                currentSort.direction = (criteria === 'rating' || criteria === 'added' || criteria === 'year') ? -1 : 1;
+                currentSort.direction = (criteria === 'rating' || criteria === 'added'  || criteria === 'played' || criteria === 'year') ? -1 : 1;
             }}
             document.querySelectorAll(".sort-button").forEach(b => {{
                 b.classList.remove("active");
