@@ -47,8 +47,34 @@ def make_mb_request(url, retries=4, backoff_factor=2):
     return {}
 
 
-def fetch_musicbrainz_data(artist, album):
-    # Anführungszeichen in Suchbegriffen escapen
+def fetch_musicbrainz_data(artist: str, album: str, barcodes: list = None) -> dict:
+    # 1. Primäre Suche über Barcode(s) aus Discogs-Daten
+    if barcodes:
+        for bc in barcodes:
+            clean_bc = str(bc).strip().replace(" ", "").replace("-", "")
+            if not clean_bc:
+                continue
+            try:
+                barcode_query = urllib.parse.quote(f'barcode:"{clean_bc}"')
+                barcode_url = f"https://musicbrainz.org/ws/2/release/?query={barcode_query}&limit=3&fmt=json"
+                bc_data = make_mb_request(barcode_url)
+                releases = bc_data.get("releases", [])
+                for rel in releases:
+                    group = rel.get("release-group")
+                    group_id = group.get("id") if group else None
+                    if group_id:
+                        print(f" -> MusicBrainz: Treffer via Barcode {clean_bc} ({rel.get('title', album)})")
+                        detail_url = (
+                            f"https://musicbrainz.org/ws/2/release-group/{group_id}"
+                            "?fmt=json&inc=url-rels+ratings+genres+annotation"
+                        )
+                        result = make_mb_request(detail_url)
+                        if result:
+                            return result
+            except Exception as exc:
+                print(f"Warning: Failed to fetch MusicBrainz data by barcode {clean_bc} for {artist} - {album}: {exc}")
+
+    # 2. Fallback: Suche nach Artist & Album-Name
     safe_artist = artist.replace('"', '\\"')
     safe_album = album.replace('"', '\\"')
     

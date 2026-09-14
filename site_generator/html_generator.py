@@ -204,7 +204,9 @@ def generate_page_html(
         if search_mb:
             if needs_mb_search:
                 print(f"Suche MusicBrainz-Daten für: {log_key}")
-                mb_data = fetch_musicbrainz_data(artist_raw, title)
+                discogs_entry = data_log[log_key].get("discogs")
+                barcodes = discogs_entry.get("barcodes", []) if isinstance(discogs_entry, dict) else []
+                mb_data = fetch_musicbrainz_data(artist_raw, title, barcodes=barcodes)
                 if not mb_data:
                     mb_data = {"not_found": True}
                 data_log[log_key]["musicbrainz"] = mb_data
