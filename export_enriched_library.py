@@ -82,9 +82,12 @@ def enrich_album(album_item, crawl_info):
     if urlAlbum and not album_item.get("urlAlbum"):
         album_item["urlAlbum"] = urlAlbum
 
-    urlVideo = links.get("VIDEO_LINK")
-    if urlVideo and not album_item.get("video"):
-        album_item["urlVideo"] = urlVideo
+    linkVideo = links.get("VIDEO_LINK")
+    tagVideo = album_item.get("video")
+    if tagVideo:
+        album_item["urlVideo"] = tagVideo
+    if linkVideo and not tagVideo:
+        album_item["urlVideo"] = linkVideo
 
     mb_release_date = mb_info.get("first-release-date")
     if mb_release_date and not album_item.get("first_release_date"):

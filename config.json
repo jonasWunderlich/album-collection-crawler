@@ -8,13 +8,13 @@
     },
     "urlCrawler": {
         "discogs": {
-            "enabled": false,
+            "enabled": true,
             "missing_only": false,
-            "full": true
+            "full": false
         },
         "musicbrainz": {
-            "enabled": false,
-            "missing_only": true,
+            "enabled": true,
+            "missing_only": false,
             "full": false
         },
         "bandcamp": {

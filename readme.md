@@ -81,7 +81,7 @@ The script tracks enrichment states and override settings inside a persistent JS
 
 #### The resulting JSON structure looks like this
 
-      "Germs - (GI)": {
+    "Germs - (GI)": {
         "links": {
             "ARTIST_LINK": "https://feedingtuberecords.bandcamp.com",
             "ALBUM_LINK": "https://feedingtuberecords.bandcamp.com/track/germs-gi",
@@ -219,6 +219,508 @@ The script tracks enrichment states and override settings inside a persistent JS
                 }
             ],
             "primary-type-id": "f529b476-6e62-324f-b0aa-1f3e33d313fc"
+        },
+        "discogs": {
+            "id": 374364,
+            "master_id": 38300,
+            "master_url": "https://api.discogs.com/masters/38300",
+            "title": "(GI)",
+            "artists": [
+                "Germs"
+            ],
+            "year": 1979,
+            "country": "US",
+            "barcodes": [],
+            "catnos": [],
+            "genres": [
+                "Rock"
+            ],
+            "styles": [
+                "Punk"
+            ],
+            "raw_data": {
+                "id": 374364,
+                "status": "Accepted",
+                "year": 1979,
+                "resource_url": "https://api.discogs.com/releases/374364",
+                "uri": "https://www.discogs.com/release/374364-Germs-GI",
+                "artists": [
+                    {
+                        "name": "Germs",
+                        "anv": "",
+                        "join": "",
+                        "role": "",
+                        "tracks": "",
+                        "id": 257157,
+                        "resource_url": "https://api.discogs.com/artists/257157",
+                        "thumbnail_url": "https://i.discogs.com/xssqapxRD9lse0xhy-y8B9GyQ2tKV1bZNUntkCMczQI/rs:fit/g:sm/q:90/h:313/w:465/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9BLTI1NzE1/Ny0xMzQyNTI3Mjcz/LTQwNDEuanBlZw.jpeg"
+                    }
+                ],
+                "artists_sort": "Germs",
+                "labels": [
+                    {
+                        "name": "Slash",
+                        "catno": "SR-103",
+                        "entity_type": "1",
+                        "entity_type_name": "Label",
+                        "id": 15584,
+                        "resource_url": "https://api.discogs.com/labels/15584",
+                        "thumbnail_url": "https://i.discogs.com/O99AHpMtd9qOEg9GqnlCoUSBQ2vDRAS9Myj8uTuxI4M/rs:fit/g:sm/q:90/h:363/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9MLTE1NTg0/LTE2MTA1NzA1MjYt/NzUyMC5qcGVn.jpeg"
+                    }
+                ],
+                "series": [],
+                "companies": [
+                    {
+                        "name": "Slash Records",
+                        "catno": "",
+                        "entity_type": "13",
+                        "entity_type_name": "Phonographic Copyright (p)",
+                        "id": 2831,
+                        "resource_url": "https://api.discogs.com/labels/2831"
+                    },
+                    {
+                        "name": "Slash Records",
+                        "catno": "",
+                        "entity_type": "14",
+                        "entity_type_name": "Copyright (c)",
+                        "id": 2831,
+                        "resource_url": "https://api.discogs.com/labels/2831"
+                    },
+                    {
+                        "name": "Germs",
+                        "catno": "",
+                        "entity_type": "14",
+                        "entity_type_name": "Copyright (c)",
+                        "id": 518362,
+                        "resource_url": "https://api.discogs.com/labels/518362"
+                    }
+                ],
+                "formats": [
+                    {
+                        "name": "Vinyl",
+                        "qty": "1",
+                        "descriptions": [
+                            "LP",
+                            "Album"
+                        ]
+                    }
+                ],
+                "data_quality": "Needs Vote",
+                "community": {
+                    "have": 1548,
+                    "want": 2787,
+                    "rating": {
+                        "count": 242,
+                        "average": 4.56
+                    },
+                    "submitter": {
+                        "username": "Scrap_Iron",
+                        "resource_url": "https://api.discogs.com/users/Scrap_Iron"
+                    },
+                    "contributors": [
+                        {
+                            "username": "Scrap_Iron",
+                            "resource_url": "https://api.discogs.com/users/Scrap_Iron"
+                        },
+                        {
+                            "username": "Xaman",
+                            "resource_url": "https://api.discogs.com/users/Xaman"
+                        },
+                        {
+                            "username": "ClaudeFranklin",
+                            "resource_url": "https://api.discogs.com/users/ClaudeFranklin"
+                        },
+                        {
+                            "username": "Mister.Marken",
+                            "resource_url": "https://api.discogs.com/users/Mister.Marken"
+                        },
+                        {
+                            "username": "Mop66",
+                            "resource_url": "https://api.discogs.com/users/Mop66"
+                        },
+                        {
+                            "username": "R0SC0E",
+                            "resource_url": "https://api.discogs.com/users/R0SC0E"
+                        },
+                        {
+                            "username": "kwulf",
+                            "resource_url": "https://api.discogs.com/users/kwulf"
+                        },
+                        {
+                            "username": "mr.dna",
+                            "resource_url": "https://api.discogs.com/users/mr.dna"
+                        },
+                        {
+                            "username": "cyclotronic",
+                            "resource_url": "https://api.discogs.com/users/cyclotronic"
+                        },
+                        {
+                            "username": "Eviltoastman",
+                            "resource_url": "https://api.discogs.com/users/Eviltoastman"
+                        },
+                        {
+                            "username": "ryebreadrodeo",
+                            "resource_url": "https://api.discogs.com/users/ryebreadrodeo"
+                        },
+                        {
+                            "username": "IlexWorld",
+                            "resource_url": "https://api.discogs.com/users/IlexWorld"
+                        },
+                        {
+                            "username": "chrisxm",
+                            "resource_url": "https://api.discogs.com/users/chrisxm"
+                        },
+                        {
+                            "username": "guillaume777",
+                            "resource_url": "https://api.discogs.com/users/guillaume777"
+                        },
+                        {
+                            "username": "TReimer",
+                            "resource_url": "https://api.discogs.com/users/TReimer"
+                        },
+                        {
+                            "username": "dotepi78",
+                            "resource_url": "https://api.discogs.com/users/dotepi78"
+                        },
+                        {
+                            "username": "punkhank",
+                            "resource_url": "https://api.discogs.com/users/punkhank"
+                        },
+                        {
+                            "username": "fullcontactrocknroll",
+                            "resource_url": "https://api.discogs.com/users/fullcontactrocknroll"
+                        },
+                        {
+                            "username": "fleshEmutant",
+                            "resource_url": "https://api.discogs.com/users/fleshEmutant"
+                        },
+                        {
+                            "username": "hard2find-hard2kill",
+                            "resource_url": "https://api.discogs.com/users/hard2find-hard2kill"
+                        }
+                    ],
+                    "data_quality": "Needs Vote",
+                    "status": "Accepted"
+                },
+                "format_quantity": 1,
+                "date_added": "2005-01-20T23:11:46-08:00",
+                "date_changed": "2026-06-11T15:54:52-07:00",
+                "num_for_sale": 13,
+                "lowest_price": 137.6,
+                "master_id": 38300,
+                "master_url": "https://api.discogs.com/masters/38300",
+                "title": "(GI)",
+                "country": "US",
+                "released": "1979-10-00",
+                "notes": "First pressing in tip-on sleeve (brown cardboard-colored inside, unlike later ones which are white inside) and with a two-sided lyrics insert instead of a printed inner sleeve.\n\nAll original pressings (1st, 2nd, and probably beyond) have no text along spine of sleeve. The T-shirt insert was not included with the first pressing as several of the T-shirts reference later Slash label releases.  \n\n©1979 Slash Records\n℗1979 Slash Records\nAll songs copyright ©1979 Germs\n\nJ. Ruby Productions, Inc.\n\nTrack B6 Performed Live\n\nThe record has actually no title, as the band's name was changed into Germs (GI). Nonetheless, \"(GI)\" is usually the title this LP is referred to.\n\n\n",
+                "notes_plaintext": "First pressing in tip-on sleeve (brown cardboard-colored inside, unlike later ones which are white inside) and with a two-sided lyrics insert instead of a printed inner sleeve.\n\nAll original pressings (1st, 2nd, and probably beyond) have no text along spine of sleeve. The T-shirt insert was not included with the first pressing as several of the T-shirts reference later Slash label releases.  \n\n©1979 Slash Records\n℗1979 Slash Records\nAll songs copyright ©1979 Germs\n\nJ. Ruby Productions, Inc.\n\nTrack B6 Performed Live\n\nThe record has actually no title, as the band's name was changed into Germs (GI). Nonetheless, \"(GI)\" is usually the title this LP is referred to.\r\n\r\n",
+                "released_formatted": "Oct 1979",
+                "identifiers": [
+                    {
+                        "type": "Matrix / Runout",
+                        "value": "SLASH-A",
+                        "description": "Runout Side A [Etched]"
+                    },
+                    {
+                        "type": "Matrix / Runout",
+                        "value": "SLACH-B",
+                        "description": "Runout Side B [Etched]"
+                    },
+                    {
+                        "type": "Matrix / Runout",
+                        "value": "Matrix / Runout (A-side runout, etched (Alternate)): SLASH A SR-103-A Matrix / Runout (B-side runout, etched (Alternate)): SR-103-B SLACH B"
+                    }
+                ],
+                "videos": [
+                    {
+                        "uri": "https://www.youtube.com/watch?v=hT92a8aH2dA",
+                        "title": "GERMS - (GI) (SR-103 Vinyl Rip)",
+                        "description": "This is a vinyl rip I made of my 1979 SR-103 second pressing of GERMS - (GI), done in 24-bit/192kHz. (Front cover photo is a restoration I made, all other photos are from Discogs)\nhttps://www.discogs.com/release/3365305-Germs-GI\nhttps://archive.org/detail",
+                        "duration": 0,
+                        "embed": true
+                    },
+                    {
+                        "uri": "https://www.youtube.com/watch?v=hT92a8aH2dA",
+                        "title": "GERMS - (GI) (SR-103 Vinyl Rip)",
+                        "description": "This is a vinyl rip I made of my 1979 SR-103 second pressing of GERMS - (GI), done in 24-bit/192kHz. (Front cover photo is a restoration I made, all other photos are from Discogs)\nhttps://www.discogs.com/release/3365305-Germs-GI\nhttps://archive.org/detail",
+                        "duration": 0,
+                        "embed": true
+                    },
+                    {
+                        "uri": "https://www.youtube.com/watch?v=nHrWlWV0sts",
+                        "title": "Germs - (GI) (1979) full album",
+                        "description": "Vinyl, LP, Album, US - 1979\nSlash — SR-103\n1080p\n\n00:00 - - - A1 — What We Do Is Secret (Crash/Pat) . . . (0.41)\n00:49 - - - A2 — Communist Eyes (Crash/Pat) . . . (2.21)\n03:05 - - - A3 — Land Of Treason (Crash/Pat) . . . (1.53)\n05:14 - - - A4 — Richie Dag",
+                        "duration": 0,
+                        "embed": true
+                    },
+                    {
+                        "uri": "https://www.youtube.com/watch?v=5ldLw5W6Yfw",
+                        "title": "GERMS - (GI) [Real Gone Music - RGM 0061]",
+                        "description": "2012 Real Gone Music CD remaster. This is the version used on all streaming platforms. This release has better dynamics and high end clarity than the original pressings, but lacks bass.\n(Disc pictures taken from Discogs)\nhttps://www.discogs.com/release/53",
+                        "duration": 0,
+                        "embed": true
+                    }
+                ],
+                "genres": [
+                    "Rock"
+                ],
+                "styles": [
+                    "Punk"
+                ],
+                "tracklist": [
+                    {
+                        "position": "A1",
+                        "type_": "track",
+                        "title": "What We Do Is Secret",
+                        "duration": "0:41"
+                    },
+                    {
+                        "position": "A2",
+                        "type_": "track",
+                        "title": "Communist Eyes",
+                        "duration": "2:21"
+                    },
+                    {
+                        "position": "A3",
+                        "type_": "track",
+                        "title": "Land Of Treason",
+                        "duration": "2:02"
+                    },
+                    {
+                        "position": "A4",
+                        "type_": "track",
+                        "title": "Richie Dagger's Crime",
+                        "duration": "1:53"
+                    },
+                    {
+                        "position": "A5",
+                        "type_": "track",
+                        "title": "Strange Notes",
+                        "duration": "1:49"
+                    },
+                    {
+                        "position": "A6",
+                        "type_": "track",
+                        "title": "American Leather",
+                        "duration": "1:08"
+                    },
+                    {
+                        "position": "A7",
+                        "type_": "track",
+                        "title": "Lexicon Devil",
+                        "duration": "1:39"
+                    },
+                    {
+                        "position": "A8",
+                        "type_": "track",
+                        "title": "Manimal",
+                        "duration": "2:08"
+                    },
+                    {
+                        "position": "A9",
+                        "type_": "track",
+                        "title": "Our Way",
+                        "duration": "1:54"
+                    },
+                    {
+                        "position": "A10",
+                        "type_": "track",
+                        "title": "We Must Bleed",
+                        "duration": "2:48"
+                    },
+                    {
+                        "position": "B1",
+                        "type_": "track",
+                        "title": "Media Blitz",
+                        "duration": "1:28"
+                    },
+                    {
+                        "position": "B2",
+                        "type_": "track",
+                        "title": "The Other Newest One",
+                        "duration": "2:44"
+                    },
+                    {
+                        "position": "B3",
+                        "type_": "track",
+                        "title": "Let's Pretend",
+                        "duration": "2:27"
+                    },
+                    {
+                        "position": "B4",
+                        "type_": "track",
+                        "title": "Dragon Lady",
+                        "duration": "1:35"
+                    },
+                    {
+                        "position": "B5",
+                        "type_": "track",
+                        "title": "The Slave",
+                        "duration": "0:57"
+                    },
+                    {
+                        "position": "B6",
+                        "type_": "track",
+                        "title": "Shut Down",
+                        "duration": "9:03"
+                    }
+                ],
+                "extraartists": [
+                    {
+                        "name": "Pat Burnette",
+                        "anv": "",
+                        "join": "",
+                        "role": "Engineer",
+                        "tracks": "",
+                        "id": 289809,
+                        "resource_url": "https://api.discogs.com/artists/289809"
+                    },
+                    {
+                        "name": "Darby Crash",
+                        "anv": "Darby",
+                        "join": "",
+                        "role": "Performer",
+                        "tracks": "",
+                        "id": 461101,
+                        "resource_url": "https://api.discogs.com/artists/461101"
+                    },
+                    {
+                        "name": "Don Bolles",
+                        "anv": "Don",
+                        "join": "",
+                        "role": "Performer",
+                        "tracks": "",
+                        "id": 405170,
+                        "resource_url": "https://api.discogs.com/artists/405170"
+                    },
+                    {
+                        "name": "Lorna Doom",
+                        "anv": "Lorna",
+                        "join": "",
+                        "role": "Performer",
+                        "tracks": "",
+                        "id": 461100,
+                        "resource_url": "https://api.discogs.com/artists/461100"
+                    },
+                    {
+                        "name": "Pat Smear",
+                        "anv": "Pat",
+                        "join": "",
+                        "role": "Performer",
+                        "tracks": "",
+                        "id": 251655,
+                        "resource_url": "https://api.discogs.com/artists/251655"
+                    },
+                    {
+                        "name": "Melanie Nissen",
+                        "anv": "",
+                        "join": "",
+                        "role": "Photography By",
+                        "tracks": "",
+                        "id": 633932,
+                        "resource_url": "https://api.discogs.com/artists/633932"
+                    },
+                    {
+                        "name": "Joan Jett",
+                        "anv": "",
+                        "join": "",
+                        "role": "Producer",
+                        "tracks": "",
+                        "id": 283542,
+                        "resource_url": "https://api.discogs.com/artists/283542"
+                    },
+                    {
+                        "name": "Darby Crash",
+                        "anv": "",
+                        "join": "",
+                        "role": "Words By",
+                        "tracks": "",
+                        "id": 461101,
+                        "resource_url": "https://api.discogs.com/artists/461101"
+                    },
+                    {
+                        "name": "Darby Crash",
+                        "anv": "Crash",
+                        "join": "",
+                        "role": "Written-By",
+                        "tracks": "A1 to B5",
+                        "id": 461101,
+                        "resource_url": "https://api.discogs.com/artists/461101"
+                    },
+                    {
+                        "name": "Germs",
+                        "anv": "",
+                        "join": "",
+                        "role": "Written-By",
+                        "tracks": "B6",
+                        "id": 257157,
+                        "resource_url": "https://api.discogs.com/artists/257157"
+                    },
+                    {
+                        "name": "Pat Smear",
+                        "anv": "Pat",
+                        "join": "",
+                        "role": "Written-By",
+                        "tracks": "A1 to A4, A9, B1, B2, B4, B5",
+                        "id": 251655,
+                        "resource_url": "https://api.discogs.com/artists/251655"
+                    }
+                ],
+                "images": [
+                    {
+                        "type": "primary",
+                        "uri": "https://i.discogs.com/WP8N7ln8-YkOnPVMSRlSS4tCfUUcqS-cElAwFeqZDWc/rs:fit/g:sm/q:90/h:600/w:585/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMTcwMTQ4NDY1/LmpwZWc.jpeg",
+                        "resource_url": "https://i.discogs.com/WP8N7ln8-YkOnPVMSRlSS4tCfUUcqS-cElAwFeqZDWc/rs:fit/g:sm/q:90/h:600/w:585/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMTcwMTQ4NDY1/LmpwZWc.jpeg",
+                        "uri150": "https://i.discogs.com/0iI9A3ia6Vbbm9ufZn3F8et_RB-TqogE2vbxEgUstA8/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMTcwMTQ4NDY1/LmpwZWc.jpeg",
+                        "width": 585,
+                        "height": 600
+                    },
+                    {
+                        "type": "secondary",
+                        "uri": "https://i.discogs.com/RPt46BfMGgPZkdxFc8zw3J-JuIEMzQByD_TY9EuwORA/rs:fit/g:sm/q:90/h:593/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMjEyMzM0NDYw/LmpwZWc.jpeg",
+                        "resource_url": "https://i.discogs.com/RPt46BfMGgPZkdxFc8zw3J-JuIEMzQByD_TY9EuwORA/rs:fit/g:sm/q:90/h:593/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMjEyMzM0NDYw/LmpwZWc.jpeg",
+                        "uri150": "https://i.discogs.com/Eq0LX9u0z8OeTjUQtDnVJhq78qwJRSiMhwGD1wz7z1E/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMjEyMzM0NDYw/LmpwZWc.jpeg",
+                        "width": 600,
+                        "height": 593
+                    },
+                    {
+                        "type": "secondary",
+                        "uri": "https://i.discogs.com/eoILjsVINGwtJE5dT-2bZtlgKEROmd__-UHtmjIethY/rs:fit/g:sm/q:90/h:600/w:597/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzE0/LTI5NDUuanBlZw.jpeg",
+                        "resource_url": "https://i.discogs.com/eoILjsVINGwtJE5dT-2bZtlgKEROmd__-UHtmjIethY/rs:fit/g:sm/q:90/h:600/w:597/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzE0/LTI5NDUuanBlZw.jpeg",
+                        "uri150": "https://i.discogs.com/z9XdYjOSQO8iIl_avUTFDUDEvLOip8KlUDwxlVcb9vA/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzE0/LTI5NDUuanBlZw.jpeg",
+                        "width": 597,
+                        "height": 600
+                    },
+                    {
+                        "type": "secondary",
+                        "uri": "https://i.discogs.com/drOojwERh3uZKciNCc2VG4w2vJBROY8ie0O7hNXbcO0/rs:fit/g:sm/q:90/h:598/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzE4/LTk1NDYuanBlZw.jpeg",
+                        "resource_url": "https://i.discogs.com/drOojwERh3uZKciNCc2VG4w2vJBROY8ie0O7hNXbcO0/rs:fit/g:sm/q:90/h:598/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzE4/LTk1NDYuanBlZw.jpeg",
+                        "uri150": "https://i.discogs.com/8Py37Vf8IilC7FOUHCaT_PTqyZ_fP1c5DxfYfYGOxX0/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzE4/LTk1NDYuanBlZw.jpeg",
+                        "width": 600,
+                        "height": 598
+                    },
+                    {
+                        "type": "secondary",
+                        "uri": "https://i.discogs.com/EChiynrlkKiPt-NkS__c4MeyFvqX7jTf7ZsiQPo6lUA/rs:fit/g:sm/q:90/h:600/w:597/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzI5/LTc1OTYuanBlZw.jpeg",
+                        "resource_url": "https://i.discogs.com/EChiynrlkKiPt-NkS__c4MeyFvqX7jTf7ZsiQPo6lUA/rs:fit/g:sm/q:90/h:600/w:597/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzI5/LTc1OTYuanBlZw.jpeg",
+                        "uri150": "https://i.discogs.com/3OZBbjJOoDse0okxCwH7dlLAiAGfT2nURfmOyb--e4k/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzI5/LTc1OTYuanBlZw.jpeg",
+                        "width": 597,
+                        "height": 600
+                    },
+                    {
+                        "type": "secondary",
+                        "uri": "https://i.discogs.com/4JV5Iqm4YHKjMLmJg8X3MlqtRBSa1wPTvu6_2ipGA5A/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzM2/LTExODAuanBlZw.jpeg",
+                        "resource_url": "https://i.discogs.com/4JV5Iqm4YHKjMLmJg8X3MlqtRBSa1wPTvu6_2ipGA5A/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzM2/LTExODAuanBlZw.jpeg",
+                        "uri150": "https://i.discogs.com/iuOomjmHdCrxNnwK1EHjyadCoCKMblAhMoAXoISa2gU/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMzYzMjI5MzM2/LTExODAuanBlZw.jpeg",
+                        "width": 600,
+                        "height": 600
+                    }
+                ],
+                "thumb": "https://i.discogs.com/0iI9A3ia6Vbbm9ufZn3F8et_RB-TqogE2vbxEgUstA8/rs:fit/g:sm/q:40/h:150/w:150/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NDM2/NC0xMTcwMTQ4NDY1/LmpwZWc.jpeg",
+                "estimated_weight": 230,
+                "blocked_from_sale": false,
+                "is_offensive": false
+            }
         }
     },
 
@@ -337,7 +839,6 @@ This script needs to uses the same implementation for normalizing cover file nam
 
 ***Add logs after build***
 
-- all records without Musicbrainz metadata
 - all records without cover art
 
 ***Show More Metadata***
@@ -346,7 +847,6 @@ This script needs to uses the same implementation for normalizing cover file nam
 - Crawl for album credits
 - Crawl for album reviews - then switch through reviews on tile
 - Crawl and embed Links for streaming platforms by Odesli / Songlink Integration
-
 
     [album.link](https://album.link) (Odesli) is a free service that generates a unified landing page containing links to all major streaming platforms using a Spotify URL, Apple Music URL, or ISRC/UPC code.
 

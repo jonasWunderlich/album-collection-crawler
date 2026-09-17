@@ -62,7 +62,7 @@ def generate_page_html(
             <button class="sort-button" onclick="sortPosters('artist', this)">Artist</button>-->
             <button class="sort-button" onclick="sortPosters('rating', this)">Bewertung</button>
             <button class="sort-button" onclick="sortPosters('added', this)">Hinzugefügt</button>
-            <button class="sort-button" onclick="sortPosters('played', this)">Zuletzt Gehört</button>
+            <button class="sort-button" onclick="sortPosters('played', this)">Gehört</button>
 {year_button_html}        </div>
         <div class="filter-group">
             <button class="filter-button" data-filter="tino" onclick="toggleFilter('tino', this)">Tino</button>
