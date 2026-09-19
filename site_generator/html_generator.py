@@ -107,7 +107,7 @@ def generate_page_html(
         tag_date = album["releaseYear"]
         display_artist = album["display_artist"]
         sort_artist = album["sort_artist"]
-        artist_raw = album["artist"]
+        artist_raw = album["artist_raw"]
         title = album["title"]
         rating_int = album["rating_int"]
         label = album["label"]
@@ -160,7 +160,7 @@ def generate_page_html(
 
         if needs_bc_search:
             print(f"Suche Bandcamp-Links für: {log_key}")
-            bc_links = fetch_bandcamp_links(display_artist, title)
+            bc_links = fetch_bandcamp_links(artist_raw, title)
             time.sleep(1)
             existing_links = data_log[log_key].get("links", {})
             if bc_links.get("ALBUM_LINK"):
