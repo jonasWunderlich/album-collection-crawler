@@ -317,88 +317,6 @@ The script tracks enrichment states and override settings inside a persistent JS
                         "username": "Scrap_Iron",
                         "resource_url": "https://api.discogs.com/users/Scrap_Iron"
                     },
-                    "contributors": [
-                        {
-                            "username": "Scrap_Iron",
-                            "resource_url": "https://api.discogs.com/users/Scrap_Iron"
-                        },
-                        {
-                            "username": "Xaman",
-                            "resource_url": "https://api.discogs.com/users/Xaman"
-                        },
-                        {
-                            "username": "ClaudeFranklin",
-                            "resource_url": "https://api.discogs.com/users/ClaudeFranklin"
-                        },
-                        {
-                            "username": "Mister.Marken",
-                            "resource_url": "https://api.discogs.com/users/Mister.Marken"
-                        },
-                        {
-                            "username": "Mop66",
-                            "resource_url": "https://api.discogs.com/users/Mop66"
-                        },
-                        {
-                            "username": "R0SC0E",
-                            "resource_url": "https://api.discogs.com/users/R0SC0E"
-                        },
-                        {
-                            "username": "kwulf",
-                            "resource_url": "https://api.discogs.com/users/kwulf"
-                        },
-                        {
-                            "username": "mr.dna",
-                            "resource_url": "https://api.discogs.com/users/mr.dna"
-                        },
-                        {
-                            "username": "cyclotronic",
-                            "resource_url": "https://api.discogs.com/users/cyclotronic"
-                        },
-                        {
-                            "username": "Eviltoastman",
-                            "resource_url": "https://api.discogs.com/users/Eviltoastman"
-                        },
-                        {
-                            "username": "ryebreadrodeo",
-                            "resource_url": "https://api.discogs.com/users/ryebreadrodeo"
-                        },
-                        {
-                            "username": "IlexWorld",
-                            "resource_url": "https://api.discogs.com/users/IlexWorld"
-                        },
-                        {
-                            "username": "chrisxm",
-                            "resource_url": "https://api.discogs.com/users/chrisxm"
-                        },
-                        {
-                            "username": "guillaume777",
-                            "resource_url": "https://api.discogs.com/users/guillaume777"
-                        },
-                        {
-                            "username": "TReimer",
-                            "resource_url": "https://api.discogs.com/users/TReimer"
-                        },
-                        {
-                            "username": "dotepi78",
-                            "resource_url": "https://api.discogs.com/users/dotepi78"
-                        },
-                        {
-                            "username": "punkhank",
-                            "resource_url": "https://api.discogs.com/users/punkhank"
-                        },
-                        {
-                            "username": "fullcontactrocknroll",
-                            "resource_url": "https://api.discogs.com/users/fullcontactrocknroll"
-                        },
-                        {
-                            "username": "fleshEmutant",
-                            "resource_url": "https://api.discogs.com/users/fleshEmutant"
-                        },
-                        {
-                            "username": "hard2find-hard2kill",
-                            "resource_url": "https://api.discogs.com/users/hard2find-hard2kill"
-                        }
-                    ],
                     "data_quality": "Needs Vote",
                     "status": "Accepted"
                 },
@@ -834,8 +752,6 @@ This script needs to uses the same implementation for normalizing cover file nam
 ---
 
 ## Future Development
-
-- if in the log for the album there is a url at ***ALBUM_LINK***, it should be used as a link in the album tile on the album name.
 
 ***Add logs after build***
 
