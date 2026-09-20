@@ -100,7 +100,71 @@ def main():
     def run_site_generation() -> List[Dict[str, Any]]:
         all_missing: List[Dict[str, Any]] = []
 
-        # --- A: Sonderseiten generieren ---
+        # --- A: Jahres-Seiten generieren (höchstes Jahr zuerst) ---
+        years_cfg = pages_cfg.get("years", {})
+        cur_year_cfg = pages_cfg.get("currentYear", {})
+        if not args.specials_only and args.decade is None and (years_cfg.get("enabled", True) or args.year is not None):
+            target_years = [int(args.year)] if args.year is not None else reversed(all_years)
+
+            for yr in target_years:
+                is_cur_year = (yr == current_calendar_year or yr == 2026)
+                cfg = cur_year_cfg if is_cur_year and cur_year_cfg.get("enabled", True) else years_cfg
+
+                include_hidden = cfg.get("include_hidden", False)
+                sort_key = cfg.get("sort", "addedDate" if is_cur_year else "rating")
+                sort_dir = cfg.get("sort_direction", "desc")
+
+                records = filter_by_year(all_albums, yr, include_hidden=include_hidden)
+                records = sort_records(records, sort_key=sort_key, sort_direction=sort_dir)
+                nav = get_nav_items_for_year(yr, all_years)
+
+                missing = generate_page_html(
+                    page_type="year",
+                    page_title=f"Records in {yr}",
+                    output_path=export_dir / f"{yr}.html",
+                    records=records,
+                    config=config,
+                    nav_items=nav,
+                    menu_links=menu_links,
+                    initial_sort=sort_key,
+                    initial_sort_direction=sort_dir,
+                    show_release_year_sort=False,  # Nicht sichtbar auf Jahres-Seiten!
+                    show_date_label=False,
+                    enable_external_crawlers=not args.no_crawler
+                )
+                all_missing.extend(missing)
+
+        # --- B: Dekaden-Seiten generieren (höchste Dekade zuerst) ---
+        decades_cfg = pages_cfg.get("decades", {})
+        if not args.specials_only and args.year is None and (decades_cfg.get("enabled", True) or args.decade is not None):
+            target_decades = [args.decade] if args.decade is not None else reversed(all_decades)
+            min_rating = decades_cfg.get("minimum_rating", 7)
+            include_hidden = decades_cfg.get("include_hidden", False)
+            sort_key = decades_cfg.get("sort", "rating")
+            sort_dir = decades_cfg.get("sort_direction", "desc")
+
+            for dec in target_decades:
+                records = filter_by_decade(all_albums, dec, minimum_rating=min_rating, include_hidden=include_hidden)
+                records = sort_records(records, sort_key=sort_key, sort_direction=sort_dir)
+                nav = get_nav_items_for_decade(dec, all_decades)
+
+                missing = generate_page_html(
+                    page_type="decade",
+                    page_title=f"{dec} (Rating >= {min_rating})",
+                    output_path=export_dir / f"{dec}.html",
+                    records=records,
+                    config=config,
+                    nav_items=nav,
+                    menu_links=menu_links,
+                    initial_sort=sort_key,
+                    initial_sort_direction=sort_dir,
+                    show_release_year_sort=True,
+                    show_date_label=True,
+                    enable_external_crawlers=not args.no_crawler
+                )
+                all_missing.extend(missing)
+
+        # --- C: Sonderseiten generieren ---
         if args.year is None and args.decade is None:
             # Meine Platten
             owned_cfg = pages_cfg.get("owned", {})
@@ -207,73 +271,6 @@ def main():
                     page_type="special",
                     page_title=title,
                     output_path=export_dir / filename,
-                    records=records,
-                    config=config,
-                    nav_items=nav,
-                    menu_links=menu_links,
-                    initial_sort=sort_key,
-                    initial_sort_direction=sort_dir,
-                    show_release_year_sort=True,
-                    show_date_label=True,
-                    enable_external_crawlers=not args.no_crawler
-                )
-                all_missing.extend(missing)
-
-        if args.specials_only:
-            return all_missing
-
-        # --- B: Jahres-Seiten generieren ---
-        years_cfg = pages_cfg.get("years", {})
-        cur_year_cfg = pages_cfg.get("currentYear", {})
-        if (years_cfg.get("enabled", True) or args.year is not None) and args.decade is None:
-            target_years = [int(args.year)] if args.year is not None else all_years
-
-            for yr in target_years:
-                is_cur_year = (yr == current_calendar_year or yr == 2026)
-                cfg = cur_year_cfg if is_cur_year and cur_year_cfg.get("enabled", True) else years_cfg
-
-                include_hidden = cfg.get("include_hidden", False)
-                sort_key = cfg.get("sort", "addedDate" if is_cur_year else "rating")
-                sort_dir = cfg.get("sort_direction", "desc")
-
-                records = filter_by_year(all_albums, yr, include_hidden=include_hidden)
-                records = sort_records(records, sort_key=sort_key, sort_direction=sort_dir)
-                nav = get_nav_items_for_year(yr, all_years)
-
-                missing = generate_page_html(
-                    page_type="year",
-                    page_title=f"Records in {yr}",
-                    output_path=export_dir / f"{yr}.html",
-                    records=records,
-                    config=config,
-                    nav_items=nav,
-                    menu_links=menu_links,
-                    initial_sort=sort_key,
-                    initial_sort_direction=sort_dir,
-                    show_release_year_sort=False,  # Nicht sichtbar auf Jahres-Seiten!
-                    show_date_label=False,
-                    enable_external_crawlers=not args.no_crawler
-                )
-                all_missing.extend(missing)
-
-        # --- C: Dekaden-Seiten generieren ---
-        decades_cfg = pages_cfg.get("decades", {})
-        if (decades_cfg.get("enabled", True) or args.decade is not None) and args.year is None:
-            target_decades = [args.decade] if args.decade is not None else all_decades
-            min_rating = decades_cfg.get("minimum_rating", 7)
-            include_hidden = decades_cfg.get("include_hidden", False)
-            sort_key = decades_cfg.get("sort", "rating")
-            sort_dir = decades_cfg.get("sort_direction", "desc")
-
-            for dec in target_decades:
-                records = filter_by_decade(all_albums, dec, minimum_rating=min_rating, include_hidden=include_hidden)
-                records = sort_records(records, sort_key=sort_key, sort_direction=sort_dir)
-                nav = get_nav_items_for_decade(dec, all_decades)
-
-                missing = generate_page_html(
-                    page_type="decade",
-                    page_title=f"{dec} (Rating >= {min_rating})",
-                    output_path=export_dir / f"{dec}.html",
                     records=records,
                     config=config,
                     nav_items=nav,
