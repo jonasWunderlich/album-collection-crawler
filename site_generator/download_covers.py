@@ -233,19 +233,20 @@ def parse_music_txt(filepath: Path) -> List[Dict[str, str]]:
 
 # ── Cover-Quellen ─────────────────────────────────────────────────────────────
 
-def try_bandcamp(artist: str, album: str, tag_date: str) -> Optional[bytes]:
-    log_file = get_log_path(tag_date)
-    if not log_file.exists():
-        return None
+def try_bandcamp(artist: str, album: str, tag_date: str, album_link: Optional[str] = None) -> Optional[bytes]:
+    if not album_link:
+        log_file = get_log_path(tag_date)
+        if not log_file.exists():
+            return None
+            
+        try:
+            links = json.loads(log_file.read_text(encoding="utf-8"))
+            key = f"{artist} - {album}"
+            album_link = links.get(key, {}).get("links", {}).get("ALBUM_LINK", "")
+        except Exception as e:
+            log.debug("Fehler beim Laden von links.json: %s", e)
+            return None
         
-    try:
-        links = json.loads(log_file.read_text(encoding="utf-8"))
-    except Exception as e:
-        log.debug("Fehler beim Laden von links.json: %s", e)
-        return None
-        
-    key = f"{artist} - {album}"
-    album_link = links.get(key, {}).get("links", {}).get("ALBUM_LINK", "")
     if not album_link or not album_link.startswith("http"):
         return None
         
@@ -384,7 +385,7 @@ def fuzzy_local_search(artist: str, album: str, search_dirs: List[Path], thresho
     
     return None
 
-def download_cover(album_info: dict, output_dir: Path) -> tuple[bool, Optional[str], Optional[str]]:
+def download_cover(album_info: dict, output_dir: Path, log_data: Optional[dict] = None) -> tuple[bool, Optional[str], Optional[str]]:
     """Gibt (Erfolg, Quelle/Grund, Dateiname) zurück."""
     artist = album_info["artist"]
     album  = album_info["album"]
@@ -429,11 +430,28 @@ def download_cover(album_info: dict, output_dir: Path) -> tuple[bool, Optional[s
             move_to_processed(found_local, PROCESSED_DIR)
             return True, f"Local ({found_local.name})", filename
 
+    # ALBUM_LINK prüfen: Bandcamp-Cover-Suche hängt davon ab, ob ein ALBUM_LINK gefunden wurde / vorhanden ist
+    album_link = (album_info.get("album_link") or "").strip()
+    if not album_link:
+        key = f"{artist} - {album}"
+        if log_data and key in log_data:
+            album_link = (log_data[key].get("links", {}).get("ALBUM_LINK") or "").strip()
+        else:
+            log_file = get_log_path(tag_date)
+            if log_file.exists():
+                try:
+                    data_json = json.loads(log_file.read_text(encoding="utf-8"))
+                    album_link = (data_json.get(key, {}).get("links", {}).get("ALBUM_LINK") or "").strip()
+                except Exception:
+                    pass
+    has_album_link = album_link.startswith("http")
+
     # 3. API Suche (Bestands-Logik)
     def try_all_apis(search_artist: str, search_album: str) -> Optional[tuple[bytes, str]]:
-        # Bandcamp (Best Quality)
-        data = try_bandcamp(search_artist, search_album, tag_date)
-        if data: return data, "Bandcamp"
+        # Bandcamp: nur suchen, wenn ein ALBUM_LINK gefunden wurde / vorhanden ist
+        if has_album_link:
+            data = try_bandcamp(search_artist, search_album, tag_date, album_link=album_link)
+            if data: return data, "Bandcamp"
         # MusicBrainz
         data = try_coverartarchive(search_artist, search_album)
         if data: return data, "Cover Art Archive"
@@ -673,11 +691,14 @@ def download_missing_covers(missing_covers: list, output_dir: Path = ALBUM_COVER
         album = item.get("title") or item.get("album") or item.get("ALBUM")
         label = item.get("label") or item.get("LABEL") or ""
 
+        album_link = item.get("album_link") or ""
+
         album_info = {
             "artist": artist,
             "album": album,
             "label": label,
-            "date": tag_date
+            "date": tag_date,
+            "album_link": album_link
         }
         key = f"{artist} - {album}"
         print(f"Processing cover: {key}")
@@ -686,7 +707,7 @@ def download_missing_covers(missing_covers: list, output_dir: Path = ALBUM_COVER
             log_cache[tag_date] = load_log(tag_date)
         log_data = log_cache[tag_date]
 
-        ok, source, _ = download_cover(album_info, output_dir)
+        ok, source, _ = download_cover(album_info, output_dir, log_data=log_data)
 
         if key in legacy_log:
             del legacy_log[key]
@@ -813,7 +834,7 @@ def main():
         processed_count += 1
         log.info("[%d] Verarbeite: %s (%s)", processed_count, key, tag_date)
         
-        ok, source, _ = download_cover(album_info, ALBUM_COVERS_ORG)
+        ok, source, _ = download_cover(album_info, ALBUM_COVERS_ORG, log_data=log_data)
         
         # Falls im Legacy-Log, übernehmen wir evtl. Infos oder löschen ihn einfach (da er nun im neuen Log ist)
         if key in legacy_log:

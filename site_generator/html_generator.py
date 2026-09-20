@@ -8,6 +8,8 @@ from .navigation import build_nav_html
 from .utils import find_cover_file, get_log_path, load_data_log, sanitize_filename, save_data_log
 from .external_links import fetch_bandcamp_links, fetch_musicbrainz_data, get_wikipedia_from_mb, fetch_discogs_release
 
+_SESSION_SEARCHED_BANDCAMP: Set[str] = set()
+
 def generate_page_html(
     page_type: str,
     page_title: str,
@@ -44,6 +46,7 @@ def generate_page_html(
 
     search_bc = enable_external_crawlers and bc_cfg.get("enabled", True)
     search_bc_missing = bc_cfg.get("missing_only", False)
+    search_bc_full = bc_cfg.get("full", False)
 
     rating_messages = config.get("ratingHoverMesseges") or config.get("ratings") or {}
     custom_replacements = config.get("characterReplacements") or {}
@@ -133,32 +136,26 @@ def generate_page_html(
             data_log_cache[tag_date] = load_data_log(tag_date, log_dir)
         data_log = data_log_cache[tag_date]
 
-        # Prüfen ob Cover vorhanden ist
-        cover_rel_path, cover_found = find_cover_file(
-            display_artist=display_artist,
-            raw_artist=artist_raw,
-            album=title,
-            release_year=tag_date,
-            thumb_dir=thumb_dir,
-            org_dir=org_cover_dir,
-            naming_config=naming_config,
-            custom_replacements=custom_replacements
-        )
-
         if log_key not in data_log:
             data_log[log_key] = {}
 
-        # Bandcamp Crawler Check
+        # 1. Bandcamp Crawler Check (Vollständig entkoppelt von der Albumcover-Suche)
         needs_bc_search = False
-        if search_bc and not cover_found:
-            if "links" not in data_log[log_key]:
-                needs_bc_search = True
-            elif search_bc_missing:
-                links_entry = data_log[log_key].get("links", {})
-                if not links_entry or (not links_entry.get("ALBUM_LINK") and not links_entry.get("ARTIST_LINK")):
+        if search_bc:
+            links_entry = data_log[log_key].get("links", {})
+            existing_album_link = (links_entry.get("ALBUM_LINK") or "").strip()
+            has_album_link = existing_album_link.startswith("http")
+
+            if log_key not in _SESSION_SEARCHED_BANDCAMP:
+                if search_bc_full:
+                    # full=true: erzwingt erneute Suche für alle Alben
+                    needs_bc_search = True
+                elif not has_album_link:
+                    # Standard (sowohl missing_only=true als auch false): nur suchen wenn noch kein ALBUM_LINK vorhanden ist
                     needs_bc_search = True
 
         if needs_bc_search:
+            _SESSION_SEARCHED_BANDCAMP.add(log_key)
             print(f"Suche Bandcamp-Links für: {log_key}")
             bc_links = fetch_bandcamp_links(artist_raw, title)
             time.sleep(1)
@@ -221,16 +218,30 @@ def generate_page_html(
                 data_dirty_years.add(tag_date)
 
         artist_link = links.get("ARTIST_LINK", "")
-        album_link = links.get("ALBUM_LINK", "")
+        album_link = (links.get("ALBUM_LINK") or "").strip()
         video_link = links.get("VIDEO_LINK", "")
         wiki_url = data_log[log_key].get("wikipedia", "")
+
+        # 2. Albumcover-Prüfung / -Suche (Reihenfolge NACH der Bandcamp-Suche)
+        cover_rel_path, cover_found = find_cover_file(
+            display_artist=display_artist,
+            raw_artist=artist_raw,
+            album=title,
+            release_year=tag_date,
+            thumb_dir=thumb_dir,
+            org_dir=org_cover_dir,
+            naming_config=naming_config,
+            custom_replacements=custom_replacements
+        )
 
         # Cover HTML
         if cover_found and cover_rel_path:
             img_html = f'<img src="{cover_rel_path}" alt="{html.escape(title)}" loading="lazy">'
         else:
             img_html = '<div class="no-cover">NO COVER</div>'
-            missing_covers.append(album)
+            album_dict = dict(album)
+            album_dict["album_link"] = album_link
+            missing_covers.append(album_dict)
 
         # Rating Circle
         tooltip_text = rating_messages.get(str(rating_int), "")

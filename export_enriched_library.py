@@ -138,7 +138,7 @@ def main():
     enriched_count = 0
 
     for item in albums:
-        artist = item.get("album_artists") or item.get("artist_raw")
+        artist = item.get("albumArtist") or item.get("artist")
         album_title = item.get("title") or item.get("album")
         release_year = item.get("releaseYear") or item.get("year")
 
