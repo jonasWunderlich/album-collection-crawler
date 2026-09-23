@@ -110,7 +110,7 @@ def generate_page_html(
         tag_date = album["releaseYear"]
         display_artist = album["display_artist"]
         sort_artist = album["sort_artist"]
-        artist_raw = album["artist_raw"]
+        artist_raw = album["artist"]
         title = album["title"]
         rating_int = album["rating_int"]
         label = album["label"]

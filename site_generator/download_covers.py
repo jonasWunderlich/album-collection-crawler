@@ -553,7 +553,7 @@ def process_replacements(library_file: Path = Path("library.json")) -> int:
 
         # 1. Exakter Match auf get_cover_stem
         for item in albums:
-            art = item.get("album_artists") or item.get("artist_raw")
+            art = item.get("albumArtist") or item.get("artist")
             alb = item.get("title") or item.get("album")
             if get_cover_stem(art, alb) == target_stem:
                 matched_album = item
@@ -564,7 +564,7 @@ def process_replacements(library_file: Path = Path("library.json")) -> int:
             best_score = 0
             norm_target = re.sub(r'[\s_\-]+', ' ', target_stem.lower()).strip()
             for item in albums:
-                art = item.get("album_artists") or item.get("artist_raw")
+                art = item.get("albumArtist") or item.get("artist")
                 alb = item.get("title") or item.get("album")
                 stem = get_cover_stem(art, alb)
                 norm_stem = re.sub(r'[\s_\-]+', ' ', stem.lower()).strip()
@@ -577,7 +577,7 @@ def process_replacements(library_file: Path = Path("library.json")) -> int:
                             break
 
         if matched_album:
-            art = matched_album.get("album_artists") or matched_album.get("artist_raw")
+            art = matched_album.get("albumArtist") or matched_album.get("artist")
             alb = matched_album.get("title") or matched_album.get("album")
             tag_date = str(matched_album.get("releaseYear") or matched_album.get("year") or "0000").strip()
             filename = get_cover_filename(art, alb, extension="jpg")

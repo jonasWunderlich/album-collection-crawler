@@ -69,7 +69,7 @@ def sort_records(
       - 'addedDate' / 'added': Nach Hinzugefügt-Datum
       - 'lastPlayedDate': Nach Zuletzt gespielt-Datum
       - 'releaseYear' / 'year': Nach Erscheinungsjahr
-      - 'artist': Nach Sortier-Künstler (erster album_artists-Eintrag oder artist_raw)
+      - 'artist': Nach Sortier-Künstler (erster albumArtist oder artist)
     """
     key = sort_key.lower().strip()
     direction = (sort_direction or "").lower().strip()

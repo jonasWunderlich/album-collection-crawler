@@ -85,8 +85,8 @@ def normalize_album(raw: Dict[str, Any]) -> Dict[str, Any]:
     log_key = f"{display_artist} - {title}"
 
     return {
-        "artist_raw": artist_raw,
-        "album_artists": album_artists,
+        "artist": artist_raw,
+        "albumArtist": album_artists,
         "display_artist": display_artist,
         "sort_artist": sort_artist,
         "title": title,
