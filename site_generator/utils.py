@@ -348,19 +348,7 @@ def find_cover_file(
 
         m_jpg = org_dir / tag_date / f"{modern_stem}.jpg"
         if m_jpg.exists():
-            return f"../album_covers/org/{tag_date}/{modern_stem}.jpg", True
-
-    # 2. Historische Namen (Fallback auf alte Bindestrich-Dateien)
-    for a in artists:
-        l_stem = f"{legacy_sanitize_filename(a)}--{legacy_sanitize_filename(album)}"
-
-        l_webp = thumb_dir / tag_date / f"{l_stem}.webp"
-        if l_webp.exists():
-            return f"thumb/{tag_date}/{l_stem}.webp", True
-
-        l_jpg = org_dir / tag_date / f"{l_stem}.jpg"
-        if l_jpg.exists():
-            return f"../album_covers/org/{tag_date}/{l_stem}.jpg", True
+            return f"../album_covers/org/{tag_date}/{modern_stem}.jpg", False
 
     # Standard-Pfad für den Fall, dass kein Cover existiert
     def_stem = get_cover_stem(

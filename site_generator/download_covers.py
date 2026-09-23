@@ -69,7 +69,6 @@ ALBUM_COVERS_THUMB = Path("export/thumb")
 LISTS_DIR          = Path("lists")
 EXPORT_DIR         = Path("export")
 FUZZY_THRESHOLD    = 90  # Tolerance for fuzzy search (0-100)
-LEGACY_LOG_FILE    = Path("log/legacy/download_status.json")
 
 # ── Logging ──────────────────────────────────────────────────────────────────
 
@@ -677,13 +676,6 @@ def download_missing_covers(missing_covers: list, output_dir: Path = ALBUM_COVER
         process_replacements()
 
     log_cache = {}
-    legacy_log = {}
-    legacy_dirty = False
-    if LEGACY_LOG_FILE.exists():
-        try:
-            legacy_log = json.loads(LEGACY_LOG_FILE.read_text(encoding="utf-8"))
-        except Exception:
-            pass
 
     for item in missing_covers:
         tag_date = str(item.get("releaseYear") or item.get("date") or "0000")
@@ -709,10 +701,6 @@ def download_missing_covers(missing_covers: list, output_dir: Path = ALBUM_COVER
 
         ok, source, _ = download_cover(album_info, output_dir, log_data=log_data)
 
-        if key in legacy_log:
-            del legacy_log[key]
-            legacy_dirty = True
-
         if key not in log_data:
             log_data[key] = {}
         log_data[key]["album_art"] = {
@@ -724,9 +712,6 @@ def download_missing_covers(missing_covers: list, output_dir: Path = ALBUM_COVER
         else:
             log_data[key]["album_art"]["reason"] = source
         save_log(tag_date, log_data)
-
-    if legacy_dirty:
-        LEGACY_LOG_FILE.write_text(json.dumps(legacy_log, indent=2, ensure_ascii=False), encoding="utf-8")
 
 def main():
     parser = argparse.ArgumentParser(description="Cover Downloader & Manager")
@@ -802,15 +787,6 @@ def main():
     success = 0; failed = 0
     log_cache = {}  # Cache für geladene Logs pro Jahr
     
-    # Legacy Log laden
-    legacy_log = {}
-    legacy_dirty = False
-    if LEGACY_LOG_FILE.exists():
-        try:
-            legacy_log = json.loads(LEGACY_LOG_FILE.read_text(encoding="utf-8"))
-        except:
-            pass
-    
     for i, album_info in enumerate(albums, 1):
         if limit > 0 and processed_count >= limit:
             log.info("Limit von %d Verarbeitungen erreicht. Breche ab.", limit)
@@ -835,11 +811,6 @@ def main():
         log.info("[%d] Verarbeite: %s (%s)", processed_count, key, tag_date)
         
         ok, source, _ = download_cover(album_info, ALBUM_COVERS_ORG, log_data=log_data)
-        
-        # Falls im Legacy-Log, übernehmen wir evtl. Infos oder löschen ihn einfach (da er nun im neuen Log ist)
-        if key in legacy_log:
-            del legacy_log[key]
-            legacy_dirty = True
 
         if key not in log_data: log_data[key] = {}
         log_data[key]["album_art"] = {
@@ -855,9 +826,6 @@ def main():
         
         save_log(tag_date, log_data)
     
-    if legacy_dirty:
-        LEGACY_LOG_FILE.write_text(json.dumps(legacy_log, indent=2, ensure_ascii=False), encoding="utf-8")
-
     log.info("─" * 50)
     log.info("Fertig!  Echte Verarbeitungen: %d | Erfolgreich: %d | Fehlgeschlagen: %d", processed_count, success, failed)
     
