@@ -145,12 +145,16 @@ def generate_page_html(
             links_entry = data_log[log_key].get("links", {})
             existing_album_link = (links_entry.get("ALBUM_LINK") or "").strip()
             has_album_link = existing_album_link.startswith("http")
+            has_not_be_found_before = existing_album_link.startswith("not_found")
 
             if log_key not in _SESSION_SEARCHED_BANDCAMP:
                 if search_bc_full:
                     # full=true: erzwingt erneute Suche für alle Alben
                     needs_bc_search = True
-                elif not has_album_link:
+                elif search_bc_missing and (not has_album_link or has_not_be_found_before):
+                    # missing=true: sucht nur wenn kein ALBUM_LINK vorhanden ist
+                    needs_bc_search = True
+                elif not has_album_link and not has_not_be_found_before:
                     # Standard (sowohl missing_only=true als auch false): nur suchen wenn noch kein ALBUM_LINK vorhanden ist
                     needs_bc_search = True
 
@@ -162,6 +166,8 @@ def generate_page_html(
             existing_links = data_log[log_key].get("links", {})
             if bc_links.get("ALBUM_LINK"):
                 existing_links["ALBUM_LINK"] = bc_links["ALBUM_LINK"]
+            else:
+                existing_links["ALBUM_LINK"] = "not_found"
             if bc_links.get("ARTIST_LINK"):
                 existing_links["ARTIST_LINK"] = bc_links["ARTIST_LINK"]
             data_log[log_key]["links"] = existing_links
@@ -296,11 +302,11 @@ def generate_page_html(
                     {f'<div class="bookmark-wire" title="The Wire"></div>' if wire else ''}
                 </div>
                 <div class="album-artist" title="{html.escape(display_artist)}">
-                    {f'<a href="{html.escape(artist_link)}" target="_blank">{html.escape(display_artist)}</a>' if artist_link else html.escape(display_artist)}
+                    <div class="album-artist" title="{html.escape(display_artist)}">{html.escape(display_artist)}</div>
                     {f'<span class="inline-icon" title="Fan/Favorite">❤️</span>' if (fan or favorite) else ''}
                 </div>
                 <div class="album-title" title="{html.escape(title)}">
-                    {f'<a href="{html.escape(album_link)}" target="_blank">{html.escape(title)}</a>' if album_link else html.escape(title)}
+                    {f'<a href="{html.escape(album_link)}" target="_blank">{html.escape(title)}</a>' if album_link and album_link != "not_found" else html.escape(title)}
                     {f'<span class="date-label">({html.escape(tag_date)})</span>' if show_date_label and tag_date else ''}
                     {f'<span class="inline-icon" title="Reissue">↻</span>' if reissue else ''}
                 </div>

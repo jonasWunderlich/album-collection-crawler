@@ -79,7 +79,7 @@ def enrich_album(album_item, crawl_info):
         album_item["urlArtist"] = urlArtist
 
     urlAlbum = links.get("ALBUM_LINK")
-    if urlAlbum and not album_item.get("urlAlbum"):
+    if urlAlbum and not album_item.get("urlAlbum") and urlAlbum != 'not_found':
         album_item["urlAlbum"] = urlAlbum
 
     linkVideo = links.get("VIDEO_LINK")
