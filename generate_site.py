@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """
-generate_site.py - Baut die statische Musik-Webseite aus library.json.
+generate_site.py - Sammelt Daten und Cover für library.json und baut optional die statische Webseite.
 
 Ablauf (jede Phase lässt sich während des Laufs mit [s] überspringen, [q] beendet alles):
-    1. Seiten planen      welche Seiten mit welchen Alben gebaut werden
+    1. Seiten planen      welche Alben in welcher Reihenfolge bearbeitet werden
     2. Alben anreichern   Bandcamp, Discogs, MusicBrainz, Wikipedia -> log/<jahr>.json
-    3. Seiten rendern     HTML nach export/
-    4. Cover laden        fehlende Cover suchen, danach werden die Seiten neu gerendert
+    3. Cover laden        fehlende Cover suchen
+    4. Seiten rendern     HTML nach export/ (nur wenn config.json -> website.enabled oder --website)
 
 Beispiele:
     python generate_site.py
     python generate_site.py --year 2026 --no-crawler
     python generate_site.py --no-covers
+    python generate_site.py --website      # HTML-Seiten bauen, auch wenn sie in config.json aus sind
 """
 
 from musiccrawler.core.platform_guard import ensure_native_arch
@@ -22,13 +23,14 @@ import argparse  # noqa: E402
 import logging  # noqa: E402
 import sys  # noqa: E402
 from pathlib import Path  # noqa: E402
-from typing import Any, Dict, List  # noqa: E402
+from typing import List  # noqa: E402
 
 from musiccrawler.core.album_log import AlbumLogStore  # noqa: E402
 from musiccrawler.core.config import load_config  # noqa: E402
 from musiccrawler.core.library import load_library  # noqa: E402
 from musiccrawler.core.logging_setup import setup_logging  # noqa: E402
 from musiccrawler.covers.download import download_missing_covers  # noqa: E402
+from musiccrawler.covers.finder import find_missing_covers  # noqa: E402
 from musiccrawler.enrich.album import AlbumCrawlSettings, AlbumEnricher  # noqa: E402
 from musiccrawler.enrich.album_phase import enrich_albums  # noqa: E402
 from musiccrawler.website.page import render_page  # noqa: E402
@@ -54,6 +56,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--specials-only", action="store_true", help="Nur Sonderseiten generieren")
     parser.add_argument("--no-crawler", action="store_true", help="Externe URL-Crawler (Bandcamp/Discogs/MusicBrainz) deaktivieren")
     parser.add_argument("--no-covers", action="store_true", help="Fehlende Cover nicht suchen")
+    website = parser.add_mutually_exclusive_group()
+    website.add_argument("--website", dest="website", action="store_true", default=None, help="HTML-Seiten bauen (überschreibt config.json)")
+    website.add_argument("--no-website", dest="website", action="store_false", help="Keine HTML-Seiten bauen (überschreibt config.json)")
     # Ältere Aufrufe funktionieren weiter: Cover werden inzwischen immer gesucht, gefragt wird nicht mehr.
     parser.add_argument("--download-covers", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--no-input", action="store_true", help=argparse.SUPPRESS)
@@ -61,13 +66,11 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def render_all(pages: List[PageSpec], menu_links, config, store: AlbumLogStore, export_dir: Path) -> List[Dict[str, Any]]:
-    """Rendert alle Seiten und gibt die Alben ohne Cover zurück (jedes Album nur einmal)."""
-    missing: Dict[str, Dict[str, Any]] = {}
+def render_all(pages: List[PageSpec], menu_links, config, store: AlbumLogStore, export_dir: Path) -> None:
+    """Rendert alle Seiten nach export_dir."""
+    export_dir.mkdir(parents=True, exist_ok=True)
     for spec in pages:
-        for album in render_page(spec, menu_links, config, store, export_dir):
-            missing.setdefault(album["log_key"].lower().strip(), album)
-    return list(missing.values())
+        render_page(spec, menu_links, config, store, export_dir)
 
 
 def main() -> None:
@@ -91,31 +94,31 @@ def main() -> None:
     # 2. Alben anreichern
     store = AlbumLogStore()
     enricher = AlbumEnricher(AlbumCrawlSettings.from_config(config, crawlers_enabled=not args.no_crawler))
-    phase = enrich_albums(albums_to_enrich(pages), store, enricher)
+    to_enrich = albums_to_enrich(pages)
+    phase = enrich_albums(to_enrich, store, enricher)
     if phase.quit_requested:
         log.info("Lauf beendet. Alle bisher gesammelten Daten sind gespeichert.")
         return
 
-    # 3. Seiten rendern
-    args.export_dir.mkdir(parents=True, exist_ok=True)
-    missing_covers = render_all(pages, menu_links, config, store, args.export_dir)
-
-    log.info("=" * 50)
-    log.info("Webseiten-Generierung abgeschlossen!")
-    if not missing_covers:
+    # 3. Cover laden
+    missing_covers = find_missing_covers([album for album, _ in to_enrich], config, store)
+    if missing_covers:
+        log.info("Es fehlen Cover für %d unterschiedliche Alben.", len(missing_covers))
+    else:
         log.info("Alle benötigten Album-Cover sind vorhanden.")
-        return
+    if missing_covers and not args.no_covers:
+        cover_phase = download_missing_covers(missing_covers)
+        if cover_phase.quit_requested:
+            log.info("Lauf beendet. Alle bisher geladenen Cover sind gespeichert.")
+            return
 
-    # 4. Cover laden und Seiten neu rendern
-    log.info("Es fehlen Cover für %d unterschiedliche Alben.", len(missing_covers))
-    if args.no_covers:
-        return
-
-    cover_phase = download_missing_covers(missing_covers)
-    log.info("Aktualisiere HTML-Dateien mit den neuen Covern...")
-    render_all(pages, menu_links, config, store, args.export_dir)
-    if cover_phase.quit_requested:
-        log.info("Lauf beendet. Alle bisher geladenen Cover sind gespeichert.")
+    # 4. Seiten rendern
+    build_website = args.website if args.website is not None else config.get("website", {}).get("enabled", True)
+    if build_website:
+        render_all(pages, menu_links, config, store, args.export_dir)
+        log.info("Webseiten-Generierung abgeschlossen!")
+    else:
+        log.info("HTML-Seiten übersprungen (config.json -> website.enabled ist false, mit --website trotzdem bauen).")
     log.info("Fertig!")
 
 

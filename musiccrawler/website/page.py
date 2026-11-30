@@ -10,8 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from ..core.album_log import AlbumLogStore
-from ..covers.finder import find_cover_file
-from ..covers.paths import ORIGINALS_DIR, THUMBS_DIR
+from ..covers.finder import find_album_cover
 from .album_card import cover_html, render_album_card
 from .navigation import build_nav_html
 from .page_plan import PageSpec
@@ -104,38 +103,18 @@ def render_page(
     config: Dict[str, Any],
     album_log: AlbumLogStore,
     output_dir: Path,
-) -> List[Dict[str, Any]]:
-    """
-    Schreibt die Seite nach output_dir/spec.filename.
-    Gibt die Alben zurück, für die noch kein Cover vorhanden ist.
-    """
+) -> None:
+    """Schreibt die Seite nach output_dir/spec.filename."""
     rating_messages = config.get("ratingHoverMesseges") or config.get("ratings") or {}
-    custom_replacements = config.get("characterReplacements") or {}
-    naming_config = config.get("naming") or {}
 
     cards: List[str] = []
-    missing_covers: List[Dict[str, Any]] = []
     for album in spec.records:
         entry = album_log.year(album["releaseYear"]).get(album["log_key"], {})
-        links = entry.get("links", {})
-
-        cover_path, cover_found = find_cover_file(
-            display_artist=album["display_artist"],
-            raw_artist=album["artist"],
-            album=album["title"],
-            release_year=album["releaseYear"],
-            thumb_dir=THUMBS_DIR,
-            org_dir=ORIGINALS_DIR,
-            naming_config=naming_config,
-            custom_replacements=custom_replacements,
-        )
-        if not (cover_found and cover_path):
-            missing_covers.append({**album, "album_link": (links.get("ALBUM_LINK") or "").strip()})
-
+        cover_path, cover_found = find_album_cover(album, config)
         cards.append(
             render_album_card(
                 album,
-                links=links,
+                links=entry.get("links", {}),
                 wiki_url=entry.get("wikipedia", ""),
                 img_html=cover_html(album["title"], cover_path, cover_found),
                 rating_tooltip=rating_messages.get(str(album["rating_int"]), ""),
@@ -155,4 +134,3 @@ def render_page(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(page_html, encoding="utf-8")
     log.info("Seite generiert: %s (%d Alben)", output_path.name, len(cards))
-    return missing_covers

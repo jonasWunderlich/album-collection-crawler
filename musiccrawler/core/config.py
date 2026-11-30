@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 
 DEFAULT_CONFIG: Dict[str, Any] = {
     "library_path": "lists/library.json",
+    "website": {"enabled": True},  # HTML-Seiten in export/ bauen
     "characterReplacements": {},
     "naming": {
         "replacements_file": "replacements.json",

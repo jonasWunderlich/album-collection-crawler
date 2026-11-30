@@ -42,3 +42,17 @@ def test_output_matches_snapshot(tmp_path, name, mode, args):
     assert _files(tmp_path) == expected_files
     for rel in expected_files:
         assert (tmp_path / rel).read_text(encoding="utf-8") == (expected_dir / rel).read_text(encoding="utf-8"), rel
+
+
+def test_without_website_collects_same_data(tmp_path):
+    env = {**os.environ, "SNAPSHOT_CRAWLER_MODE": "missing"}
+    subprocess.run(
+        [sys.executable, str(ROOT / "tests/snapshot/run_snapshot.py"), str(ROOT), str(tmp_path), "--no-website"],
+        check=True,
+        env=env,
+        capture_output=True,
+    )
+    assert not (tmp_path / "export").exists()
+    expected_logs = EXPECTED / "missing" / "log"
+    for log_file in expected_logs.glob("*.json"):
+        assert (tmp_path / "log" / log_file.name).read_text(encoding="utf-8") == log_file.read_text(encoding="utf-8")

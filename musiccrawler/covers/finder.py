@@ -1,8 +1,9 @@
 """Sucht das vorhandene Cover eines Albums auf der Platte (ohne Netz)."""
 
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from ..core.album_log import AlbumLogStore
 from ..core.naming import get_cover_stem, load_replacements, with_custom_replacements
 from .paths import ORIGINALS_DIR, THUMBS_DIR
 
@@ -41,3 +42,33 @@ def find_cover_file(
 
     default_stem = get_cover_stem(display_artist, album, naming_config=naming_config, replacements_data=replacements)
     return f"thumb/{year}/{default_stem}.webp", False
+
+
+def find_album_cover(album: Dict[str, Any], config: Dict[str, Any]) -> Tuple[str, bool]:
+    """find_cover_file() für ein normalisiertes Album mit den Namensregeln aus config.json."""
+    return find_cover_file(
+        display_artist=album["display_artist"],
+        raw_artist=album["artist"],
+        album=album["title"],
+        release_year=album["releaseYear"],
+        naming_config=config.get("naming") or {},
+        custom_replacements=config.get("characterReplacements") or {},
+    )
+
+
+def find_missing_covers(albums: Iterable[Dict[str, Any]], config: Dict[str, Any], album_log: AlbumLogStore) -> List[Dict[str, Any]]:
+    """
+    Alle Alben ohne Cover-Thumbnail, jedes nur einmal (gleicher Log-Schlüssel = gleiches Album).
+    Der Bandcamp-Albumlink aus dem Log wird mitgegeben, damit der Download ihn nutzen kann.
+    """
+    missing: Dict[str, Dict[str, Any]] = {}
+    for album in albums:
+        key = album["log_key"].lower().strip()
+        if key in missing:
+            continue
+        cover_path, cover_found = find_album_cover(album, config)
+        if cover_found and cover_path:
+            continue
+        links = album_log.year(album["releaseYear"]).get(album["log_key"], {}).get("links", {})
+        missing[key] = {**album, "album_link": (links.get("ALBUM_LINK") or "").strip()}
+    return list(missing.values())
