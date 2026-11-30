@@ -265,7 +265,7 @@ class EntityEnricher:
             "tags": _names(sorted(raw.get("tags", []), key=lambda t: -t.get("count", 0))),
             "aliases": sorted({a["name"] for a in raw.get("aliases", []) if a.get("name")}),
             "label_code": raw.get("label-code"),
-            "rating": (raw.get("rating") or {}).get("value"),
+            "rating": raw.get("rating") or {},  # {"value": 4.5, "votes-count": 2}, Maßstab 0-5
         }
 
         links = musicbrainz.url_relations(raw)

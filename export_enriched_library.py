@@ -68,7 +68,8 @@ def main() -> None:
     albums = visible_albums(library)
     hidden_count = len(library if isinstance(library, list) else library.get("albums", [])) - len(albums)
 
-    counts = enrich_library(albums, load_crawled_year_data(Path("log")), cfg.get("cover_base_dir", "cover"))
+    crawl_lookup = load_crawled_year_data(Path("log"))
+    counts = enrich_library(albums, crawl_lookup, cfg.get("cover_base_dir", "cover"))
     log.info("-> %d versteckte Alben (hidden: true) komplett entfernt.", hidden_count)
     log.info("-> Für %d Alben wurde die 'urlCover' generiert.", counts["covers"])
     log.info("-> %d Alben wurden mit Crawl-Daten angereichert.", counts["enriched"])
@@ -101,7 +102,7 @@ def main() -> None:
 
     artists_cfg = cfg.get("album_artists", {})
     if artists_cfg.get("enabled", True) and not args.no_album_artists:
-        artists = build_album_artists(albums, image_prefix=entities_cfg.get("dir", "entities") if images_exported else "")
+        artists = build_album_artists(albums, image_prefix=entities_cfg.get("dir", "entities") if images_exported else "", crawl_lookup=crawl_lookup)
         artists_file = out_dir / artists_cfg.get("file", "albumArtists.json")
         log.info("Speichere %d Künstler in '%s'...", len(artists), artists_file)
         write_json(artists_file, artists)

@@ -78,7 +78,8 @@ def test_album_artists_json(tmp_path):
     store.save("albumArtist", "Germs", {
         "ids": {"musicbrainz": "mb1", "wikidata": "Q1", "bandcamp": "https://germs.bandcamp.com/"},
         "musicbrainz": {"type": "Group", "country": "US", "area": "Los Angeles", "begin_area": "Los Angeles",
-                        "life_span": {"begin": "1977", "end": "1980"}, "genres": ["punk"], "tags": ["hardcore"], "aliases": ["The Germs"]},
+                        "life_span": {"begin": "1977", "end": "1980"}, "genres": ["punk"], "tags": ["hardcore"], "aliases": ["The Germs"],
+                        "rating": {"value": 5, "votes-count": 2}},
         "discogs": [{"url": "https://www.discogs.com/artist/257157", "members": [{"name": "Darby Crash"}], "aliases": [], "namevariations": ["Germs"]}],
         "wikidata": {"wikipedia": {"en": "https://en.wikipedia.org/wiki/Germs_(band)"}, "description": {"en": "punk band"}},
         "lastfm": {"tags": ["punk", "la punk"]},
@@ -92,12 +93,25 @@ def test_album_artists_json(tmp_path):
         {"albumArtist": ["Germs", "Darby Crash"], "title": "Live", "rating": "8", "style": ["Hardcore"]},
         {"albumArtist": ["Germs"], "title": "Demo", "rating": "?"},
     ]
-    artists = build_album_artists(albums, EntityStore(tmp_path), image_prefix="entities")
+    logs = {
+        "germs___gi": {"discogs": {"raw_data": {"community": {"rating": {"average": 4.0, "count": 300}}}},
+                       "musicbrainz": {"rating": {"value": 3.0, "votes-count": 4}}},
+        "germsdarbycrash___live": {"discogs": {"raw_data": {"community": {"rating": {"average": 3.0, "count": 100}}}}},
+    }
+    artists = build_album_artists(albums, EntityStore(tmp_path), image_prefix="entities", crawl_lookup=logs)
 
     assert [a["name"] for a in artists] == ["Darby Crash", "Germs"]
     darby, germs = artists
-    assert darby["rating"] == 8.0 and darby["links"] == [] and darby["about"] == []
-    assert germs["rating"] == 8.5 and germs["ratedAlbums"] == 2 and germs["albums"] == 3
+    assert darby["myRating"] == 8.0 and darby["links"] == [] and darby["about"] == []
+    assert darby["communityRatings"] == {"discogs": {"average": 3.0, "votes": 100, "albums": 1}} and darby["communityRating"] == 6.0
+    assert germs["myRating"] == 8.5 and germs["myRatedAlbums"] == 2 and germs["albums"] == 3
+    assert germs["communityRatings"] == {
+        "discogs": {"average": 3.75, "votes": 400, "albums": 2},
+        "musicbrainz": {"average": 3.0, "votes": 4, "albums": 1},
+        "musicbrainzArtist": {"average": 5.0, "votes": 2},
+    }
+    # (3.75*400 + 3*4 + 5*2) / 406 = 3.749 -> 7.5 auf der 10er-Skala
+    assert germs["communityRating"] == 7.5 and germs["communityVotes"] == 406
     assert (germs["type"], germs["founded"], germs["dissolved"], germs["born"]) == ("Group", "1977", "1980", "")
     assert (germs["country"], germs["area"], germs["foundedIn"]) == ("US", "Los Angeles", "Los Angeles")
     assert germs["members"] == ["Darby Crash"] and germs["aliases"] == ["The Germs", "Germs"]
