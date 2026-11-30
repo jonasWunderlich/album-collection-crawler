@@ -34,7 +34,7 @@ from ..core.images import save_webp
 from ..sources import bandcamp, discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
 from .entity_ids import EntityRef, normalize
-from .step_status import StepSwitch, error_status, is_due, result_status, today
+from .step_status import StepSwitch, error_status, is_due, result_status, retry_after_days, today
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ class EntitySettings:
         cfg = config.get("entities", {})
         enabled = crawlers_enabled and cfg.get("enabled", True)
         return cls(
-            steps={name: StepSwitch.from_config(cfg.get(name, {}), enabled) for name in STEPS},
+            steps={name: StepSwitch.from_config(cfg.get(name, {}), enabled, retry_after_days(config)) for name in STEPS},
             types=tuple(cfg.get("types", ("albumArtist", "publisher"))),
             languages=tuple(cfg.get("languages", ("en", "de"))),
             max_images=cfg.get("max_images", 3),

@@ -40,6 +40,7 @@ from musiccrawler.enrich.album_texts import AlbumTextSettings  # noqa: E402
 from musiccrawler.enrich.album_phase import enrich_albums  # noqa: E402
 from musiccrawler.enrich.entity import EntityEnricher, EntitySettings  # noqa: E402
 from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa: E402
+from musiccrawler.enrich.step_status import retry_after_days  # noqa: E402
 from musiccrawler.website.page import render_page  # noqa: E402
 from musiccrawler.website.page_plan import (  # noqa: E402
     PageSpec,
@@ -63,6 +64,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--specials-only", action="store_true", help="Nur Sonderseiten generieren")
     parser.add_argument("--no-crawler", action="store_true", help="Externe URL-Crawler (Bandcamp/Discogs/MusicBrainz) deaktivieren")
     parser.add_argument("--no-covers", action="store_true", help="Fehlende Cover nicht suchen")
+    parser.add_argument("--retry-after", type=int, default=None, metavar="TAGE",
+                        help="Erfolglose Suchen erst nach TAGE wiederholen (überschreibt retryAfterDays, 0 = alle sofort)")
     parser.add_argument("--no-entities", action="store_true", help="Künstler und Labels nicht anreichern")
     website = parser.add_mutually_exclusive_group()
     website.add_argument("--website", dest="website", action="store_true", default=None, help="HTML-Seiten bauen (überschreibt config.json)")
@@ -86,6 +89,8 @@ def main() -> None:
     setup_logging(args.verbose)
 
     config = load_config(args.config)
+    if args.retry_after is not None:
+        config["retryAfterDays"] = args.retry_after
     pages_cfg = config.get("pages", {})
 
     library_path = args.library or Path(config.get("library_path", "lists/library.json"))
@@ -116,7 +121,7 @@ def main() -> None:
     else:
         log.info("Alle benötigten Album-Cover sind vorhanden.")
     if missing_covers and not args.no_covers:
-        cover_phase = download_missing_covers(missing_covers)
+        cover_phase = download_missing_covers(missing_covers, retry_after_days(config))
         if cover_phase.quit_requested:
             log.info("Lauf beendet. Alle bisher geladenen Cover sind gespeichert.")
             return

@@ -13,6 +13,16 @@
         "discogs": {
             "not_found": true
         },
+        "status": {
+            "discogs": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            },
+            "musicbrainz": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            }
+        },
         "musicbrainz": {
             "not_found": true
         },
@@ -22,6 +32,20 @@
         "links": {
             "ALBUM_LINK": "https://joydivision.bandcamp.com/album/unknown-pleasures",
             "ARTIST_LINK": "https://joydivision.bandcamp.com"
+        },
+        "status": {
+            "bandcamp": {
+                "status": "found",
+                "checked": "2026-01-01"
+            },
+            "discogs": {
+                "status": "found",
+                "checked": "2026-01-01"
+            },
+            "musicbrainz": {
+                "status": "found",
+                "checked": "2026-01-01"
+            }
         },
         "discogs": {
             "id": 1111,

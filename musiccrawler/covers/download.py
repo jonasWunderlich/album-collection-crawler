@@ -7,8 +7,13 @@ Reihenfolge pro Album:
   2. album_covers/local         (Fuzzy-Suche)
   3. Bandcamp (nur mit ALBUM_LINK), Cover Art Archive, Last.fm, iTunes
      bei mehreren Künstlern ("A, B") ohne Treffer noch einmal mit dem ersten Künstler
+
+Das Ergebnis steht im Album-Log unter album_art (mit Datum unter "checked"). Alben, für die
+in den letzten retryAfterDays Tagen (config.json, Standard 45) kein Cover gefunden wurde,
+werden übersprungen.
 """
 
+import datetime
 import logging
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -16,6 +21,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from ..core.album_log import load_data_log, save_data_log
 from ..core.naming import get_cover_filename
 from ..core.run_control import Phase
+from ..enrich.step_status import DEFAULT_RETRY_AFTER_DAYS, not_found_recently, today
 from ..sources import bandcamp, coverart, itunes, lastfm
 from .local_files import fuzzy_local_search, process_replacements
 from .paths import FUZZY_THRESHOLD, LOCAL_DIR, MAX_ORIGINAL_WIDTH, ORIGINALS_DIR, PROCESSED_DIR, REPLACEMENTS_DIR, THUMBS_DIR
@@ -104,32 +110,65 @@ def download_cover(album_info: Dict[str, Any], log_data: Optional[dict] = None) 
 
 def record_result(log_data: Dict[str, Any], key: str, ok: bool, source: str) -> None:
     """Vermerkt das Ergebnis im Album-Log unter album_art."""
-    album_art = {"status": "success" if ok else "failed", "timestamp": time.ctime()}
+    album_art = {"status": "success" if ok else "failed", "timestamp": time.ctime(), "checked": today()}
     album_art["source" if ok else "reason"] = source
     log_data.setdefault(key, {})["album_art"] = album_art
 
 
-def download_missing_covers(missing_covers: List[Dict[str, Any]]) -> Phase:
-    """Lädt Cover für eine Liste normalisierter Alben und vermerkt das Ergebnis in den Logs."""
+def _checked_date(album_art: Dict[str, Any]) -> str:
+    """Datum der letzten Suche; ältere Einträge haben nur 'timestamp' im ctime-Format."""
+    if album_art.get("checked"):
+        return album_art["checked"]
+    try:
+        return datetime.datetime.strptime(album_art.get("timestamp", ""), "%a %b %d %H:%M:%S %Y").date().isoformat()
+    except ValueError:
+        return ""
+
+
+def failed_recently(album_art: Dict[str, Any], days: int) -> bool:
+    """Wurde in den letzten `days` Tagen vergeblich nach dem Cover gesucht?"""
+    if not album_art or album_art.get("status") != "failed":
+        return False
+    return not_found_recently({"status": "not_found", "checked": _checked_date(album_art)}, days)
+
+
+def _album_info(item: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "artist": item.get("display_artist") or item.get("artist"),
+        "album": item.get("title") or item.get("album"),
+        "date": str(item.get("releaseYear") or item.get("date") or "0000"),
+        "album_link": item.get("album_link") or "",
+    }
+
+
+def download_missing_covers(missing_covers: List[Dict[str, Any]], retry_after_days: int = DEFAULT_RETRY_AFTER_DAYS) -> Phase:
+    """
+    Lädt Cover für eine Liste normalisierter Alben und vermerkt das Ergebnis in den Logs.
+    retry_after_days: Alben, die in dieser Zeit schon vergeblich gesucht wurden, auslassen (0 = alle versuchen).
+    """
     if REPLACEMENTS_DIR.exists():
         process_replacements()
 
     logs: Dict[str, Dict[str, Any]] = {}
-    with Phase("Cover herunterladen", total=len(missing_covers)) as phase:
-        for item in missing_covers:
+    todo = []
+    for item in missing_covers:
+        info = _album_info(item)
+        log_data = logs.setdefault(info["date"], load_data_log(info["date"]))
+        album_art = log_data.get(f"{info['artist']} - {info['album']}", {}).get("album_art", {})
+        if not failed_recently(album_art, retry_after_days):
+            todo.append(info)
+    if len(todo) < len(missing_covers):
+        log.info("%d Alben übersprungen: in den letzten %d Tagen schon vergeblich gesucht.", len(missing_covers) - len(todo), retry_after_days)
+
+    with Phase("Cover herunterladen", total=len(todo)) as phase:
+        for album_info in todo:
             if phase.stopped:
                 break
-            year = str(item.get("releaseYear") or item.get("date") or "0000")
-            album_info = {
-                "artist": item.get("display_artist") or item.get("artist"),
-                "album": item.get("title") or item.get("album"),
-                "date": year,
-                "album_link": item.get("album_link") or "",
-            }
+            year = album_info["date"]
             key = f"{album_info['artist']} - {album_info['album']}"
             phase.step(key)
 
-            log_data = logs.setdefault(year, load_data_log(year))
+            log_data = logs[year]
             ok, source, _ = download_cover(album_info, log_data=log_data)
             record_result(log_data, key, ok, source)
             save_data_log(year, log_data)

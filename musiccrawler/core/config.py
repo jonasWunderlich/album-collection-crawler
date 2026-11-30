@@ -17,14 +17,15 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "library_path": "lists/library.json",
     "website": {"enabled": True},  # HTML-Seiten in export/ bauen
     "crawlOrder": "addedDate",  # Reihenfolge der Anreicherung: "addedDate" (neueste zuerst) oder "pages"
+    "retryAfterDays": 45,  # erfolglose Suchen (Links, Cover, Texte, Künstler/Labels) erst nach so vielen Tagen wiederholen
     "albumTexts": {
         "enabled": True,
         "languages": ["en", "de"],
         "max_tracks": 40,
-        "wikipedia": {"enabled": True, "full": False, "retry_after_days": 30},
-        "bandcamp": {"enabled": True, "full": False, "retry_after_days": 30},
-        "lyrics": {"enabled": False, "full": False, "retry_after_days": 30},
-        "reviews": {"enabled": True, "full": False, "retry_after_days": 30},
+        "wikipedia": {"enabled": True, "full": False},
+        "bandcamp": {"enabled": True, "full": False},
+        "lyrics": {"enabled": False, "full": False},
+        "reviews": {"enabled": True, "full": False},
     },
     "entities": {
         "enabled": True,
@@ -32,13 +33,13 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "languages": ["en", "de"],
         "max_images": 3,
         "max_albums": 200,
-        "musicbrainz": {"enabled": True, "full": False, "retry_after_days": 60},
-        "discogs": {"enabled": True, "full": False, "retry_after_days": 60},
-        "wikidata": {"enabled": True, "full": False, "retry_after_days": 60},
-        "wikipedia": {"enabled": True, "full": False, "retry_after_days": 60},
-        "lastfm": {"enabled": True, "full": False, "retry_after_days": 60},
-        "bandcamp": {"enabled": True, "full": False, "retry_after_days": 60},
-        "images": {"enabled": True, "full": False, "retry_after_days": 60},
+        "musicbrainz": {"enabled": True, "full": False},
+        "discogs": {"enabled": True, "full": False},
+        "wikidata": {"enabled": True, "full": False},
+        "wikipedia": {"enabled": True, "full": False},
+        "lastfm": {"enabled": True, "full": False},
+        "bandcamp": {"enabled": True, "full": False},
+        "images": {"enabled": True, "full": False},
     },
     "export": {  # export_enriched_library.py
         "resources_dir": "export/app",

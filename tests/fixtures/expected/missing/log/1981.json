@@ -21,11 +21,23 @@
                 }
             ]
         },
+        "status": {
+            "bandcamp": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            }
+        },
         "wikipedia": "https://de.wikipedia.org/wiki/Pink_Flag"
     },
     "Various - Tape 1": {
         "links": {
             "ALBUM_LINK": "not_found"
+        },
+        "status": {
+            "bandcamp": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            }
         },
         "wikipedia": ""
     }

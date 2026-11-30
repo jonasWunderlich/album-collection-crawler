@@ -43,6 +43,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--step", "-s", action="append", choices=STEPS, help="Nur dieser Schritt (mehrfach möglich)")
     parser.add_argument("--force", action="store_true", help="Alles neu abfragen, auch was schon gefunden wurde")
     parser.add_argument("--older-than", type=int, default=0, metavar="TAGE", help="Gefundenes neu abfragen, wenn älter als TAGE")
+    parser.add_argument("--retry-after", type=int, default=None, metavar="TAGE", help="Überschreibt retryAfterDays für diesen Lauf")
     parser.add_argument("--retry-not-found", action="store_true", help="'Nicht gefunden' sofort erneut versuchen")
     parser.add_argument("--no-images", action="store_true", help="Keine Bilder herunterladen")
     parser.add_argument("--limit", type=int, default=0, help="Höchstens so viele Künstler/Labels bearbeiten")
@@ -55,6 +56,8 @@ def main() -> None:
     args = parse_args()
     setup_logging(args.verbose)
     config = load_config(args.config)
+    if args.retry_after is not None:
+        config["retryAfterDays"] = args.retry_after
 
     library_path = args.library or Path(config.get("library_path", "lists/library.json"))
     if not library_path.exists():

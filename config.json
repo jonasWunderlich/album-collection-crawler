@@ -4,14 +4,15 @@
         "enabled": false
     },
     "crawlOrder": "addedDate",
+    "retryAfterDays": 45,
     "albumTexts": {
         "enabled": true,
         "languages": ["en", "de"],
         "max_tracks": 40,
-        "wikipedia": { "enabled": true, "full": false, "retry_after_days": 30 },
-        "bandcamp": { "enabled": true, "full": false, "retry_after_days": 30 },
-        "lyrics": { "enabled": false, "full": false, "retry_after_days": 30 },
-        "reviews": { "enabled": true, "full": false, "retry_after_days": 30 }
+        "wikipedia": { "enabled": true, "full": false },
+        "bandcamp": { "enabled": true, "full": false },
+        "lyrics": { "enabled": false, "full": false },
+        "reviews": { "enabled": true, "full": false }
     },
     "entities": {
         "enabled": true,
@@ -19,13 +20,13 @@
         "languages": ["en", "de"],
         "max_images": 3,
         "max_albums": 200,
-        "musicbrainz": { "enabled": true, "full": false, "retry_after_days": 60 },
-        "discogs": { "enabled": true, "full": false, "retry_after_days": 60 },
-        "wikidata": { "enabled": true, "full": false, "retry_after_days": 60 },
-        "wikipedia": { "enabled": true, "full": false, "retry_after_days": 60 },
-        "lastfm": { "enabled": true, "full": false, "retry_after_days": 60 },
-        "bandcamp": { "enabled": true, "full": false, "retry_after_days": 60 },
-        "images": { "enabled": true, "full": false, "retry_after_days": 60 }
+        "musicbrainz": { "enabled": true, "full": false },
+        "discogs": { "enabled": true, "full": false },
+        "wikidata": { "enabled": true, "full": false },
+        "wikipedia": { "enabled": true, "full": false },
+        "lastfm": { "enabled": true, "full": false },
+        "bandcamp": { "enabled": true, "full": false },
+        "images": { "enabled": true, "full": false }
     },
     "export": {
         "resources_dir": "/Users/za_jonas/repos/hss/Quarkus/src/main/resources",

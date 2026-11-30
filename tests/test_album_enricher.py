@@ -52,3 +52,46 @@ def test_bandcamp_searched_once_per_run(calls):
     enricher.enrich(album, {}, on_year_page=True)
     enricher.enrich(album, {}, on_year_page=True)
     assert calls == ["bandcamp"]
+
+
+def _days_ago(days):
+    import datetime
+
+    return (datetime.date.today() - datetime.timedelta(days=days)).isoformat()
+
+
+def test_not_found_waits_for_retry_after_days(calls):
+    album = normalize_album({"albumArtist": ["A"], "title": "T"})
+    only_bandcamp = dict(discogs={"enabled": False}, musicbrainz={"enabled": False})
+
+    recent = {"links": {"ALBUM_LINK": "not_found"}, "status": {"bandcamp": {"status": "not_found", "checked": _days_ago(10)}}}
+    assert not AlbumEnricher(settings(**only_bandcamp)).enrich(album, recent, on_year_page=True)
+    assert calls == []
+
+    old = {"links": {"ALBUM_LINK": "not_found"}, "status": {"bandcamp": {"status": "not_found", "checked": _days_ago(46)}}}
+    assert AlbumEnricher(settings(**only_bandcamp)).enrich(album, old, on_year_page=True)
+    assert calls == ["bandcamp"] and old["status"]["bandcamp"]["status"] == "found"
+
+
+def test_old_not_found_without_date_gets_todays_date(calls):
+    import datetime
+
+    album = normalize_album({"albumArtist": ["A"], "title": "T"})
+    entry = {"links": {"ALBUM_LINK": "not_found"}, "musicbrainz": {"not_found": True}, "wikipedia": ""}
+    assert AlbumEnricher(settings()).enrich(album, entry, on_year_page=True)  # geändert: Datum nachgetragen
+    assert calls == []
+    today = datetime.date.today().isoformat()
+    assert entry["status"]["bandcamp"] == {"status": "not_found", "checked": today}
+    assert entry["status"]["musicbrainz"] == {"status": "not_found", "checked": today}
+
+
+def test_full_ignores_retry_after_days(calls):
+    album = normalize_album({"albumArtist": ["A"], "title": "T"})
+    entry = {"links": {"ALBUM_LINK": "not_found"}, "status": {"bandcamp": {"status": "not_found", "checked": _days_ago(1)}}}
+    AlbumEnricher(settings(bandcamp={"full": True}, discogs={"enabled": False}, musicbrainz={"enabled": False})).enrich(album, entry, on_year_page=True)
+    assert calls == ["bandcamp"]
+
+
+def test_retry_after_days_from_config():
+    assert AlbumCrawlSettings.from_config({}).retry_after_days == 45
+    assert AlbumCrawlSettings.from_config({"retryAfterDays": 10}).retry_after_days == 10

@@ -8,6 +8,10 @@ Quellen. Jeder Schritt ist eine eigene Methode mit derselben Form:
     2. abfragen und das Ergebnis in den Eintrag schreiben
     3. True zurückgeben, wenn sich der Eintrag geändert hat
 
+Jede Suche wird unter "status.<quelle>" vermerkt ({"status": "found"/"not_found", "checked": Datum}).
+Was nichts gefunden hat, wird erst nach retryAfterDays (config.json, Standard 45) erneut gesucht,
+mit "full" sofort. Ältere Einträge ohne Datum bekommen beim ersten Lauf das heutige Datum.
+
 Schritte in dieser Reihenfolge:
     bandcamp     -> links.ALBUM_LINK / links.ARTIST_LINK
     video        -> links.VIDEO_LINK (aus der library, ohne Abfrage)
@@ -22,6 +26,7 @@ from typing import Any, Dict, Optional, Set
 
 from ..sources import bandcamp, discogs, musicbrainz, wikidata
 from .album_texts import AlbumTextEnricher, AlbumTextSettings
+from .step_status import DEFAULT_RETRY_AFTER_DAYS, not_found_recently, result_status, retry_after_days, today
 
 log = logging.getLogger(__name__)
 
@@ -32,8 +37,8 @@ class SourceSwitch:
     Schalter einer Quelle aus config.json -> urlCrawler.<quelle>.
 
     enabled:       Quelle überhaupt abfragen
-    missing_only:  auch Alben erneut abfragen, bei denen früher nichts gefunden wurde
-    full:          alle Alben erneut abfragen
+    missing_only:  bei Discogs: Alben ohne Daten abfragen (sonst nur mit full)
+    full:          alle Alben erneut abfragen, auch innerhalb von retryAfterDays
     """
 
     enabled: bool
@@ -54,6 +59,7 @@ class AlbumCrawlSettings:
     bandcamp: SourceSwitch
     discogs: SourceSwitch
     musicbrainz: SourceSwitch
+    retry_after_days: int = DEFAULT_RETRY_AFTER_DAYS
 
     @classmethod
     def from_config(cls, config: Dict[str, Any], crawlers_enabled: bool = True) -> "AlbumCrawlSettings":
@@ -62,6 +68,7 @@ class AlbumCrawlSettings:
             bandcamp=SourceSwitch.from_config(url_crawler.get("bandcamp", {}), crawlers_enabled),
             discogs=SourceSwitch.from_config(url_crawler.get("discogs", {}), crawlers_enabled),
             musicbrainz=SourceSwitch.from_config(url_crawler.get("musicbrainz", {}), crawlers_enabled),
+            retry_after_days=retry_after_days(config),
         )
 
 
@@ -72,6 +79,7 @@ class AlbumEnricher:
         self.settings = settings
         self.texts = AlbumTextEnricher(text_settings) if text_settings and text_settings.any_enabled else None
         self._bandcamp_searched: Set[str] = set()  # pro Lauf nur einmal pro Album suchen
+        self._stamped = False  # ob beim aktuellen Album ein fehlendes Suchdatum nachgetragen wurde
 
     def enrich(self, album: Dict[str, Any], entry: Dict[str, Any], on_year_page: bool) -> bool:
         """
@@ -82,13 +90,34 @@ class AlbumEnricher:
         on_year_page:  ob das Album auf einer Jahres-Seite steht (nur dann wird MusicBrainz gesucht)
         Gibt True zurück, wenn neue Daten abgefragt wurden und der Eintrag gespeichert werden sollte.
         """
+        self._stamped = False
         changed = self._bandcamp(album, entry)
         self._video(album, entry)
         changed = self._discogs(album, entry) or changed
         changed = self._musicbrainz(album, entry, on_year_page) or changed
         if self.texts:
             changed = self.texts.enrich(album, entry) or changed
-        return changed
+        return changed or self._stamped
+
+    # ── Wann zuletzt gesucht ──────────────────────────────────────────────
+
+    def _retry_due(self, entry: Dict[str, Any], source: str, full: bool) -> bool:
+        """
+        Soll eine Suche, die früher nichts gefunden hat, wiederholt werden?
+        Ohne Datum (Einträge von vor dieser Regel) zählt der heutige Tag: erst in retryAfterDays wieder.
+        """
+        if full:
+            return True
+        status = entry.get("status", {}).get(source)
+        if not status or not status.get("checked"):
+            entry.setdefault("status", {})[source] = {"status": "not_found", "checked": today()}
+            self._stamped = True  # Datum speichern, sonst gälte beim nächsten Lauf wieder "heute"
+            return False
+        return not not_found_recently(status, self.settings.retry_after_days)
+
+    @staticmethod
+    def _record(entry: Dict[str, Any], source: str, found: bool) -> None:
+        entry.setdefault("status", {})[source] = result_status(found)
 
     # ── Bandcamp ──────────────────────────────────────────────────────────
 
@@ -99,15 +128,12 @@ class AlbumEnricher:
             return False
 
         album_link = (entry.get("links", {}).get("ALBUM_LINK") or "").strip()
-        has_link = album_link.startswith("http")
-        not_found_before = album_link.startswith("not_found")
-
-        if switch.full:
-            needed = True
-        elif switch.missing_only:
-            needed = not has_link or not_found_before
+        if album_link.startswith("http"):
+            needed = switch.full
+        elif album_link.startswith("not_found"):
+            needed = self._retry_due(entry, "bandcamp", switch.full)
         else:
-            needed = not has_link and not not_found_before
+            needed = True
         if not needed:
             return False
 
@@ -120,6 +146,7 @@ class AlbumEnricher:
         if found.get("ARTIST_LINK"):
             links["ARTIST_LINK"] = found["ARTIST_LINK"]
         entry["links"] = links
+        self._record(entry, "bandcamp", bool(found.get("ALBUM_LINK")))
         return True
 
     # ── Video ─────────────────────────────────────────────────────────────
@@ -140,7 +167,13 @@ class AlbumEnricher:
             return False
 
         has_data = "discogs" in entry and not entry["discogs"].get("not_found", False)
-        if not (switch.full or (switch.missing_only and not has_data)):
+        if switch.full:
+            needed = True
+        elif not switch.missing_only or has_data:
+            needed = False
+        else:
+            needed = "discogs" not in entry or self._retry_due(entry, "discogs", False)
+        if not needed:
             return False
 
         release_id = album["discogs_release_id"]
@@ -150,6 +183,7 @@ class AlbumEnricher:
 
         log.info("Suche Discogs-Daten für ID %s: %s", release_id, album["log_key"])
         entry["discogs"] = discogs.fetch_release(release_id) or {"not_found": True}
+        self._record(entry, "discogs", not entry["discogs"].get("not_found"))
         return True
 
     # ── MusicBrainz + Wikipedia ───────────────────────────────────────────
@@ -164,8 +198,10 @@ class AlbumEnricher:
             needed = False
         elif switch.full or "musicbrainz" not in entry:
             needed = True
+        elif not existing or existing.get("not_found"):
+            needed = self._retry_due(entry, "musicbrainz", False)
         else:
-            needed = switch.missing_only and (not existing or existing.get("not_found"))
+            needed = False
 
         if needed:
             log.info("Suche MusicBrainz-Daten für: %s", album["log_key"])
@@ -174,6 +210,7 @@ class AlbumEnricher:
             release_group = musicbrainz.find_release_group(album["artist"], album["title"], barcodes=barcodes)
             entry["musicbrainz"] = release_group or {"not_found": True}
             entry["wikipedia"] = wikidata.wikipedia_url(musicbrainz.wikidata_url(entry["musicbrainz"]))
+            self._record(entry, "musicbrainz", bool(release_group))
             return True
 
         if "wikipedia" not in entry:

@@ -734,7 +734,7 @@ The log entry only keeps the status per step:
 
     "texts": {"wikipedia": {"status": "found", "checked": "2026-11-30"}, "lyrics": {"status": "not_found", ...}}
 
-`not_found` is retried after `retry_after_days`, `error` on the next run, `full: true` refetches every run.
+`not_found` is retried after `retryAfterDays` (see below), `error` on the next run, `full: true` refetches every run.
 Every text carries `source`, `url` and, where known, `license` / `lang`.
 
 Albums are processed newest first (`"crawlOrder": "addedDate"`; `"pages"` keeps the old page order).
@@ -770,7 +770,7 @@ Storage, two letter levels so no folder gets too big (a leading "the-" is ignore
 
 `entity.json` holds `ids`, `musicbrainz`, `discogs`, `wikidata`, `lastfm`, `bandcamp`, `albums`, plus the lists
 `texts` (`source`, `lang`, `title`, `url`, `summary`, `text`, `license`), `images` (`source`, `url`, `license`, `file`)
-and `links`, and `status` per step (same retry rules as the album texts, `retry_after_days` defaults to 60).
+and `links`, and `status` per step (same retry rules as the album texts, see `retryAfterDays` below).
 
     python crawl_entities.py --dry-run --limit 20              # what would run
     python crawl_entities.py --name "Germs" --force           # one artist, everything again
@@ -784,6 +784,26 @@ and `links`, and `status` per step (same retry rules as the album texts, `retry_
 2. If the host has a rate limit, add it to `HOST_MIN_INTERVAL` in `sources/http.py`; pass a `RetryPolicy` for temporary errors.
 3. Add a step method in `musiccrawler/enrich/album.py` and call it from `AlbumEnricher.enrich()`; add a switch under `urlCrawler` in config.json.
 4. Add a test with a saved sample response (see `tests/test_album_enricher.py`).
+
+### Searches that found nothing: retryAfterDays
+
+Every search remembers when it ran and whether it found something, so a new run does not repeat
+the searches of the last run:
+
+| What                          | Where it is stored                                              |
+|-------------------------------|-----------------------------------------------------------------|
+| Bandcamp, Discogs, MusicBrainz | album log entry `status.<source>` = `{"status": "found"/"not_found", "checked": "2026-11-30"}` |
+| Cover                         | album log entry `album_art` (`status`, `checked`)              |
+| Album texts                   | album log entry `texts.<step>`                                  |
+| Artists & labels              | `entity.json` -> `status.<step>`                                |
+
+A search that found nothing is repeated only after `retryAfterDays` days (config.json, default 45).
+Errors (timeouts, ...) are retried on the next run. Old entries without a date get today's date on the next run,
+so they are not all searched again at once. Per source, `full: true` ignores the threshold;
+a single step can override it with its own `retry_after_days`.
+
+    python generate_site.py --retry-after 0      # this run: search again everything that found nothing
+    python crawl_entities.py --retry-after 90
 
 ### Long runs: skip, quit, resume
 
