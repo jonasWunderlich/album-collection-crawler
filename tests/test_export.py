@@ -117,12 +117,14 @@ def test_album_artists_json(tmp_path):
     logs = {
         "germs___gi": {"discogs": {"raw_data": {"community": {"rating": {"average": 4.0, "count": 300}}}},
                        "musicbrainz": {"rating": {"value": 3.0, "votes-count": 4}}},
-        "germsdarbycrash___live": {"discogs": {"raw_data": {"community": {"rating": {"average": 3.0, "count": 100}}}}},
+        "germsdarbycrash___live": {"discogs": {"raw_data": {"community": {"rating": {"average": 3.0, "count": 100}},
+                                                            "artists": [{"name": "Germs", "id": 1}, {"name": "Darby Crash (2)", "id": 42}]}}},
     }
     artists = build_album_artists(albums, EntityStore(tmp_path), image_prefix="entities", crawl_lookup=logs)
 
     assert [a["name"] for a in artists] == ["Darby Crash", "Germs"]
     darby, germs = artists
+    assert darby["discogsId"] == 42 and germs["discogsId"] == 257157
     assert darby["myRating"] == 8.0 and darby["links"] == [] and darby["about"] == []
     assert darby["communityRatings"] == {"discogs": {"average": 3.0, "votes": 100, "albums": 1}} and darby["communityRating"] == 6.0
     assert germs["myRating"] == 8.5 and germs["myRatedAlbums"] == 2 and germs["albums"] == 3

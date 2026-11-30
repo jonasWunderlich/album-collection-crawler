@@ -911,7 +911,7 @@ It is never later than `firstReleaseDate`: if the chosen date is after the first
 `albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
 
     {
-      "name": "Germs", "type": "Group", "realname": "", "members": ["Darby Crash", ...], "memberOf": [],
+      "name": "Germs", "discogsId": 257157, "type": "Group", "realname": "", "members": ["Darby Crash", ...], "memberOf": [],
       "country": "US", "area": "Los Angeles", "foundedIn": "Los Angeles",
       "founded": "1977", "dissolved": "1980", "born": "", "died": "",
       "genres": [...], "styles": [...], "tags": [...], "aliases": [...],
@@ -927,6 +927,8 @@ It is never later than `firstReleaseDate`: if the chosen date is after the first
       "albums": 3
     }
 
+`discogsId` is the Discogs artist ID from the crawled artist data, or else from the Discogs data of the artist's
+albums (credited artist with the same name); `null` if none was found.
 `myRating` is the average of your own album ratings (1-10, albums without a rating don't count).
 `communityRating` is the community average on the same 1-10 scale, weighted by votes, from the Discogs and
 MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rating of the artist;

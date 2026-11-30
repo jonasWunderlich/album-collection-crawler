@@ -6,6 +6,7 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
 
     {
       "name": "Germs",
+      "discogsId": 257157,                 Discogs-Künstler-ID, sonst null
       "type": "Group",                     MusicBrainz: Person, Group, Orchestra, Choir, ...
       "realname": "",                      Discogs, nur bei Personen
       "members": ["Darby Crash", ...],     Discogs (bei Gruppen)
@@ -36,6 +37,7 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
 Künstler ohne gesammelte Daten stehen trotzdem drin (Name, Bewertung, Genres/Styles der Alben).
 """
 
+import re
 import urllib.parse
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -117,6 +119,39 @@ def _links(data: Dict[str, Any]) -> List[Dict[str, str]]:
     ]
 
 
+def _as_id(value: Any) -> Optional[int]:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _discogs_name(name: str) -> str:
+    """Discogs hängt bei Namensgleichheit eine Nummer an: 'Germs (2)' -> 'germs'"""
+    return re.sub(r"\s*\(\d+\)$", "", name or "").strip().lower()
+
+
+def discogs_id(name: str, data: Dict[str, Any], entries: List[Dict[str, Any]]) -> Optional[int]:
+    """
+    Discogs-ID des Künstlers: aus entity.json (ids.discogs, sonst die URL der Discogs-Daten),
+    sonst aus den Discogs-Daten seiner Alben (Künstler mit gleichem Namen).
+    """
+    for value in (data.get("ids") or {}).get("discogs") or []:
+        if _as_id(value):
+            return _as_id(value)
+    for item in data.get("discogs") or []:
+        match = re.search(r"/artist/(\d+)", item.get("url", "")) if isinstance(item, dict) else None
+        if match:
+            return int(match.group(1))
+    wanted = _discogs_name(name)
+    for entry in entries:
+        raw = ((entry or {}).get("discogs") or {}).get("raw_data") or {} if isinstance((entry or {}).get("discogs"), dict) else {}
+        for artist in raw.get("artists") or []:
+            if isinstance(artist, dict) and _discogs_name(artist.get("name", "")) == wanted and _as_id(artist.get("id")):
+                return _as_id(artist.get("id"))
+    return None
+
+
 def _website(data: Dict[str, Any]) -> str:
     for link in data.get("links", []):
         if link.get("type") == "official homepage":
@@ -194,6 +229,7 @@ def build_artist(
     image = next((img for img in data.get("images", []) if img.get("file")), None)
     return {
         "name": name,
+        "discogsId": discogs_id(name, data, entries or []),
         "type": artist_type,
         "disambiguation": mb.get("disambiguation", ""),
         "description": wd.get("description", {}),
