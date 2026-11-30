@@ -1,0 +1,100 @@
+{
+    "Germs - (GI)": {
+        "links": {
+            "ARTIST_LINK": "https://feedingtuberecords.bandcamp.com",
+            "ALBUM_LINK": "https://feedingtuberecords.bandcamp.com/track/germs-gi",
+            "VIDEO_LINK": "https://youtu.be/vGitt-j0Rm8"
+        },
+        "album_art": {
+            "status": "success",
+            "timestamp": "Wed Apr 29 01:23:15 2026",
+            "source": "Local (legacy)"
+        },
+        "discogs": {
+            "not_found": true
+        },
+        "musicbrainz": {
+            "not_found": true
+        },
+        "wikipedia": ""
+    },
+    "Joy Division - Unknown Pleasures": {
+        "links": {
+            "ALBUM_LINK": "https://joydivision.bandcamp.com/album/unknown-pleasures",
+            "ARTIST_LINK": "https://joydivision.bandcamp.com"
+        },
+        "discogs": {
+            "id": 1111,
+            "master_id": 10,
+            "master_url": "https://api.discogs.com/masters/10",
+            "title": "Unknown Pleasures",
+            "artists": [
+                "Joy Division"
+            ],
+            "year": 1979,
+            "country": "UK",
+            "barcodes": [
+                "5012345678900"
+            ],
+            "catnos": [
+                "FACT 10"
+            ],
+            "genres": [
+                "Rock"
+            ],
+            "styles": [
+                "Post-Punk"
+            ],
+            "raw_data": {
+                "id": 1111,
+                "master_id": 10,
+                "master_url": "https://api.discogs.com/masters/10",
+                "title": "Unknown Pleasures",
+                "artists": [
+                    {
+                        "name": "Joy Division",
+                        "id": 1
+                    }
+                ],
+                "labels": [
+                    {
+                        "name": "Factory",
+                        "id": 7
+                    }
+                ],
+                "year": 1979,
+                "country": "UK",
+                "identifiers": [
+                    {
+                        "type": "Barcode",
+                        "value": "5 012345-678900"
+                    },
+                    {
+                        "type": "Cat#",
+                        "value": "FACT 10"
+                    }
+                ],
+                "genres": [
+                    "Rock"
+                ],
+                "styles": [
+                    "Post-Punk"
+                ]
+            }
+        },
+        "musicbrainz": {
+            "id": "rg-jd",
+            "title": "Unknown Pleasures",
+            "first-release-date": "1979-06-15",
+            "relations": [
+                {
+                    "type": "wikidata",
+                    "url": {
+                        "resource": "https://www.wikidata.org/wiki/Q1"
+                    }
+                }
+            ]
+        },
+        "wikipedia": "https://en.wikipedia.org/wiki/Unknown_Pleasures"
+    }
+}

@@ -10,13 +10,7 @@ YEARS_OUTPUT_FILE = "/Users/za_jonas/repos/hss/Quarkus/src/main/resources/releas
 COVER_BASE_DIR = "cover"  # Basis-Ordner für Cover-Pfade (z. B. "cover/1972/artist--album.webp")
 
 
-try:
-    from site_generator.utils import generate_cover_url
-except ImportError:
-    import sys
-    from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).parent))
-    from site_generator.utils import generate_cover_url
+from musiccrawler.core.naming import generate_cover_url
 
 
 def normalize_string(val):

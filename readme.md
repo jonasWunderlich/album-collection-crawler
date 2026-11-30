@@ -683,11 +683,61 @@ The script tracks enrichment states and override settings inside a persistent JS
 
 ---
 
+## Project Structure
+
+    generate_site.py            CLI: plan pages -> enrich albums -> render HTML -> (optional) download covers
+    download_covers.py          CLI: interactive cover download for lists in lists/*.txt
+    export_enriched_library.py  CLI: export library.json + crawled data for the Quarkus app
+
+    musiccrawler/
+      core/       shared basics, no network and no HTML
+                  config.py, library.py (load + normalize library.json), album_log.py (log/<year>.json),
+                  naming.py (slugs, cover file names), run_control.py (skippable phases), logging_setup.py
+      sources/    one module per external source, only "fetch and parse"
+                  http.py (shared client: user agent, rate limit per host, retries),
+                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, coverart.py, lastfm.py, itunes.py
+      enrich/     uses the sources to fill the logs
+                  album.py (one method per step), album_phase.py (runs all albums, saves regularly)
+      covers/     find, download and store cover art (originals + webp thumbnails)
+      website/    builds the HTML pages from library + logs, never touches the network
+                  page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
+    tests/        unit tests + snapshot test (fixed data, simulated network)
+
+Rules that keep it readable:
+
+- `website/` only reads data, `enrich/` uses `sources/`, `sources/` knows nothing about logs or config.
+- Every enrichment step has the same shape: decide whether it has to run, fetch, write into the log entry.
+- All HTTP requests go through `sources/http.py`, so rate limits and retries live in one place.
+
+### Adding a new source
+
+1. Add `musiccrawler/sources/<name>.py` with functions that call `http.fetch_json()` / `http.fetch()` and return parsed data.
+2. If the host has a rate limit, add it to `HOST_MIN_INTERVAL` in `sources/http.py`; pass a `RetryPolicy` for temporary errors.
+3. Add a step method in `musiccrawler/enrich/album.py` and call it from `AlbumEnricher.enrich()`; add a switch under `urlCrawler` in config.json.
+4. Add a test with a saved sample response (see `tests/test_album_enricher.py`).
+
+### Long runs: skip, quit, resume
+
+Every phase (album enrichment, cover download) shows its progress and can be controlled while it runs:
+
+- `s` finishes the current entry and skips the rest of the phase (e.g. go straight to rendering)
+- `q` or `Ctrl+C` saves everything and ends the run, a second `Ctrl+C` aborts immediately
+
+Logs are saved regularly during the phase, so the next run continues where the last one stopped.
+
+### Tests
+
+    pip install -r requirements.txt
+    python -m pytest
+
+`tests/test_snapshot.py` runs `generate_site.py` with the data in `tests/fixtures/` and a simulated network and
+compares every HTML page and log file with the expected output.
+
 ## Scripts
 
 ### generate_site.py
 
-This reads the imported ***library.json*** crawls for metadata and saves this in the folderstructure ***log/{{releaseYear}}/{{artist}}.webp**.
+This reads the imported ***library.json***, crawls for metadata and saves it in ***log/{{releaseYear}}.json***.
 
 Furthermore it saves the found cover artwork first in ***album_covers/org/{{releaseYear}}/{{generatedCoverFilename}}.jpg/png/webp***.
 It is save in the original format but in a smaller size (1200px/1200px).

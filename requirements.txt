@@ -1,0 +1,7 @@
+python-dotenv
+Pillow
+thefuzz
+questionary
+
+# Entwicklung
+pytest

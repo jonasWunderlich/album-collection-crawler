@@ -1,0 +1,7 @@
+{
+    "Wire - Pink Flag": {
+        "links": {"ARTIST_LINK": "", "ALBUM_LINK": "not_found", "VIDEO_LINK": ""},
+        "discogs": {"id": 5555, "barcodes": [], "not_found": false},
+        "musicbrainz": {"id": "mb-wire", "relations": [{"type": "wikidata", "url": {"resource": "https://www.wikidata.org/wiki/Q5"}}]}
+    }
+}
