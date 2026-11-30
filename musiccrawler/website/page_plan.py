@@ -191,10 +191,12 @@ def plan_pages(
     return pages
 
 
-def albums_to_enrich(pages: List[PageSpec]) -> List[tuple]:
+def albums_to_enrich(pages: List[PageSpec], order: str = "pages") -> List[tuple]:
     """
-    Alle Alben der Seiten in Seitenreihenfolge, jedes nur einmal, als
-    (Album, steht_auf_jahres_seite).
+    Alle Alben der Seiten, jedes nur einmal, als (Album, steht_auf_jahres_seite).
+
+    order: "pages"      in Seitenreihenfolge (Jahre absteigend, innerhalb nach Seiten-Sortierung)
+           "addedDate"  zuletzt hinzugefügte Alben zuerst
     """
     seen: Dict[int, int] = {}
     result: List[list] = []
@@ -206,4 +208,6 @@ def albums_to_enrich(pages: List[PageSpec]) -> List[tuple]:
                 result.append([album, page.page_type == "year"])
             elif page.page_type == "year":
                 result[index][1] = True
+    if order == "addedDate":
+        result.sort(key=lambda item: item[0]["addedDate"], reverse=True)
     return [tuple(item) for item in result]

@@ -3,6 +3,16 @@
     "website": {
         "enabled": false
     },
+    "crawlOrder": "addedDate",
+    "albumTexts": {
+        "enabled": true,
+        "languages": ["en", "de"],
+        "max_tracks": 40,
+        "wikipedia": { "enabled": true, "full": false, "retry_after_days": 30 },
+        "bandcamp": { "enabled": true, "full": false, "retry_after_days": 30 },
+        "lyrics": { "enabled": true, "full": false, "retry_after_days": 30 },
+        "reviews": { "enabled": true, "full": false, "retry_after_days": 30 }
+    },
     "naming": {
         "replacements_file": "replacements.json",
         "space_replacement": "_",

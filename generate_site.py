@@ -32,6 +32,7 @@ from musiccrawler.core.logging_setup import setup_logging  # noqa: E402
 from musiccrawler.covers.download import download_missing_covers  # noqa: E402
 from musiccrawler.covers.finder import find_missing_covers  # noqa: E402
 from musiccrawler.enrich.album import AlbumCrawlSettings, AlbumEnricher  # noqa: E402
+from musiccrawler.enrich.album_texts import AlbumTextSettings  # noqa: E402
 from musiccrawler.enrich.album_phase import enrich_albums  # noqa: E402
 from musiccrawler.website.page import render_page  # noqa: E402
 from musiccrawler.website.page_plan import (  # noqa: E402
@@ -93,8 +94,9 @@ def main() -> None:
 
     # 2. Alben anreichern
     store = AlbumLogStore()
-    enricher = AlbumEnricher(AlbumCrawlSettings.from_config(config, crawlers_enabled=not args.no_crawler))
-    to_enrich = albums_to_enrich(pages)
+    crawl = not args.no_crawler
+    enricher = AlbumEnricher(AlbumCrawlSettings.from_config(config, crawl), AlbumTextSettings.from_config(config, crawl))
+    to_enrich = albums_to_enrich(pages, order=config.get("crawlOrder", "addedDate"))
     phase = enrich_albums(to_enrich, store, enricher)
     if phase.quit_requested:
         log.info("Lauf beendet. Alle bisher gesammelten Daten sind gespeichert.")

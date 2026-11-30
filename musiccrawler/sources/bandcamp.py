@@ -84,3 +84,73 @@ def fetch_cover(album_link: str) -> Optional[bytes]:
     image_url = re.sub(r"_\d+\.jpg$", "_10.jpg", match.group(1))  # _10 = höchste Auflösung
     cover = fetch_bytes_or_none(image_url)
     return cover if cover and len(cover) > 5000 else None
+
+
+def _ld_json(html: str) -> Dict:
+    """Liest die strukturierten Daten (schema.org MusicAlbum/MusicRecording) einer Bandcamp-Seite."""
+    match = re.search(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', html, re.DOTALL)
+    if not match:
+        return {}
+    try:
+        return json.loads(match.group(1))
+    except ValueError:
+        return {}
+
+
+def _iso_duration_to_seconds(value: str) -> Optional[int]:
+    """'P00H03M21S' -> 201"""
+    match = re.match(r"P(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?", value or "")
+    if not match or not any(match.groups()):
+        return None
+    hours, minutes, seconds = (float(g or 0) for g in match.groups())
+    return int(hours * 3600 + minutes * 60 + seconds)
+
+
+def _track(item: Dict) -> Dict:
+    recording = item.get("item", item)
+    lyrics = ((recording.get("recordingOf") or {}).get("lyrics") or {}).get("text", "")
+    return {
+        "position": item.get("position"),
+        "title": recording.get("name", ""),
+        "duration": _iso_duration_to_seconds(recording.get("duration", "")),
+        "lyrics": lyrics.strip(),
+    }
+
+
+def parse_album_page(html: str, url: str = "") -> Dict:
+    """
+    Zieht Beschreibung, Credits, Tags, Erscheinungsdatum und Tracks (inkl. Lyrics,
+    falls auf Bandcamp hinterlegt) aus einer Bandcamp-Album- oder Track-Seite.
+    """
+    data = _ld_json(html)
+    if not data:
+        return {}
+
+    tracks_data = (data.get("track") or {}).get("itemListElement") or []
+    if data.get("@type") == "MusicRecording":  # Einzel-Track-Seite
+        tracks_data = [{"position": 1, "item": data}]
+
+    publisher = data.get("publisher") or {}
+    return {
+        "url": url or data.get("@id", ""),
+        "title": data.get("name", ""),
+        "artist": (data.get("byArtist") or {}).get("name", ""),
+        "publisher": publisher.get("name", "") if isinstance(publisher, dict) else "",
+        "about": (data.get("description") or "").strip(),
+        "credits": (data.get("creditText") or "").strip(),
+        "tags": data.get("keywords") or [],
+        "release_date": data.get("datePublished", ""),
+        "image": data.get("image", "") if isinstance(data.get("image"), str) else "",
+        "tracks": [_track(t) for t in tracks_data],
+    }
+
+
+def fetch_album_details(album_link: str) -> Optional[Dict]:
+    """
+    Lädt eine Bandcamp-Albumseite und gibt parse_album_page() zurück.
+    None, wenn die Seite nicht geladen werden konnte oder keine Daten enthält.
+    """
+    if not album_link or not album_link.startswith("http"):
+        return None
+    page = fetch(album_link, timeout=15).body.decode("utf-8", errors="ignore")
+    return parse_album_page(page, album_link) or None
