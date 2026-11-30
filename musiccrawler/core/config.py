@@ -46,6 +46,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "years_file": "releaseYears.json",
         "cover_base_dir": "cover",
         "album_texts": {"enabled": True, "dir": "album-texts"},
+        "album_artists": {"enabled": True, "file": "albumArtists.json"},
         "entities": {"enabled": True, "dir": "entities", "types": ["albumArtist", "publisher"], "texts": "full", "images": True},
     },
     "characterReplacements": {},

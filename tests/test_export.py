@@ -23,6 +23,20 @@ def test_library_export_keeps_old_fields():
     assert albums[0]["urlWikipedia"] == "https://en.wikipedia.org/wiki/GI" and "urlAlbum" not in albums[0]
     assert albums[0]["urlVideo"] == "https://youtu.be/x" and albums[0]["first_release_date"] == "1979-10"
     assert years_and_decades(albums) == {"releaseYears": [1979], "decades": [1970]}
+    assert (albums[0]["release_date"], albums[0]["release_date_source"]) == ("1979-10", "musicbrainz")
+
+
+def test_release_date_prefers_precise_matching_year():
+    from musiccrawler.export.library import release_date
+
+    album = {"releaseYear": "1979"}
+    discogs = lambda released: {"discogs": {"raw_data": {"released": released}}}  # noqa: E731
+    mb = {"musicbrainz": {"first-release-date": "1979-10"}}
+    assert release_date(album, {**mb, **discogs("1979-10-23")}) == {"release_date": "1979-10-23", "release_date_source": "discogs"}
+    assert release_date(album, {**mb, **discogs("1979-00-00")}) == {"release_date": "1979-10", "release_date_source": "musicbrainz"}
+    assert release_date(album, {**mb, **discogs("2012-05-01")}) == {"release_date": "1979-10", "release_date_source": "musicbrainz"}  # Reissue
+    assert release_date(album, {}) == {"release_date": "1979", "release_date_source": "releaseYear"}
+    assert release_date({"releaseYear": ""}, {}) == {}
 
 
 def test_album_texts_are_copied_and_linked(tmp_path):
@@ -65,3 +79,59 @@ def test_entities_export_only_visible_without_status(tmp_path):
     assert entity["texts"] == [{"source": "wikipedia", "lang": "en", "text": "Short."}]
     assert entity["images"][0]["src"] == "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp"
     assert (out / "albumArtist" / "g" / "ge" / "germs" / "images" / "wikipedia-1.webp").read_bytes() == b"webp"
+
+
+def test_album_artists_json(tmp_path):
+    from musiccrawler.export.album_artists import build_album_artists, portal_name
+
+    assert portal_name("https://en.wikipedia.org/wiki/Germs") == "wikipedia"
+    assert portal_name("https://germs.bandcamp.com/") == "bandcamp"
+    assert portal_name("https://www.last.fm/music/Germs") == "lastfm"
+
+    store = EntityStore(tmp_path)
+    store.save("albumArtist", "Germs", {
+        "ids": {"musicbrainz": "mb1", "wikidata": "Q1", "bandcamp": "https://germs.bandcamp.com/"},
+        "musicbrainz": {"type": "Group", "country": "US", "area": "Los Angeles", "begin_area": "Los Angeles",
+                        "life_span": {"begin": "1977", "end": "1980"}, "genres": ["punk"], "tags": ["hardcore"], "aliases": ["The Germs"],
+                        "rating": {"value": 5, "votes-count": 2}},
+        "discogs": [{"url": "https://www.discogs.com/artist/257157", "members": [{"name": "Darby Crash"}], "aliases": [], "namevariations": ["Germs"]}],
+        "wikidata": {"wikipedia": {"en": "https://en.wikipedia.org/wiki/Germs_(band)"}, "description": {"en": "punk band"}},
+        "lastfm": {"tags": ["punk", "la punk"]},
+        "links": [{"source": "musicbrainz", "type": "official homepage", "url": "http://germs.example"}],
+        "texts": [{"source": "wikipedia", "lang": "en", "title": "Germs", "url": "u", "text": "LA punk band.", "license": "CC BY-SA 4.0"}],
+        "images": [{"source": "wikipedia", "url": "https://img/1.jpg", "file": "images/wikipedia-1.webp"}],
+    })
+    store.save_index()
+    albums = [
+        {"albumArtist": ["Germs"], "title": "(GI)", "rating": "9", "genre": ["Rock"], "style": ["Punk"]},
+        {"albumArtist": ["Germs", "Darby Crash"], "title": "Live", "rating": "8", "style": ["Hardcore"]},
+        {"albumArtist": ["Germs"], "title": "Demo", "rating": "?"},
+    ]
+    logs = {
+        "germs___gi": {"discogs": {"raw_data": {"community": {"rating": {"average": 4.0, "count": 300}}}},
+                       "musicbrainz": {"rating": {"value": 3.0, "votes-count": 4}}},
+        "germsdarbycrash___live": {"discogs": {"raw_data": {"community": {"rating": {"average": 3.0, "count": 100}}}}},
+    }
+    artists = build_album_artists(albums, EntityStore(tmp_path), image_prefix="entities", crawl_lookup=logs)
+
+    assert [a["name"] for a in artists] == ["Darby Crash", "Germs"]
+    darby, germs = artists
+    assert darby["myRating"] == 8.0 and darby["links"] == [] and darby["about"] == []
+    assert darby["communityRatings"] == {"discogs": {"average": 3.0, "votes": 100, "albums": 1}} and darby["communityRating"] == 6.0
+    assert germs["myRating"] == 8.5 and germs["myRatedAlbums"] == 2 and germs["albums"] == 3
+    assert germs["communityRatings"] == {
+        "discogs": {"average": 3.75, "votes": 400, "albums": 2},
+        "musicbrainz": {"average": 3.0, "votes": 4, "albums": 1},
+        "musicbrainzArtist": {"average": 5.0, "votes": 2},
+    }
+    # (3.75*400 + 3*4 + 5*2) / 406 = 3.749 -> 7.5 auf der 10er-Skala
+    assert germs["communityRating"] == 7.5 and germs["communityVotes"] == 406
+    assert (germs["type"], germs["founded"], germs["dissolved"], germs["born"]) == ("Group", "1977", "1980", "")
+    assert (germs["country"], germs["area"], germs["foundedIn"]) == ("US", "Los Angeles", "Los Angeles")
+    assert germs["members"] == ["Darby Crash"] and germs["aliases"] == ["The Germs", "Germs"]
+    assert germs["genres"] == ["punk", "Rock"] and germs["styles"] == ["Punk", "Hardcore"]
+    assert germs["tags"] == ["hardcore", "punk", "la punk"]
+    assert germs["website"] == "http://germs.example" and germs["bandcamp"] == "https://germs.bandcamp.com/"
+    assert [link["portal"] for link in germs["links"]] == ["musicbrainz", "discogs", "wikidata", "wikipedia", "bandcamp", "website"]
+    assert germs["about"][0]["portal"] == "wikipedia" and germs["about"][0]["text"] == "LA punk band."
+    assert germs["image"] == "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp"

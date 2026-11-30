@@ -6,6 +6,7 @@ Schreibt in den Ordner config.json -> export.resources_dir:
 
     library.json         alle nicht versteckten Alben mit urlCover, Links aus den Logs und urlTexts
     releaseYears.json    alle Jahre und Jahrzehnte
+    albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
     album-texts/...      Wikipedia, Bandcamp, Kritiken pro Album (aus album_texts/)
     entities/...         Künstler und Labels: index.json pro Attribut + eine Datei pro Eintrag, Bilder
 
@@ -27,6 +28,7 @@ from pathlib import Path
 
 from musiccrawler.core.config import load_config
 from musiccrawler.core.logging_setup import setup_logging
+from musiccrawler.export.album_artists import build_album_artists
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
 from musiccrawler.export.files import write_json
@@ -43,6 +45,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-texts", action="store_true", help="Keine Album-Texte exportieren")
     parser.add_argument("--no-entities", action="store_true", help="Keine Künstler und Labels exportieren")
     parser.add_argument("--entity-texts", choices=TEXT_MODES, default=None, help="Texte der Künstler/Labels: full, summary oder none")
+    parser.add_argument("--no-album-artists", action="store_true", help="Keine albumArtists.json schreiben")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -65,7 +68,8 @@ def main() -> None:
     albums = visible_albums(library)
     hidden_count = len(library if isinstance(library, list) else library.get("albums", [])) - len(albums)
 
-    counts = enrich_library(albums, load_crawled_year_data(Path("log")), cfg.get("cover_base_dir", "cover"))
+    crawl_lookup = load_crawled_year_data(Path("log"))
+    counts = enrich_library(albums, crawl_lookup, cfg.get("cover_base_dir", "cover"))
     log.info("-> %d versteckte Alben (hidden: true) komplett entfernt.", hidden_count)
     log.info("-> Für %d Alben wurde die 'urlCover' generiert.", counts["covers"])
     log.info("-> %d Alben wurden mit Crawl-Daten angereichert.", counts["enriched"])
@@ -77,7 +81,9 @@ def main() -> None:
         log.info("-> %d Alben mit Texten (%d Dateien neu oder geändert) in %s/", result["albums"], result["copied"], texts_dir)
 
     entities_cfg = cfg.get("entities", {})
-    if entities_cfg.get("enabled", True) and not args.no_entities:
+    entities_exported = entities_cfg.get("enabled", True) and not args.no_entities
+    images_exported = entities_exported and entities_cfg.get("images", True) and not args.no_images
+    if entities_exported:
         entities_dir = entities_cfg.get("dir", "entities")
         result = export_entities(
             albums,
@@ -85,7 +91,7 @@ def main() -> None:
             entities_dir,
             types=entities_cfg.get("types", ("albumArtist", "publisher")),
             text_mode=args.entity_texts or entities_cfg.get("texts", "full"),
-            images=entities_cfg.get("images", True) and not args.no_images,
+            images=images_exported,
         )
         log.info("-> %d Künstler/Labels (%d Dateien und %d Bilder neu oder geändert) in %s/", result["entities"], result["written"], result["images"], entities_dir)
 
@@ -93,6 +99,13 @@ def main() -> None:
     library_file = out_dir / cfg.get("library_file", "library.json")
     log.info("Speichere bereinigtes JSON (%d Alben) in '%s'...", len(albums), library_file)
     write_json(library_file, output_data)
+
+    artists_cfg = cfg.get("album_artists", {})
+    if artists_cfg.get("enabled", True) and not args.no_album_artists:
+        artists = build_album_artists(albums, image_prefix=entities_cfg.get("dir", "entities") if images_exported else "", crawl_lookup=crawl_lookup)
+        artists_file = out_dir / artists_cfg.get("file", "albumArtists.json")
+        log.info("Speichere %d Künstler in '%s'...", len(artists), artists_file)
+        write_json(artists_file, artists)
 
     years_file = out_dir / cfg.get("years_file", "releaseYears.json")
     log.info("Speichere Jahre & Jahrzehnte in '%s'...", years_file)

@@ -862,6 +862,7 @@ Builds everything the Quarkus app needs and writes it to `config.json -> export.
 
     library.json                              visible albums (hidden: true removed), enriched as below
     releaseYears.json                         all release years and decades
+    albumArtists.json                         one entry per albumArtist (see below)
     album-texts/1979/g/germs--gi.json         Wikipedia, Bandcamp, reviews of one album (copied from album_texts/)
     entities/albumArtist/index.json           artist name from library.json -> path, album count, image, description, sources
     entities/albumArtist/g/ge/germs/entity.json
@@ -878,8 +879,39 @@ Each album in library.json gets:
         "urlAlbum": "https://feedingtuberecords.bandcamp.com/track/germs-gi",
         "urlVideo": "https://youtu.be/vGitt-j0Rm8",
         "first_release_date": "1979-10",
+        "release_date": "1979-10",
+        "release_date_source": "musicbrainz",
         "urlTexts": "album-texts/1979/g/germs--gi.json"
     },
+
+`release_date` is the most precise date that matches the album's `releaseYear`: MusicBrainz `first-release-date`
+or Discogs `released` (a reissue from another year is ignored). Without a matching date it is the `releaseYear`.
+
+`albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
+
+    {
+      "name": "Germs", "type": "Group", "realname": "", "members": ["Darby Crash", ...], "memberOf": [],
+      "country": "US", "area": "Los Angeles", "foundedIn": "Los Angeles",
+      "founded": "1977", "dissolved": "1980", "born": "", "died": "",
+      "genres": [...], "styles": [...], "tags": [...], "aliases": [...],
+      "website": "...", "bandcamp": "https://germs.bandcamp.com/",
+      "links": [{"portal": "discogs", "url": "..."}, ...],
+      "about": [{"portal": "wikipedia", "lang": "en", "title": "...", "url": "...", "text": "...", "license": "..."}, ...],
+      "image": "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp", "imageUrl": "...",
+      "myRating": 8.5, "myRatedAlbums": 2,
+      "communityRating": 7.5, "communityVotes": 406,
+      "communityRatings": {"discogs": {"average": 3.75, "votes": 400, "albums": 2},
+                           "musicbrainz": {"average": 3.0, "votes": 4, "albums": 1},
+                           "musicbrainzArtist": {"average": 5.0, "votes": 2}},
+      "albums": 3
+    }
+
+`myRating` is the average of your own album ratings (1-10, albums without a rating don't count).
+`communityRating` is the community average on the same 1-10 scale, weighted by votes, from the Discogs and
+MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rating of the artist;
+`communityRatings` shows each source on its original 0-5 scale. Styles and the
+library genres come from the albums, everything else from the crawled sources. Artists without crawled data
+are still listed. Switch off with `--no-album-artists` or `export.album_artists.enabled`.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images

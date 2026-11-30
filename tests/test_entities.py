@@ -189,3 +189,21 @@ def test_error_is_retried_and_cli_overrides(tmp_path, sources, monkeypatch):
     assert refreshed.due_steps(ref, data) == ["musicbrainz"]
     forced = EntityEnricher(EntitySettings.from_config({}).adjusted(full=True), store)
     assert "discogs" in forced.due_steps(ref, data)
+
+
+def test_missing_pillow_is_an_error_not_not_found(tmp_path, sources, monkeypatch):
+    import builtins
+
+    real_import = builtins.__import__
+
+    def no_pil(name, *args, **kwargs):
+        if name == "PIL":
+            raise ImportError("No module named 'PIL'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(module, "fetch_bytes_or_none", lambda url, timeout=15: b"image bytes")
+    monkeypatch.setattr(builtins, "__import__", no_pil)
+    store = EntityStore(tmp_path)
+    EntityEnricher(EntitySettings.from_config({}), store).enrich(EntityRef("albumArtist", "Germs", discogs_ids=[1]))
+    status = store.load("albumArtist", "Germs")["status"]["images"]
+    assert status["status"] == "error" and "Pillow" in status["error"]  # beim nächsten Lauf erneut
