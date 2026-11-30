@@ -11,7 +11,7 @@ Läuft innerhalb der Phase "Alben anreichern" nach den Link-Schritten
 
 Die Texte landen in album_texts/... (core/album_texts.py). Im Log-Eintrag steht
 unter "texts.<schritt>" nur der Status: found, not_found oder error, mit Datum.
-"not_found" wird nach retry_after_days erneut versucht, "error" beim nächsten Lauf.
+"not_found" wird nach retryAfterDays (config.json, Standard 45) erneut versucht, "error" beim nächsten Lauf.
 """
 
 import logging
@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ..core.album_texts import load_texts, save_texts
 from ..sources import bandcamp, lrclib, musicbrainz, reviews, wikidata, wikipedia
-from .step_status import StepSwitch, error_status, is_due, result_status
+from .step_status import StepSwitch, error_status, is_due, result_status, retry_after_days
 
 log = logging.getLogger(__name__)
 
@@ -40,7 +40,10 @@ class AlbumTextSettings:
     def from_config(cls, config: Dict[str, Any], crawlers_enabled: bool = True) -> "AlbumTextSettings":
         cfg = config.get("albumTexts", {})
         return cls(
-            steps={name: StepSwitch.from_config(cfg.get(name, {}), crawlers_enabled and cfg.get("enabled", True)) for name in STEPS},
+            steps={
+                name: StepSwitch.from_config(cfg.get(name, {}), crawlers_enabled and cfg.get("enabled", True), retry_after_days(config))
+                for name in STEPS
+            },
             languages=tuple(cfg.get("languages", ("en", "de"))),
             max_tracks=cfg.get("max_tracks", 40),
         )

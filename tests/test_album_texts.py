@@ -76,7 +76,7 @@ def test_found_steps_are_not_repeated(album, entry, sources):
 
 def test_not_found_is_retried_after_waiting(album, entry, sources):
     calls, _ = sources
-    old = (datetime.date.today() - datetime.timedelta(days=31)).isoformat()
+    old = (datetime.date.today() - datetime.timedelta(days=46)).isoformat()
     recent = datetime.date.today().isoformat()
     entry["texts"] = {
         "wikipedia": {"status": "not_found", "checked": old},

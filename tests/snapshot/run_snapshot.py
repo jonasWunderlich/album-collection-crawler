@@ -21,6 +21,17 @@ HERE = Path(__file__).resolve().parent
 FIXTURES = HERE.parent / "fixtures"
 
 
+def _fix_today(date: str) -> None:
+    """Setzt das Datum, das die Anreicherung als "heute" in die Logs schreibt (falls es die Funktion gibt)."""
+    try:
+        from musiccrawler.enrich import album, step_status
+    except ImportError:
+        return
+    step_status.today = lambda: date
+    if hasattr(album, "today"):
+        album.today = lambda: date
+
+
 def run(repo: Path, out_dir: Path, extra_args=()) -> None:
     sys.path.insert(0, str(HERE))
     import fake_network
@@ -49,6 +60,7 @@ def run(repo: Path, out_dir: Path, extra_args=()) -> None:
 
     os.chdir(work)
     sys.path.insert(0, str(repo))
+    _fix_today("2026-01-01")  # Suchdaten im Log sollen bei jedem Lauf gleich sein
     sys.argv = ["generate_site.py", "--no-covers", *extra_args]
     import generate_site
     generate_site.main()

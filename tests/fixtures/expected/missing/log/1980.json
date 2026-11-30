@@ -3,6 +3,16 @@
         "links": {
             "ALBUM_LINK": "not_found"
         },
+        "status": {
+            "bandcamp": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            },
+            "musicbrainz": {
+                "status": "found",
+                "checked": "2026-01-01"
+            }
+        },
         "musicbrainz": {
             "id": "rg-fall",
             "title": "Grotesque",
@@ -13,6 +23,20 @@
     "!!! - Louden Up Now": {
         "links": {
             "ALBUM_LINK": "not_found"
+        },
+        "status": {
+            "bandcamp": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            },
+            "discogs": {
+                "status": "found",
+                "checked": "2026-01-01"
+            },
+            "musicbrainz": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            }
         },
         "discogs": {
             "id": 4444,
@@ -47,6 +71,16 @@
     "Björk, Arca - Vulnicura: Strings & Things": {
         "links": {
             "ALBUM_LINK": "not_found"
+        },
+        "status": {
+            "bandcamp": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            },
+            "discogs": {
+                "status": "not_found",
+                "checked": "2026-01-01"
+            }
         },
         "discogs": {
             "not_found": true
