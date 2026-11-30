@@ -40,6 +40,14 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "bandcamp": {"enabled": True, "full": False, "retry_after_days": 60},
         "images": {"enabled": True, "full": False, "retry_after_days": 60},
     },
+    "export": {  # export_enriched_library.py
+        "resources_dir": "export/app",
+        "library_file": "library.json",
+        "years_file": "releaseYears.json",
+        "cover_base_dir": "cover",
+        "album_texts": {"enabled": True, "dir": "album-texts"},
+        "entities": {"enabled": True, "dir": "entities", "types": ["albumArtist", "publisher"], "texts": "full", "images": True},
+    },
     "characterReplacements": {},
     "naming": {
         "replacements_file": "replacements.json",

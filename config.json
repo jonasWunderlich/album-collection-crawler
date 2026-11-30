@@ -27,6 +27,14 @@
         "bandcamp": { "enabled": true, "full": false, "retry_after_days": 60 },
         "images": { "enabled": true, "full": false, "retry_after_days": 60 }
     },
+    "export": {
+        "resources_dir": "/Users/za_jonas/repos/hss/Quarkus/src/main/resources",
+        "library_file": "library.json",
+        "years_file": "releaseYears.json",
+        "cover_base_dir": "cover",
+        "album_texts": { "enabled": true, "dir": "album-texts" },
+        "entities": { "enabled": true, "dir": "entities", "types": ["albumArtist", "publisher"], "texts": "full", "images": true }
+    },
     "naming": {
         "replacements_file": "replacements.json",
         "space_replacement": "_",
