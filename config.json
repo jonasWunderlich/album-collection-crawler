@@ -13,6 +13,20 @@
         "lyrics": { "enabled": false, "full": false, "retry_after_days": 30 },
         "reviews": { "enabled": true, "full": false, "retry_after_days": 30 }
     },
+    "entities": {
+        "enabled": true,
+        "types": ["albumArtist", "publisher"],
+        "languages": ["en", "de"],
+        "max_images": 3,
+        "max_albums": 200,
+        "musicbrainz": { "enabled": true, "full": false, "retry_after_days": 60 },
+        "discogs": { "enabled": true, "full": false, "retry_after_days": 60 },
+        "wikidata": { "enabled": true, "full": false, "retry_after_days": 60 },
+        "wikipedia": { "enabled": true, "full": false, "retry_after_days": 60 },
+        "lastfm": { "enabled": true, "full": false, "retry_after_days": 60 },
+        "bandcamp": { "enabled": true, "full": false, "retry_after_days": 60 },
+        "images": { "enabled": true, "full": false, "retry_after_days": 60 }
+    },
     "naming": {
         "replacements_file": "replacements.json",
         "space_replacement": "_",

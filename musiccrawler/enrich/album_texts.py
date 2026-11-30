@@ -14,13 +14,13 @@ unter "texts.<schritt>" nur der Status: found, not_found oder error, mit Datum.
 "not_found" wird nach retry_after_days erneut versucht, "error" beim nächsten Lauf.
 """
 
-import datetime
 import logging
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional
 
 from ..core.album_texts import load_texts, save_texts
 from ..sources import bandcamp, lrclib, musicbrainz, reviews, wikidata, wikipedia
+from .step_status import StepSwitch, error_status, is_due, result_status
 
 log = logging.getLogger(__name__)
 
@@ -31,25 +31,8 @@ RECEPTION_SECTIONS = ("Critical reception", "Reception", "Rezeption", "Kritik", 
 
 
 @dataclass(frozen=True)
-class TextStep:
-    """Schalter eines Schritts aus config.json -> albumTexts.<schritt>."""
-
-    enabled: bool = True
-    full: bool = False  # bei jedem Lauf neu abfragen
-    retry_after_days: int = 30  # "nicht gefunden" erst nach so vielen Tagen erneut versuchen
-
-    @classmethod
-    def from_config(cls, cfg: Dict[str, Any], crawlers_enabled: bool) -> "TextStep":
-        return cls(
-            enabled=crawlers_enabled and cfg.get("enabled", True),
-            full=cfg.get("full", False),
-            retry_after_days=cfg.get("retry_after_days", 30),
-        )
-
-
-@dataclass(frozen=True)
 class AlbumTextSettings:
-    steps: Dict[str, TextStep]
+    steps: Dict[str, StepSwitch]
     languages: tuple = ("en", "de")
     max_tracks: int = 40
 
@@ -57,7 +40,7 @@ class AlbumTextSettings:
     def from_config(cls, config: Dict[str, Any], crawlers_enabled: bool = True) -> "AlbumTextSettings":
         cfg = config.get("albumTexts", {})
         return cls(
-            steps={name: TextStep.from_config(cfg.get(name, {}), crawlers_enabled and cfg.get("enabled", True)) for name in STEPS},
+            steps={name: StepSwitch.from_config(cfg.get(name, {}), crawlers_enabled and cfg.get("enabled", True)) for name in STEPS},
             languages=tuple(cfg.get("languages", ("en", "de"))),
             max_tracks=cfg.get("max_tracks", 40),
         )
@@ -65,10 +48,6 @@ class AlbumTextSettings:
     @property
     def any_enabled(self) -> bool:
         return any(step.enabled for step in self.steps.values())
-
-
-def _today() -> str:
-    return datetime.date.today().isoformat()
 
 
 def _parse_duration(value: str) -> Optional[int]:
@@ -101,16 +80,7 @@ class AlbumTextEnricher:
     # ── Ablauf ────────────────────────────────────────────────────────────
 
     def _needed(self, name: str, entry: Dict[str, Any]) -> bool:
-        step = self.settings.steps[name]
-        if not step.enabled:
-            return False
-        status = entry.get("texts", {}).get(name)
-        if step.full or not status or status.get("status") == "error":
-            return True
-        if status.get("status") == "not_found":
-            checked = datetime.date.fromisoformat(status.get("checked", "1970-01-01"))
-            return (datetime.date.today() - checked).days >= step.retry_after_days
-        return False
+        return is_due(self.settings.steps[name], entry.get("texts", {}).get(name))
 
     def enrich(self, album: Dict[str, Any], entry: Dict[str, Any]) -> bool:
         """Führt alle fälligen Schritte aus. True, wenn sich der Log-Eintrag geändert hat."""
@@ -125,10 +95,10 @@ class AlbumTextEnricher:
                 found = self._steps[name](album, entry, texts)
             except Exception as exc:
                 log.warning("  ✗ %s für %s fehlgeschlagen: %s", name, album["log_key"], exc)
-                status[name] = {"status": "error", "checked": _today(), "error": str(exc)[:200]}
+                status[name] = error_status(exc)
                 continue
             if found is not None:  # None = keine Grundlage (z. B. noch kein Bandcamp-Link), später erneut
-                status[name] = {"status": "found" if found else "not_found", "checked": _today()}
+                status[name] = result_status(found)
 
         if not status:
             return False

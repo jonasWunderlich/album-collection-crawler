@@ -12,6 +12,7 @@ album_covers/
 
 log/
 album_texts/
+entities/
 
 # Export directory
 export/

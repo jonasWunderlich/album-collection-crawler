@@ -1,11 +1,14 @@
 """Last.fm (https://www.last.fm/api). Benötigt LAST_FM_API_KEY in der Umgebung bzw. .env."""
 
+import html
 import json
 import os
+import re
+import urllib.error
 import urllib.parse
-from typing import Optional
+from typing import Any, Dict, Optional
 
-from .http import fetch_bytes_or_none
+from .http import fetch_bytes_or_none, fetch_json
 
 API = "https://ws.audioscrobbler.com/2.0/"
 
@@ -35,3 +38,47 @@ def fetch_album_cover(artist: str, album: str) -> Optional[bytes]:
         if cover and len(cover) > 5000:
             return cover
     return None
+
+
+LICENSE = "CC BY-SA"  # Last.fm-Biografien stehen unter Creative Commons By-SA
+
+
+def _strip_bio(text: str) -> str:
+    """Entfernt den 'Read more on Last.fm'-Link und HTML aus einer Biografie."""
+    text = re.sub(r'<a href="https://www\.last\.fm[^"]*">Read more on Last\.fm</a>.*$', "", text or "", flags=re.DOTALL)
+    text = re.sub(r"User-contributed text is available under the Creative Commons.*$", "", text, flags=re.DOTALL)
+    return html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
+
+
+def artist_info(name: str, mbid: str = "", lang: str = "en") -> Optional[Dict[str, Any]]:
+    """
+    Biografie, Tags, Hörerzahlen und ähnliche Künstler.
+    None, wenn kein API-Key gesetzt ist oder Last.fm den Künstler nicht kennt.
+    """
+    key = api_key()
+    if not key:
+        return None
+    params = {"method": "artist.getinfo", "api_key": key, "format": "json", "lang": lang}
+    params.update({"mbid": mbid} if mbid else {"artist": name})
+    try:
+        data = fetch_json(f"{API}?{urllib.parse.urlencode(params)}", timeout=12)
+    except urllib.error.HTTPError as err:
+        if err.code in (400, 404):  # 400 = unbekannte MBID
+            return None
+        raise
+    artist = data.get("artist") if isinstance(data, dict) else None
+    if not artist:
+        return None
+    bio = artist.get("bio") or {}
+    return {
+        "name": artist.get("name", name),
+        "url": artist.get("url", ""),
+        "listeners": int((artist.get("stats") or {}).get("listeners") or 0),
+        "playcount": int((artist.get("stats") or {}).get("playcount") or 0),
+        "tags": [t["name"] for t in (artist.get("tags") or {}).get("tag", []) if t.get("name")],
+        "similar": [a["name"] for a in (artist.get("similar") or {}).get("artist", []) if a.get("name")],
+        "summary": _strip_bio(bio.get("summary", "")),
+        "text": _strip_bio(bio.get("content", "")),
+        "lang": lang,
+        "license": LICENSE,
+    }

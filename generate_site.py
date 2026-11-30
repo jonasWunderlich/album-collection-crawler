@@ -7,11 +7,14 @@ Ablauf (jede Phase lässt sich während des Laufs mit [s] überspringen, [q] bee
     2. Alben anreichern   Bandcamp, Discogs, MusicBrainz, Wikipedia -> log/<jahr>.json
     3. Cover laden        fehlende Cover suchen
     4. Seiten rendern     HTML nach export/ (nur wenn config.json -> website.enabled oder --website)
+    5. Künstler & Labels  MusicBrainz, Discogs, Wikidata, Wikipedia, Last.fm, Bandcamp -> entities/
+                          (aus mit --no-entities; gezielte Läufe mit crawl_entities.py)
 
 Beispiele:
     python generate_site.py
     python generate_site.py --year 2026 --no-crawler
     python generate_site.py --no-covers
+    python generate_site.py --no-entities  # ohne Künstler und Labels
     python generate_site.py --website      # HTML-Seiten bauen, auch wenn sie in config.json aus sind
 """
 
@@ -27,6 +30,7 @@ from typing import List  # noqa: E402
 
 from musiccrawler.core.album_log import AlbumLogStore  # noqa: E402
 from musiccrawler.core.config import load_config  # noqa: E402
+from musiccrawler.core.entities import EntityStore  # noqa: E402
 from musiccrawler.core.library import load_library  # noqa: E402
 from musiccrawler.core.logging_setup import setup_logging  # noqa: E402
 from musiccrawler.covers.download import download_missing_covers  # noqa: E402
@@ -34,6 +38,8 @@ from musiccrawler.covers.finder import find_missing_covers  # noqa: E402
 from musiccrawler.enrich.album import AlbumCrawlSettings, AlbumEnricher  # noqa: E402
 from musiccrawler.enrich.album_texts import AlbumTextSettings  # noqa: E402
 from musiccrawler.enrich.album_phase import enrich_albums  # noqa: E402
+from musiccrawler.enrich.entity import EntityEnricher, EntitySettings  # noqa: E402
+from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa: E402
 from musiccrawler.website.page import render_page  # noqa: E402
 from musiccrawler.website.page_plan import (  # noqa: E402
     PageSpec,
@@ -57,6 +63,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--specials-only", action="store_true", help="Nur Sonderseiten generieren")
     parser.add_argument("--no-crawler", action="store_true", help="Externe URL-Crawler (Bandcamp/Discogs/MusicBrainz) deaktivieren")
     parser.add_argument("--no-covers", action="store_true", help="Fehlende Cover nicht suchen")
+    parser.add_argument("--no-entities", action="store_true", help="Künstler und Labels nicht anreichern")
     website = parser.add_mutually_exclusive_group()
     website.add_argument("--website", dest="website", action="store_true", default=None, help="HTML-Seiten bauen (überschreibt config.json)")
     website.add_argument("--no-website", dest="website", action="store_false", help="Keine HTML-Seiten bauen (überschreibt config.json)")
@@ -121,6 +128,12 @@ def main() -> None:
         log.info("Webseiten-Generierung abgeschlossen!")
     else:
         log.info("HTML-Seiten übersprungen (config.json -> website.enabled ist false, mit --website trotzdem bauen).")
+
+    # 5. Künstler & Labels
+    entity_settings = EntitySettings.from_config(config, crawl and not args.no_entities)
+    if entity_settings.any_enabled:
+        refs = entity_refs([album for album, _ in to_enrich], store, entity_settings.types)
+        crawl_entities(refs, EntityEnricher(entity_settings, EntityStore()))
     log.info("Fertig!")
 
 

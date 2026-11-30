@@ -3,8 +3,11 @@ Bandcamp.
 
 - find_links(): sucht Album- und Künstler-/Label-Seite über die öffentliche Suche
 - fetch_cover(): lädt das Cover in hoher Auflösung von einer Albumseite
+- fetch_album_details(): Beschreibung, Credits, Tags, Tracks einer Albumseite
+- fetch_band_details(): Bio, Ort und Bild einer Künstler- oder Label-Seite
 """
 
+import html as html_lib
 import json
 import logging
 import re
@@ -154,3 +157,43 @@ def fetch_album_details(album_link: str) -> Optional[Dict]:
         return None
     page = fetch(album_link, timeout=15).body.decode("utf-8", errors="ignore")
     return parse_album_page(page, album_link) or None
+
+
+# ── Künstler- und Label-Seiten ────────────────────────────────────────────
+
+
+def _first(pattern: str, page: str) -> str:
+    match = re.search(pattern, page, re.DOTALL)
+    return match.group(1) if match else ""
+
+
+def _text(fragment: str) -> str:
+    fragment = re.sub(r'<span class="peekaboo-link".*$', "", fragment, flags=re.DOTALL)  # "... more"-Link am Ende
+    fragment = re.sub(r"<br\s*/?>", "\n", fragment)
+    return html_lib.unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
+
+
+def parse_band_page(page: str, url: str = "") -> Dict:
+    """
+    Liest die Seitenleiste einer Bandcamp-Künstler- oder Label-Seite:
+    {url, name, location, bio, image}
+    """
+    image = _first(r'<a class="popupImage" href="([^"]+)"', _first(r'<div class="artists-bio-pic">(.*?)</div>', page))
+    image = image or _first(r'<img class="band-photo" src="([^"]+)"', page)
+    return {
+        "url": url,
+        "name": _text(_first(r'<p id="band-name-location"[^>]*>\s*<span class="title">(.*?)</span>', page)),
+        "location": _text(_first(r'<span class="location[^"]*">(.*?)</span>', page)),
+        "bio": _text(_first(r'<p id="bio-text"[^>]*>(.*?)</p>', page)),
+        "image": image,
+    }
+
+
+def fetch_band_details(band_url: str) -> Optional[Dict]:
+    """Lädt eine Bandcamp-Künstler- oder Label-Seite. None, wenn sie nicht erreichbar ist."""
+    try:
+        page = fetch(band_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=12).body.decode("utf-8", errors="ignore")
+    except Exception as exc:
+        log.info("Bandcamp-Seite %s nicht lesbar: %s", band_url, exc)
+        return None
+    return parse_band_page(page, band_url)

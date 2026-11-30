@@ -6,6 +6,7 @@ Discogs-Daten, sonst über Künstler- und Albumname.
 """
 
 import logging
+import urllib.error
 import urllib.parse
 from typing import Any, Dict, List, Optional
 
@@ -103,3 +104,70 @@ def wikidata_url(release_group: Dict[str, Any]) -> str:
             if "wikidata.org" in url:
                 return url
     return ""
+
+
+# ── Künstler und Labels ───────────────────────────────────────────────────
+
+ENTITY_INCLUDES = {
+    "artist": "url-rels+genres+tags+aliases+annotation+ratings",
+    "label": "url-rels+genres+tags+aliases+annotation",
+}
+
+
+def fetch_entity(kind: str, mbid: str) -> Dict[str, Any]:
+    """Lädt einen Künstler (kind='artist') oder ein Label (kind='label') mit Links, Genres, Aliasen."""
+    return _get(f"{API}/{kind}/{mbid}?fmt=json&inc={ENTITY_INCLUDES[kind]}")
+
+
+def lookup_by_url(resource: str, kind: str) -> Optional[str]:
+    """
+    MBID des Künstlers/Labels, der mit einer fremden URL verknüpft ist,
+    z. B. 'https://www.discogs.com/artist/257157' -> MBID der Germs.
+    """
+    query = urllib.parse.urlencode({"resource": resource, "inc": f"{kind}-rels", "fmt": "json"})
+    try:
+        data = _get(f"{API}/url?{query}")
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return None
+        raise
+    ids = {rel[kind]["id"] for rel in data.get("relations", []) if (rel.get(kind) or {}).get("id")}
+    return ids.pop() if len(ids) == 1 else None
+
+
+def search_exact(kind: str, name: str) -> Optional[str]:
+    """
+    MBID über den Namen, aber nur, wenn genau ein Treffer exakt so heißt.
+    Bei mehreren gleichnamigen Bands lieber nichts als die falsche.
+    """
+    safe = name.replace('"', '\\"')
+    query = urllib.parse.quote(f'{kind}:"{safe}"')
+    results = _get(f"{API}/{kind}/?query={query}&limit=10&fmt=json").get(f"{kind}s", [])
+    wanted = name.strip().lower()
+    exact = [r["id"] for r in results if r.get("score", 0) >= 90 and r.get("name", "").strip().lower() == wanted]
+    return exact[0] if len(exact) == 1 else None
+
+
+def credited_artists(release_group: Dict[str, Any]) -> List[Dict[str, str]]:
+    """[{'name': 'Germs', 'id': '<mbid>'}] aus dem artist-credit einer Release-Group."""
+    credits = []
+    for credit in (release_group or {}).get("artist-credit", []):
+        artist = credit.get("artist") or {}
+        if artist.get("id"):
+            credits.append({"name": credit.get("name") or artist.get("name", ""), "id": artist["id"], "artist_name": artist.get("name", "")})
+    return credits
+
+
+def fetch_release_group_credits(group_id: str) -> List[Dict[str, str]]:
+    """Die beteiligten Künstler einer Release-Group (für ältere Log-Einträge ohne artist-credit)."""
+    return credited_artists(_get(f"{API}/release-group/{group_id}?fmt=json&inc=artist-credits"))
+
+
+def url_relations(data: Dict[str, Any]) -> List[Dict[str, str]]:
+    """Alle URL-Relationen als [{'type': 'official homepage', 'url': '...'}]."""
+    links = []
+    for rel in (data or {}).get("relations", []):
+        url = (rel.get("url") or {}).get("resource", "")
+        if url and not rel.get("ended"):
+            links.append({"type": rel.get("type", ""), "url": url})
+    return links
