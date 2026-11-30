@@ -34,6 +34,7 @@ def run(repo: Path, out_dir: Path, extra_args=()) -> None:
     config["website"] = {"enabled": True}
     config["crawlOrder"] = "pages"
     config["albumTexts"] = {"enabled": os.environ.get("SNAPSHOT_TEXTS") == "1"}
+    config["entities"] = {"enabled": False}
     mode = os.environ.get("SNAPSHOT_CRAWLER_MODE", "")
     for source_cfg in config.get("urlCrawler", {}).values():
         if mode == "missing":

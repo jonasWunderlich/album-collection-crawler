@@ -37,6 +37,8 @@ HOST_MIN_INTERVAL: Dict[str, float] = {
     "bandcamp.com": 1.0,
     "lrclib.net": 0.3,
     "wikipedia.org": 0.2,
+    "wikidata.org": 0.2,
+    "audioscrobbler.com": 0.25,  # Last.fm: max. 5 Anfragen pro Sekunde
 }
 
 

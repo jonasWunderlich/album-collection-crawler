@@ -9,6 +9,7 @@ log/discogs_responses.log mitgeschrieben.
 import json
 import logging
 import os
+import re
 import time
 import urllib.error
 from pathlib import Path
@@ -43,6 +44,14 @@ def _token() -> str:
     return token
 
 
+def _headers() -> Dict[str, str]:
+    headers = {"Accept": "application/vnd.discogs.v2.plaintext+json"}
+    token = _token()
+    if token:
+        headers["Authorization"] = f"Discogs token={token}"
+    return headers
+
+
 def _raw_log(release_id: str, data: Dict[str, Any]) -> None:
     """Schreibt die komplette JSON-Antwort in die Rohdaten-Logdatei."""
     global _raw_logger
@@ -63,13 +72,8 @@ def fetch_release(release_id: Any) -> Dict[str, Any]:
     Gibt {} zurück, wenn das Release nicht existiert oder nicht geladen werden konnte.
     """
     clean_id = str(release_id).strip()
-    headers = {"Accept": "application/vnd.discogs.v2.plaintext+json"}
-    token = _token()
-    if token:
-        headers["Authorization"] = f"Discogs token={token}"
-
     try:
-        response = fetch(f"{API}/releases/{clean_id}", headers=headers, retry=RETRY)
+        response = fetch(f"{API}/releases/{clean_id}", headers=_headers(), retry=RETRY)
     except urllib.error.HTTPError as err:
         if err.code == 404:
             log.info(" -> Discogs Release ID %s nicht gefunden (404).", clean_id)
@@ -81,14 +85,17 @@ def fetch_release(release_id: Any) -> Dict[str, Any]:
         log.warning(" -> Fehler bei Discogs Request %s: %s", clean_id, exc)
         return {}
 
+    _respect_rate_limit(response)
+    data = response.json()
+    _raw_log(clean_id, data)
+    return parse_release(data)
+
+
+def _respect_rate_limit(response) -> None:
     remaining = response.headers.get("X-Discogs-Ratelimit-Remaining")
     if remaining and int(remaining) < 3:
         log.info(" -> Discogs Rate Limit fast erreicht (%s verbleibend). Pausiere 5s...", remaining)
         time.sleep(5)
-
-    data = response.json()
-    _raw_log(clean_id, data)
-    return parse_release(data)
 
 
 def parse_release(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -122,3 +129,42 @@ def parse_release(data: Dict[str, Any]) -> Dict[str, Any]:
         "styles": data.get("styles", []),
         "raw_data": data,
     }
+
+
+# ── Künstler und Labels ───────────────────────────────────────────────────
+
+
+def fetch_entity(kind: str, entity_id: Any) -> Dict[str, Any]:
+    """
+    Lädt einen Künstler (kind='artist') oder ein Label (kind='label').
+    Gibt {} zurück, wenn es die ID nicht gibt.
+    """
+    try:
+        response = fetch(f"{API}/{kind}s/{str(entity_id).strip()}", headers=_headers(), retry=RETRY)
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return {}
+        raise
+    _respect_rate_limit(response)
+    return response.json()
+
+
+_MARKUP = [
+    (re.compile(r"\[(?:a|l|m|r)=([^\]]+)\]"), r"\1"),  # [a=Darby Crash] -> Darby Crash
+    (re.compile(r"\[(?:a|l|m|r)\d+\]"), ""),  # [a123456] (nur ID, kein Name)
+    (re.compile(r"\[url=[^\]]*\](.*?)\[/url\]", re.DOTALL), r"\1"),
+    (re.compile(r"\[/?(?:b|i|u)\]"), ""),
+]
+
+
+def clean_profile(text: str) -> str:
+    """Entfernt die Discogs-Auszeichnungen aus einem Profiltext."""
+    text = text or ""
+    for pattern, replacement in _MARKUP:
+        text = pattern.sub(replacement, text)
+    return text.replace("\r\n", "\n").strip()
+
+
+def strip_number_suffix(name: str) -> str:
+    """Discogs unterscheidet gleichnamige Künstler mit ' (2)', ' (3)': 'Slash (3)' -> 'Slash'"""
+    return re.sub(r"\s\(\d+\)$", "", name or "").strip()

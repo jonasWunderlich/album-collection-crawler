@@ -686,20 +686,24 @@ The script tracks enrichment states and override settings inside a persistent JS
 ## Project Structure
 
     generate_site.py            CLI: plan pages -> enrich albums -> download missing covers (--no-covers) -> render HTML (config.json website.enabled or --website)
+                                -> artists & labels (--no-entities)
+    crawl_entities.py           CLI: targeted runs for artists & labels (--name, --step, --force, --older-than, --dry-run, ...)
     download_covers.py          CLI: interactive cover download for lists in lists/*.txt
     export_enriched_library.py  CLI: export library.json + crawled data for the Quarkus app
 
     musiccrawler/
       core/       shared basics, no network and no HTML
                   config.py, library.py (load + normalize library.json), album_log.py (log/<year>.json),
-                  album_texts.py (album_texts/...), naming.py (slugs, cover file names), run_control.py (skippable phases), logging_setup.py
+                  album_texts.py (album_texts/...), entities.py (entities/...), images.py, naming.py (slugs, cover file names), run_control.py (skippable phases), logging_setup.py
       sources/    one module per external source, only "fetch and parse"
                   http.py (shared client: user agent, rate limit per host, retries),
                   musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikipedia.py, lrclib.py, reviews.py,
                   coverart.py, lastfm.py, itunes.py
       enrich/     uses the sources to fill the logs
                   album.py (one method per step), album_texts.py (Wikipedia, Bandcamp details, lyrics, reviews),
-                  album_phase.py (runs all albums, saves regularly)
+                  album_phase.py (runs all albums, saves regularly),
+                  entity_ids.py (which artists/labels, known IDs), entity.py (one method per step), entity_phase.py,
+                  step_status.py (found / not_found / error and when to retry)
       covers/     find, download and store cover art (originals + webp thumbnails)
       website/    builds the HTML pages from library + logs, never touches the network
                   page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
@@ -733,6 +737,45 @@ The log entry only keeps the status per step:
 Every text carries `source`, `url` and, where known, `license` / `lang`.
 
 Albums are processed newest first (`"crawlOrder": "addedDate"`; `"pages"` keeps the old page order).
+
+### Artists and labels (entities)
+
+The last phase of `generate_site.py` (or `crawl_entities.py` for targeted runs) collects information for every
+`albumArtist` entry and every `publisher` of the albums, newest albums first.
+
+IDs come from what the album enrichment already found, so a name search is the last resort:
+
+1. MusicBrainz artist credit of the album's release group
+2. Discogs artist/label ID from the album log (`discogs.raw_data.artists/labels`) -> MusicBrainz URL lookup
+3. MusicBrainz release group of the album -> its artist credits
+4. MusicBrainz search, but only if exactly one result has exactly this name
+
+| Step          | What                                                                          |
+|---------------|-------------------------------------------------------------------------------|
+| `musicbrainz` | type, area, life span, genres, aliases, links; Wikidata/Discogs/Bandcamp IDs |
+| `discogs`     | profile text, members/groups, sublabels/parent label, images, links          |
+| `wikidata`    | founded/dissolved, born/died, image, logo, Wikipedia links (en + de)          |
+| `wikipedia`   | full articles in every language of `entities.languages`                       |
+| `lastfm`      | bio (en + de), tags, listeners, similar artists (artists only, needs `LAST_FM_API_KEY`) |
+| `bandcamp`    | bio, location, image from the Bandcamp page linked in MusicBrainz            |
+| `images`      | downloads up to `max_images` images as webp                                   |
+
+Storage, two letter levels so no folder gets too big (a leading "the-" is ignored):
+
+    entities/albumArtist/index.json                       name from library.json -> folder, album count, found steps
+    entities/albumArtist/g/ge/germs/entity.json
+    entities/albumArtist/g/ge/germs/images/wikipedia-1.webp
+    entities/publisher/s/sl/slash/entity.json
+
+`entity.json` holds `ids`, `musicbrainz`, `discogs`, `wikidata`, `lastfm`, `bandcamp`, `albums`, plus the lists
+`texts` (`source`, `lang`, `title`, `url`, `summary`, `text`, `license`), `images` (`source`, `url`, `license`, `file`)
+and `links`, and `status` per step (same retry rules as the album texts, `retry_after_days` defaults to 60).
+
+    python crawl_entities.py --dry-run --limit 20              # what would run
+    python crawl_entities.py --name "Germs" --force           # one artist, everything again
+    python crawl_entities.py --type publisher --limit 500
+    python crawl_entities.py --step wikipedia --older-than 180 # refresh old Wikipedia texts
+    python crawl_entities.py --retry-not-found --no-images
 
 ### Adding a new source
 
@@ -806,6 +849,10 @@ For every record render a tile with (linked) metadata
 - ***hide metadata*** when pressing key 'h' for showing pure artwork wall
 - ***copy to clipboard*** string {{albumArtis[1] - album}} by clicking on tile
 
+
+### crawl_entities.py
+
+Collects information about artists and labels, see "Artists and labels (entities)" above.
 
 ### export_enriched_library.py
 
