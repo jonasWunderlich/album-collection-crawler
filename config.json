@@ -10,7 +10,7 @@
         "max_tracks": 40,
         "wikipedia": { "enabled": true, "full": false, "retry_after_days": 30 },
         "bandcamp": { "enabled": true, "full": false, "retry_after_days": 30 },
-        "lyrics": { "enabled": true, "full": false, "retry_after_days": 30 },
+        "lyrics": { "enabled": false, "full": false, "retry_after_days": 30 },
         "reviews": { "enabled": true, "full": false, "retry_after_days": 30 }
     },
     "naming": {

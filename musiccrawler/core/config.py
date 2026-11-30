@@ -23,7 +23,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "max_tracks": 40,
         "wikipedia": {"enabled": True, "full": False, "retry_after_days": 30},
         "bandcamp": {"enabled": True, "full": False, "retry_after_days": 30},
-        "lyrics": {"enabled": True, "full": False, "retry_after_days": 30},
+        "lyrics": {"enabled": False, "full": False, "retry_after_days": 30},
         "reviews": {"enabled": True, "full": False, "retry_after_days": 30},
     },
     "characterReplacements": {},

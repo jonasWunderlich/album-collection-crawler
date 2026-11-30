@@ -720,7 +720,7 @@ link steps found and does not search again:
 |-------------|------------------------------------------------------------------------|-------------------------------|
 | `wikipedia` | full articles in every language of `albumTexts.languages` (via Wikidata) | MusicBrainz entry           |
 | `bandcamp`  | description, credits, tags, tracks incl. lyrics                         | `links.ALBUM_LINK`           |
-| `lyrics`    | per track: Bandcamp first, then LRCLIB (one request per track)          | tracklist (Discogs or Bandcamp) |
+| `lyrics`    | per track: Bandcamp first, then LRCLIB (one request per track, off by default) | tracklist (Discogs or Bandcamp) |
 | `reviews`   | review pages linked in MusicBrainz + "Reception" section of Wikipedia  | MusicBrainz entry           |
 
 The texts are large, so they are not stored in the year logs but in one file per album, sharded so no folder gets
