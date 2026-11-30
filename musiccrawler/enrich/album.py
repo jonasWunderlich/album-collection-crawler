@@ -13,13 +13,15 @@ Schritte in dieser Reihenfolge:
     video        -> links.VIDEO_LINK (aus der library, ohne Abfrage)
     discogs      -> discogs (über discogs_release_id)
     musicbrainz  -> musicbrainz + wikipedia (nur für Alben, die auf einer Jahres-Seite stehen)
+    texts        -> Wikipedia-Artikel, Bandcamp-Details, Lyrics, Kritiken (enrich/album_texts.py)
 """
 
 import logging
 from dataclasses import dataclass
-from typing import Any, Dict, Set
+from typing import Any, Dict, Optional, Set
 
 from ..sources import bandcamp, discogs, musicbrainz, wikidata
+from .album_texts import AlbumTextEnricher, AlbumTextSettings
 
 log = logging.getLogger(__name__)
 
@@ -66,8 +68,9 @@ class AlbumCrawlSettings:
 class AlbumEnricher:
     """Reichert Album-Log-Einträge Schritt für Schritt an."""
 
-    def __init__(self, settings: AlbumCrawlSettings):
+    def __init__(self, settings: AlbumCrawlSettings, text_settings: Optional[AlbumTextSettings] = None):
         self.settings = settings
+        self.texts = AlbumTextEnricher(text_settings) if text_settings and text_settings.any_enabled else None
         self._bandcamp_searched: Set[str] = set()  # pro Lauf nur einmal pro Album suchen
 
     def enrich(self, album: Dict[str, Any], entry: Dict[str, Any], on_year_page: bool) -> bool:
@@ -83,6 +86,8 @@ class AlbumEnricher:
         self._video(album, entry)
         changed = self._discogs(album, entry) or changed
         changed = self._musicbrainz(album, entry, on_year_page) or changed
+        if self.texts:
+            changed = self.texts.enrich(album, entry) or changed
         return changed
 
     # ── Bandcamp ──────────────────────────────────────────────────────────

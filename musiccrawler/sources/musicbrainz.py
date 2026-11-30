@@ -16,7 +16,7 @@ log = logging.getLogger(__name__)
 API = "https://musicbrainz.org/ws/2"
 
 # Was bei der Detailabfrage einer Release-Group mitgeladen wird
-RELEASE_GROUP_INCLUDES = "url-rels+ratings+genres+annotation"
+RELEASE_GROUP_INCLUDES = "url-rels+ratings+genres+annotation+artist-credits"
 
 RETRY = RetryPolicy(
     attempts=4,

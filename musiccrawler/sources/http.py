@@ -35,6 +35,8 @@ HOST_MIN_INTERVAL: Dict[str, float] = {
     "musicbrainz.org": 1.2,  # MusicBrainz erlaubt max. 1 Anfrage pro Sekunde
     "api.discogs.com": 1.1,  # Discogs erlaubt 60 Anfragen pro Minute (mit Token)
     "bandcamp.com": 1.0,
+    "lrclib.net": 0.3,
+    "wikipedia.org": 0.2,
 }
 
 

@@ -692,12 +692,14 @@ The script tracks enrichment states and override settings inside a persistent JS
     musiccrawler/
       core/       shared basics, no network and no HTML
                   config.py, library.py (load + normalize library.json), album_log.py (log/<year>.json),
-                  naming.py (slugs, cover file names), run_control.py (skippable phases), logging_setup.py
+                  album_texts.py (album_texts/...), naming.py (slugs, cover file names), run_control.py (skippable phases), logging_setup.py
       sources/    one module per external source, only "fetch and parse"
                   http.py (shared client: user agent, rate limit per host, retries),
-                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, coverart.py, lastfm.py, itunes.py
+                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikipedia.py, lrclib.py, reviews.py,
+                  coverart.py, lastfm.py, itunes.py
       enrich/     uses the sources to fill the logs
-                  album.py (one method per step), album_phase.py (runs all albums, saves regularly)
+                  album.py (one method per step), album_texts.py (Wikipedia, Bandcamp details, lyrics, reviews),
+                  album_phase.py (runs all albums, saves regularly)
       covers/     find, download and store cover art (originals + webp thumbnails)
       website/    builds the HTML pages from library + logs, never touches the network
                   page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
@@ -708,6 +710,29 @@ Rules that keep it readable:
 - `website/` only reads data, `enrich/` uses `sources/`, `sources/` knows nothing about logs or config.
 - Every enrichment step has the same shape: decide whether it has to run, fetch, write into the log entry.
 - All HTTP requests go through `sources/http.py`, so rate limits and retries live in one place.
+
+### Album texts (Wikipedia, Bandcamp, lyrics, reviews)
+
+After the link steps (Bandcamp, Discogs, MusicBrainz) the album enrichment collects texts. It reuses what the
+link steps found and does not search again:
+
+| Step        | Source                                                                 | Needs                         |
+|-------------|------------------------------------------------------------------------|-------------------------------|
+| `wikipedia` | full articles in every language of `albumTexts.languages` (via Wikidata) | MusicBrainz entry           |
+| `bandcamp`  | description, credits, tags, tracks incl. lyrics                         | `links.ALBUM_LINK`           |
+| `lyrics`    | per track: Bandcamp first, then LRCLIB (one request per track, off by default) | tracklist (Discogs or Bandcamp) |
+| `reviews`   | review pages linked in MusicBrainz + "Reception" section of Wikipedia  | MusicBrainz entry           |
+
+The texts are large, so they are not stored in the year logs but in one file per album, sharded so no folder gets
+too big: `album_texts/<year>/<first letter of cover name or 0-9>/<cover name>.json`.
+The log entry only keeps the status per step:
+
+    "texts": {"wikipedia": {"status": "found", "checked": "2026-11-30"}, "lyrics": {"status": "not_found", ...}}
+
+`not_found` is retried after `retry_after_days`, `error` on the next run, `full: true` refetches every run.
+Every text carries `source`, `url` and, where known, `license` / `lang`.
+
+Albums are processed newest first (`"crawlOrder": "addedDate"`; `"pages"` keeps the old page order).
 
 ### Adding a new source
 

@@ -32,6 +32,8 @@ def run(repo: Path, out_dir: Path, extra_args=()) -> None:
     config = json.loads((repo / "config.json").read_text(encoding="utf-8"))
     config["library_path"] = "library.json"
     config["website"] = {"enabled": True}
+    config["crawlOrder"] = "pages"
+    config["albumTexts"] = {"enabled": os.environ.get("SNAPSHOT_TEXTS") == "1"}
     mode = os.environ.get("SNAPSHOT_CRAWLER_MODE", "")
     for source_cfg in config.get("urlCrawler", {}).values():
         if mode == "missing":

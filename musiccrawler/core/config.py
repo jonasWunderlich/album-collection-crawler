@@ -16,6 +16,16 @@ log = logging.getLogger(__name__)
 DEFAULT_CONFIG: Dict[str, Any] = {
     "library_path": "lists/library.json",
     "website": {"enabled": True},  # HTML-Seiten in export/ bauen
+    "crawlOrder": "addedDate",  # Reihenfolge der Anreicherung: "addedDate" (neueste zuerst) oder "pages"
+    "albumTexts": {
+        "enabled": True,
+        "languages": ["en", "de"],
+        "max_tracks": 40,
+        "wikipedia": {"enabled": True, "full": False, "retry_after_days": 30},
+        "bandcamp": {"enabled": True, "full": False, "retry_after_days": 30},
+        "lyrics": {"enabled": False, "full": False, "retry_after_days": 30},
+        "reviews": {"enabled": True, "full": False, "retry_after_days": 30},
+    },
     "characterReplacements": {},
     "naming": {
         "replacements_file": "replacements.json",
