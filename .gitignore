@@ -19,3 +19,10 @@ export/
 !export/robots.txt
 
 library.json
+# Testdaten (Snapshot-Test)
+!tests/test_*.py
+!tests/fixtures/library.json
+!tests/fixtures/log/
+!tests/fixtures/expected/*/log/
+!tests/fixtures/expected/*/export/
+.pytest_cache/

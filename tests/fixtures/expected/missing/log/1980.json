@@ -1,0 +1,56 @@
+{
+    "The Fall - Grotesque (After the Gramme)": {
+        "links": {
+            "ALBUM_LINK": "not_found"
+        },
+        "musicbrainz": {
+            "id": "rg-fall",
+            "title": "Grotesque",
+            "relations": []
+        },
+        "wikipedia": ""
+    },
+    "!!! - Louden Up Now": {
+        "links": {
+            "ALBUM_LINK": "not_found"
+        },
+        "discogs": {
+            "id": 4444,
+            "master_id": null,
+            "master_url": null,
+            "title": "Louden Up Now",
+            "artists": [
+                "!!!"
+            ],
+            "year": null,
+            "country": null,
+            "barcodes": [],
+            "catnos": [],
+            "genres": [],
+            "styles": [],
+            "raw_data": {
+                "id": 4444,
+                "title": "Louden Up Now",
+                "artists": [
+                    {
+                        "name": "!!!"
+                    }
+                ],
+                "identifiers": []
+            }
+        },
+        "musicbrainz": {
+            "not_found": true
+        },
+        "wikipedia": ""
+    },
+    "Björk, Arca - Vulnicura: Strings & Things": {
+        "links": {
+            "ALBUM_LINK": "not_found"
+        },
+        "discogs": {
+            "not_found": true
+        },
+        "wikipedia": ""
+    }
+}

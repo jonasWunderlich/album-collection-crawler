@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+    <link rel="icon" type="image/ico" href="../fav.ico">
+    <link rel="stylesheet" href="style-music.css">
+    <title>Meine Favoriten</title>
+</head>
+<body>
+    <nav class="site-nav footer">
+        <a href="./2026.html">Home</a>
+        <span class="nav-title">Meine Favoriten</span>
+
+        <div class="hamburger-menu" id="hamburgerMenu">
+            <button class="hamburger-btn" id="hamburgerBtn" onclick="toggleMenu('menuContent', 'hamburgerBtn')" title="Open Navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <div class="menu-content" id="menuContent" >
+                <div class="menu-header">Collection</div>
+        <a href="meine-platten.html">Meine Platten</a>
+        <a href="meine-favoriten.html">Meine Favoriten</a>
+        <a href="meine-sampler.html">Meine Sampler</a>
+        <a href="meine-wishlist.html">Meine Wishlist</a>
+        <a href="1970s.html">1970s</a>
+        <a href="1980s.html">1980s</a>
+        <a href="1979.html">1979</a>
+        <a href="1980.html">1980</a>
+        <a href="1981.html">1981</a>
+            </div>
+        </div>
+    </nav>
+
+
+    <div class="controls-row">
+        <div class="search-container">
+            <input type="text" id="myInput" onkeyup="searchPosters()" placeholder="Search & Filter Records ..">
+            <span class="clear-icon" onclick="clearSearch()" title="Clear">✖</span>
+        </div>
+
+    <div class="sort-controls">
+        <div class="sort-group">
+            <!--<button class="sort-button" onclick="sortPosters('year', this)">Jahr</button>
+            <button class="sort-button" onclick="sortPosters('artist', this)">Artist</button>-->
+            <button class="sort-button" onclick="sortPosters('rating', this)">Bewertung</button>
+            <button class="sort-button" onclick="sortPosters('added', this)">Hinzugefügt</button>
+            <button class="sort-button" onclick="sortPosters('played', this)">Gehört</button>
+            <button class="sort-button" onclick="sortPosters('year', this)">Jahr</button>
+        </div>
+        <div class="filter-group">
+            <button class="filter-button" data-filter="tino" onclick="toggleFilter('tino', this)">Tino</button>
+            <button class="filter-button" data-filter="wire" onclick="toggleFilter('wire', this)">Wire</button>
+        </div>
+    </div>
+
+    </div>
+
+    <div class="poster-wall">
+
+        <div class="album-poster" 
+             data-search="wire wire pink flag harvest uk london rock punk favorite fan" 
+             data-hidden="0"
+             data-artist="Wire"
+             data-artist-raw="Wire"
+             data-album="Pink Flag"
+             data-rating="9"
+             data-genre="Rock"
+             data-style="Punk"
+             data-country="UK"
+             data-city="London"
+             data-reissue="0"
+             data-own="0"
+             data-fan="0"
+             data-favorite="1"
+             data-tino="0"
+             data-wire="1"
+             data-added="2018-08-08 08:08:08"
+             data-played="0000-00-00 00:00:00"
+             data-year="1981">
+            <div class="no-cover">NO COVER</div>
+            
+            <div class="top-left-icons">
+                
+                <a href="https://de.wikipedia.org/wiki/Pink_Flag" target="_blank" class="wikipedia-icon" title="Wikipedia Article"></a>
+            </div>
+            <div class="top-right-icons">
+                <div class="rating-circle" title="Insanely Awesome">9</div>
+            </div>
+            <div class="album-overlay">
+                <div class="overlay-bookmarks">
+                    
+                    <div class="bookmark-wire" title="The Wire"></div>
+                </div>
+                <div class="album-artist" title="Wire">
+                    <div class="album-artist" title="Wire">Wire</div>
+                    <span class="inline-icon" title="Fan/Favorite">❤️</span>
+                </div>
+                <div class="album-title" title="Pink Flag">
+                    Pink Flag
+                    <span class="date-label">(1981)</span>
+                    
+                </div>
+                <div class="album-label" title="Harvest">Harvest</div>
+                <div class="album-meta">
+                    <div class="location">
+                        <div class="album-country" title="UK">UK</div>
+                        <div class="album-city" title="London">London</div>
+                    </div>
+                    <div class="genre">
+                        <div class="album-genre" title="Rock">Rock</div>
+                        <div class="album-style" title="Punk">Punk</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="album-poster" 
+             data-search="germs germs (gi) slash us los angeles, ca rock punk owned favorite fan" 
+             data-hidden="0"
+             data-artist="Germs"
+             data-artist-raw="Germs"
+             data-album="(GI)"
+             data-rating="9"
+             data-genre="Rock"
+             data-style="Punk"
+             data-country="US"
+             data-city="Los Angeles, CA"
+             data-reissue="0"
+             data-own="1"
+             data-fan="0"
+             data-favorite="1"
+             data-tino="1"
+             data-wire="0"
+             data-added="2021-04-07 09:05:45"
+             data-played="0000-00-00 00:00:00"
+             data-year="1979">
+            <div class="no-cover">NO COVER</div>
+            <div class="vinyl-overlay" title="Owned (Vinyl)"></div>
+            <div class="top-left-icons">
+                <a href="https://youtu.be/vGitt-j0Rm8" target="_blank" class="video-icon" title="Watch Video"></a>
+                
+            </div>
+            <div class="top-right-icons">
+                <div class="rating-circle" title="Insanely Awesome">9</div>
+            </div>
+            <div class="album-overlay">
+                <div class="overlay-bookmarks">
+                    <div class="bookmark-tino" title="Tino's Tip"></div>
+                    
+                </div>
+                <div class="album-artist" title="Germs">
+                    <div class="album-artist" title="Germs">Germs</div>
+                    <span class="inline-icon" title="Fan/Favorite">❤️</span>
+                </div>
+                <div class="album-title" title="(GI)">
+                    <a href="https://feedingtuberecords.bandcamp.com/track/germs-gi" target="_blank">(GI)</a>
+                    <span class="date-label">(1979)</span>
+                    
+                </div>
+                <div class="album-label" title="Slash">Slash</div>
+                <div class="album-meta">
+                    <div class="location">
+                        <div class="album-country" title="US">US</div>
+                        <div class="album-city" title="Los Angeles, CA">Los Angeles, CA</div>
+                    </div>
+                    <div class="genre">
+                        <div class="album-genre" title="Rock">Rock</div>
+                        <div class="album-style" title="Punk">Punk</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div> <!-- .poster-wall -->
+    <nav class="site-nav">
+        <a href="./2026.html">Home</a>
+        <span class="nav-title">Meine Favoriten</span>
+
+        <div class="hamburger-menu" id="hamburgerMenuFooter">
+            <button class="hamburger-btn" id="hamburgerBtnFooter" onclick="toggleMenu('menuContentFooter', 'hamburgerBtnFooter')" title="Open Navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+            <div class="menu-content" id="menuContentFooter" style="bottom: 50px; top: auto;">
+                <div class="menu-header">Collection</div>
+        <a href="meine-platten.html">Meine Platten</a>
+        <a href="meine-favoriten.html">Meine Favoriten</a>
+        <a href="meine-sampler.html">Meine Sampler</a>
+        <a href="meine-wishlist.html">Meine Wishlist</a>
+        <a href="1970s.html">1970s</a>
+        <a href="1980s.html">1980s</a>
+        <a href="1979.html">1979</a>
+        <a href="1980.html">1980</a>
+        <a href="1981.html">1981</a>
+            </div>
+        </div>
+    </nav>
+
+    <button class="scroll-top-btn" onclick="window.scrollTo({top: 0, behavior: 'smooth'})">↑</button>
+    <script>
+        // Album Info Sichtbarkeit (Taste H)
+        function toggleInfoVisibility(hide) {
+            if (hide) {
+                document.body.classList.add('hide-info');
+                localStorage.setItem('hideAlbumInfo', 'true');
+            } else {
+                document.body.classList.remove('hide-info');
+                localStorage.removeItem('hideAlbumInfo');
+            }
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
+                return;
+            }
+            if (e.key === 'h' || e.key === 'H') {
+                const isHidden = document.body.classList.contains('hide-info');
+                toggleInfoVisibility(!isHidden);
+            }
+        });
+
+        if (localStorage.getItem('hideAlbumInfo') === 'true') {
+            document.body.classList.add('hide-info');
+        }
+
+        window.onscroll = function() {
+            var btn = document.querySelector(".scroll-top-btn");
+            if (document.body.scrollTop > 300 || document.documentElement.scrollTop > 300) {
+                btn.style.display = "flex";
+            } else {
+                btn.style.display = "none";
+            }
+        };
+
+        function clearSearch() {
+            var input = document.getElementById("myInput");
+            input.value = "";
+            searchPosters();
+        }
+
+        function searchPosters() {
+            updateVisibility();
+        }
+
+        function toggleFilter(type, btn) {
+            btn.classList.toggle("active");
+            updateVisibility();
+        }
+
+        function updateVisibility() {  
+            var input = document.getElementById("myInput");
+            var clearIcon = document.querySelector(".clear-icon");
+            var filterText = input.value.toLowerCase();
+            
+            if (filterText.length > 0) {
+                clearIcon.style.display = "block";
+            } else {  
+                clearIcon.style.display = "none";
+            }
+
+            var btnTino = document.querySelector(".filter-button[data-filter='tino']");
+            var btnWire = document.querySelector(".filter-button[data-filter='wire']");
+            var filterTino = btnTino ? btnTino.classList.contains("active") : false;
+            var filterWire = btnWire ? btnWire.classList.contains("active") : false;
+
+            var posters = document.getElementsByClassName("album-poster");
+            for (var i = 0; i < posters.length; i++) {  
+                var p = posters[i];
+                var searchData = p.getAttribute("data-search") || "";
+                var isTino = (p.getAttribute("data-tino") === '1');
+                var isWire = (p.getAttribute("data-wire") === '1');
+
+                var visible = searchData.includes(filterText);
+                
+                if (filterTino && !isTino) visible = false;
+                if (filterWire && !isWire) visible = false;
+
+                p.style.display = visible ? "" : "none";
+            }
+        }
+
+        function toggleMenu(menuId, btnId) {
+            var menu = document.getElementById(menuId || "menuContent");
+            var btn = document.getElementById(btnId) || document.querySelector(".hamburger-btn");
+            if (menu) menu.classList.toggle("show");
+            if (btn) btn.classList.toggle("active");
+        }
+
+        window.addEventListener('click', function(e) {
+            const menus = ["menuContent", "menuContentFooter"];
+            const btns = ["hamburgerBtn", "hamburgerBtnFooter"];
+            
+            for (let i = 0; i < menus.length; i++) {
+                var menu = document.getElementById(menus[i]);
+                var btn = document.getElementById(btns[i]);
+                if (menu && btn && !menu.contains(e.target) && !btn.contains(e.target)) {
+                    menu.classList.remove("show");
+                    btn.classList.remove("active");
+                }
+            }
+        });
+
+        let currentSort = { criteria: 'year', direction: -1 };
+
+        function sortPosters(criteria, btn) {
+            var wall = document.querySelector(".poster-wall");
+            var posters = Array.from(wall.querySelectorAll(".album-poster"));
+            if (currentSort.criteria === criteria) {
+                currentSort.direction *= -1;
+            } else {
+                currentSort.criteria = criteria;
+                currentSort.direction = (criteria === 'rating' || criteria === 'added'  || criteria === 'played' || criteria === 'year') ? -1 : 1;
+            }
+            document.querySelectorAll(".sort-button").forEach(b => {
+                b.classList.remove("active");
+                b.innerHTML = b.innerHTML.replace(/ [↑↓]$/, "");
+            });
+            if (btn) {
+                btn.classList.add("active");
+                btn.innerHTML += (currentSort.direction === 1 ? " ↑" : " ↓");
+            }
+            posters.sort((a, b) => {
+                var valA = a.getAttribute("data-" + criteria) || "";
+                var valB = b.getAttribute("data-" + criteria) || "";
+                if (criteria === 'rating' || criteria === 'year') {
+                    var cmp = parseInt(valA || "0") - parseInt(valB || "0");
+                    if (cmp !== 0) {
+                        return cmp * currentSort.direction;
+                    } else {
+                        var artistA = a.getAttribute("data-artist") || "";
+                        var artistB = b.getAttribute("data-artist") || "";
+                        var artistCmp = artistA.localeCompare(artistB, 'de', {sensitivity: 'base'});
+                        if (artistCmp !== 0) return artistCmp;
+                        var albumA = a.getAttribute("data-album") || "";
+                        var albumB = b.getAttribute("data-album") || "";
+                        return albumA.localeCompare(albumB, 'de', {sensitivity: 'base'});
+                    }
+                } else {
+                    var cmp = valA.localeCompare(valB, 'de', {sensitivity: 'base'});
+                    return cmp * currentSort.direction;
+                }
+            });
+            posters.forEach(poster => wall.appendChild(poster));
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (currentSort.criteria) {
+                const buttons = document.querySelectorAll(".sort-button");
+                for (let btn of buttons) {
+                    if (btn.getAttribute("onclick").includes("'" + currentSort.criteria + "'")) {
+                        btn.classList.add("active");
+                        btn.innerHTML += (currentSort.direction === 1 ? " ↑" : " ↓");
+                        break;
+                    }
+                }
+            }
+
+            const wall = document.querySelector(".poster-wall");
+            if (wall) {
+                wall.addEventListener('click', function(e) {
+                    const poster = e.target.closest('.album-poster');
+                    if (!poster) return;
+
+                    const closestLink = e.target.closest('a');
+                    if (closestLink && closestLink !== poster) {
+                        return;
+                    }
+
+                    const artist = poster.getAttribute('data-artist') || poster.getAttribute('data-artist-raw');
+                    const album = poster.getAttribute('data-album');
+                    if (artist && album) {
+                        const copyText = artist + " - " + album;
+                        navigator.clipboard.writeText(copyText).then(() => {
+                            showToast("Kopiert: " + copyText);
+                        }).catch(err => {
+                            console.error('Fehler beim Kopieren:', err);
+                        });
+                    }
+                });
+            }
+        });
+
+        function showToast(message) {
+            let toast = document.getElementById("copy-toast");
+            if (!toast) {
+                toast = document.createElement("div");
+                toast.id = "copy-toast";
+                toast.className = "copy-toast";
+                document.body.appendChild(toast);
+            }
+            toast.textContent = message;
+            toast.classList.remove("show");
+            void toast.offsetWidth;
+            toast.classList.add("show");
+            
+            if (window.copyToastTimeout) {
+                clearTimeout(window.copyToastTimeout);
+            }
+            window.copyToastTimeout = setTimeout(() => {
+                toast.classList.remove("show");
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

@@ -1,5 +1,8 @@
 {
     "library_path": "library.json",
+    "website": {
+        "enabled": false
+    },
     "naming": {
         "replacements_file": "replacements.json",
         "space_replacement": "_",
