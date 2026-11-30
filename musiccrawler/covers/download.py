@@ -127,7 +127,7 @@ def _checked_date(album_art: Dict[str, Any]) -> str:
 
 def failed_recently(album_art: Dict[str, Any], days: int) -> bool:
     """Wurde in den letzten `days` Tagen vergeblich nach dem Cover gesucht?"""
-    if not album_art or album_art.get("status") != "failed":
+    if not isinstance(album_art, dict) or album_art.get("status") != "failed":
         return False
     return not_found_recently({"status": "not_found", "checked": _checked_date(album_art)}, days)
 

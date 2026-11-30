@@ -26,7 +26,7 @@ from typing import Any, Dict, Optional, Set
 
 from ..sources import bandcamp, discogs, musicbrainz, wikidata
 from .album_texts import AlbumTextEnricher, AlbumTextSettings
-from .step_status import DEFAULT_RETRY_AFTER_DAYS, not_found_recently, result_status, retry_after_days, today
+from .step_status import DEFAULT_RETRY_AFTER_DAYS, not_found_recently, result_status, retry_after_days, status_map, step_record, today
 
 log = logging.getLogger(__name__)
 
@@ -108,16 +108,17 @@ class AlbumEnricher:
         """
         if full:
             return True
-        status = entry.get("status", {}).get(source)
+        statuses = status_map(entry)
+        status = step_record(statuses.get(source))
         if not status or not status.get("checked"):
-            entry.setdefault("status", {})[source] = {"status": "not_found", "checked": today()}
+            statuses[source] = {"status": "not_found", "checked": today()}
             self._stamped = True  # Datum speichern, sonst gälte beim nächsten Lauf wieder "heute"
             return False
         return not not_found_recently(status, self.settings.retry_after_days)
 
     @staticmethod
     def _record(entry: Dict[str, Any], source: str, found: bool) -> None:
-        entry.setdefault("status", {})[source] = result_status(found)
+        status_map(entry)[source] = result_status(found)
 
     # ── Bandcamp ──────────────────────────────────────────────────────────
 
@@ -166,7 +167,7 @@ class AlbumEnricher:
         if not switch.enabled:
             return False
 
-        has_data = "discogs" in entry and not entry["discogs"].get("not_found", False)
+        has_data = isinstance(entry.get("discogs"), dict) and not entry["discogs"].get("not_found", False)
         if switch.full:
             needed = True
         elif not switch.missing_only or has_data:
@@ -198,7 +199,7 @@ class AlbumEnricher:
             needed = False
         elif switch.full or "musicbrainz" not in entry:
             needed = True
-        elif not existing or existing.get("not_found"):
+        elif not isinstance(existing, dict) or existing.get("not_found"):
             needed = self._retry_due(entry, "musicbrainz", False)
         else:
             needed = False

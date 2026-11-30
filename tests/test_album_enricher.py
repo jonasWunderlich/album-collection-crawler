@@ -95,3 +95,20 @@ def test_full_ignores_retry_after_days(calls):
 def test_retry_after_days_from_config():
     assert AlbumCrawlSettings.from_config({}).retry_after_days == 45
     assert AlbumCrawlSettings.from_config({"retryAfterDays": 10}).retry_after_days == 10
+
+
+@pytest.mark.parametrize("legacy", ["done", "not_found", 1])
+def test_legacy_status_string_is_migrated(calls, legacy):
+    album = normalize_album({"albumArtist": ["A"], "title": "T"})
+    entry = {"links": {"ALBUM_LINK": "not_found"}, "musicbrainz": {"not_found": True}, "status": legacy}
+    AlbumEnricher(settings()).enrich(album, entry, on_year_page=True)
+    assert entry["status_legacy"] == legacy
+    assert entry["status"]["bandcamp"]["status"] == "not_found"
+
+
+def test_step_status_tolerates_old_formats():
+    from musiccrawler.enrich.step_status import StepSwitch, is_due, not_found_recently
+
+    assert is_due(StepSwitch(), "found")
+    assert is_due(StepSwitch(), {"status": "not_found", "checked": "kaputt"})
+    assert not not_found_recently("not_found", 45)
