@@ -21,7 +21,7 @@ def test_library_export_keeps_old_fields():
     assert counts == {"covers": 1, "enriched": 1}
     assert albums[0]["urlCover"] == "cover/1979/germs--gi.webp"
     assert albums[0]["urlWikipedia"] == "https://en.wikipedia.org/wiki/GI" and "urlAlbum" not in albums[0]
-    assert albums[0]["urlVideo"] == "https://youtu.be/x" and albums[0]["first_release_date"] == "1979-10"
+    assert albums[0]["urlVideo"] == "https://youtu.be/x" and albums[0]["firstReleaseDate"] == "1979-10"
     assert years_and_decades(albums) == {"releaseYears": [1979], "decades": [1970]}
     assert (albums[0]["releaseDate"], albums[0]["releaseDateSource"]) == ("1979-10", "musicbrainz")
 
@@ -43,7 +43,7 @@ def test_release_date_prefers_precise_matching_year():
     older = {"musicbrainz": {"first-release-date": "1978-12-01"}}
     assert release_date(album, {**older, **discogs("1979-02-02")}) == {"releaseDate": "1978-12-01", "releaseDateSource": "musicbrainz"}
     assert release_date(album, older) == {"releaseDate": "1978-12-01", "releaseDateSource": "musicbrainz"}
-    assert release_date({"releaseYear": "1979", "first_release_date": "1979-10"}, discogs("1979-10-23"))["releaseDate"] == "1979-10-23"
+    assert release_date({"releaseYear": "1979", "firstReleaseDate": "1979-10"}, discogs("1979-10-23"))["releaseDate"] == "1979-10-23"
 
 
 def test_album_texts_are_copied_and_linked(tmp_path):

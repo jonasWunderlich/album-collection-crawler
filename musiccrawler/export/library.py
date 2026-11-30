@@ -8,7 +8,7 @@ library.json für die App: versteckte Alben raus, Cover-Pfad und Links aus den L
         "urlArtist": "https://feedingtuberecords.bandcamp.com",
         "urlAlbum": "https://feedingtuberecords.bandcamp.com/track/germs-gi",
         "urlVideo": "https://youtu.be/...",
-        "first_release_date": "1979-10",
+        "firstReleaseDate": "1979-10",
         "releaseDate": "1979-10",                         genaueste Angabe, die zum releaseYear passt
         "releaseDateSource": "musicbrainz",              musicbrainz, discogs oder releaseYear
         "urlTexts": "album-texts/1979/g/germs--gi.json"     (nur wenn es Album-Texte gibt)
@@ -87,9 +87,13 @@ def enrich_album(album_item: Dict[str, Any], crawl_info: Dict[str, Any]) -> None
     if link_video and not tag_video:
         album_item["urlVideo"] = link_video
 
+    if "first_release_date" in album_item:  # alter Name aus früheren Exporten
+        legacy = album_item.pop("first_release_date")
+        if legacy and not album_item.get("firstReleaseDate"):
+            album_item["firstReleaseDate"] = legacy
     mb_release_date = mb_info.get("first-release-date")
-    if mb_release_date and not album_item.get("first_release_date"):
-        album_item["first_release_date"] = mb_release_date
+    if mb_release_date and not album_item.get("firstReleaseDate"):
+        album_item["firstReleaseDate"] = mb_release_date
 
 
 def _clean_date(value: Any) -> str:
@@ -117,11 +121,11 @@ def release_date(album_item: Dict[str, Any], crawl_info: Dict[str, Any]) -> Dict
     MusicBrainz first-release-date (Erstveröffentlichung) oder Discogs released (diese Pressung).
     Eine Discogs-Wiederveröffentlichung aus einem anderen Jahr zählt also nicht.
     Ohne passendes Datum bleibt das releaseYear.
-    Liegt das Ergebnis nach der Erstveröffentlichung (first_release_date), gilt die Erstveröffentlichung.
+    Liegt das Ergebnis nach der Erstveröffentlichung (firstReleaseDate), gilt die Erstveröffentlichung.
     """
     year = str(album_item.get("releaseYear") or album_item.get("year") or "").strip()
     candidates = [
-        ("musicbrainz", _clean_date(album_item.get("first_release_date") or (crawl_info.get("musicbrainz") or {}).get("first-release-date"))),
+        ("musicbrainz", _clean_date(album_item.get("firstReleaseDate") or (crawl_info.get("musicbrainz") or {}).get("first-release-date"))),
         ("discogs", _clean_date(((crawl_info.get("discogs") or {}).get("raw_data") or {}).get("released"))),
     ]
     matching = [(source, date) for source, date in candidates if date and (not year or date[:4] == year)]
@@ -132,7 +136,7 @@ def release_date(album_item: Dict[str, Any], crawl_info: Dict[str, Any]) -> Dict
     else:
         source, date = "", ""
 
-    # Das Datum darf nie nach der Erstveröffentlichung liegen: dann gilt first_release_date
+    # Das Datum darf nie nach der Erstveröffentlichung liegen: dann gilt firstReleaseDate
     first = candidates[0][1]
     if first and (not date or _earlier(first, date)):
         source, date = "musicbrainz", first
