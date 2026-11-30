@@ -6,12 +6,12 @@ Ablauf (jede Phase lässt sich während des Laufs mit [s] überspringen, [q] bee
     1. Seiten planen      welche Seiten mit welchen Alben gebaut werden
     2. Alben anreichern   Bandcamp, Discogs, MusicBrainz, Wikipedia -> log/<jahr>.json
     3. Seiten rendern     HTML nach export/
-    4. Cover laden        optional, danach werden die Seiten neu gerendert
+    4. Cover laden        fehlende Cover suchen, danach werden die Seiten neu gerendert
 
 Beispiele:
     python generate_site.py
     python generate_site.py --year 2026 --no-crawler
-    python generate_site.py --download-covers --no-input
+    python generate_site.py --no-covers
 """
 
 from musiccrawler.core.platform_guard import ensure_native_arch
@@ -53,8 +53,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--decade", "-d", type=str, default=None, help="Nur eine bestimmte Dekade generieren (z.B. 2020s)")
     parser.add_argument("--specials-only", action="store_true", help="Nur Sonderseiten generieren")
     parser.add_argument("--no-crawler", action="store_true", help="Externe URL-Crawler (Bandcamp/Discogs/MusicBrainz) deaktivieren")
-    parser.add_argument("--download-covers", action="store_true", help="Fehlende Cover automatisch herunterladen")
-    parser.add_argument("--no-input", action="store_true", help="Keine interaktiven Fragen stellen")
+    parser.add_argument("--no-covers", action="store_true", help="Fehlende Cover nicht suchen")
+    # Ältere Aufrufe funktionieren weiter: Cover werden inzwischen immer gesucht, gefragt wird nicht mehr.
+    parser.add_argument("--download-covers", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--no-input", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
 
@@ -66,18 +68,6 @@ def render_all(pages: List[PageSpec], menu_links, config, store: AlbumLogStore, 
         for album in render_page(spec, menu_links, config, store, export_dir):
             missing.setdefault(album["log_key"].lower().strip(), album)
     return list(missing.values())
-
-
-def should_download_covers(args: argparse.Namespace) -> bool:
-    if args.download_covers:
-        return True
-    if args.no_input or not sys.stdin.isatty():
-        return False
-    try:
-        answer = input("Möchtest du versuchen, die fehlenden Cover jetzt herunterzuladen? (j/N): ")
-    except EOFError:
-        return False
-    return answer.strip().lower() in ["j", "ja", "y", "yes"]
 
 
 def main() -> None:
@@ -118,14 +108,15 @@ def main() -> None:
 
     # 4. Cover laden und Seiten neu rendern
     log.info("Es fehlen Cover für %d unterschiedliche Alben.", len(missing_covers))
-    if should_download_covers(args):
-        log.info("Starte Download fehlender Cover...")
-        cover_phase = download_missing_covers(missing_covers)
-        log.info("Aktualisiere HTML-Dateien mit den neuen Covern...")
-        render_all(pages, menu_links, config, store, args.export_dir)
-        if cover_phase.quit_requested:
-            log.info("Lauf beendet. Alle bisher geladenen Cover sind gespeichert.")
-        log.info("Fertig!")
+    if args.no_covers:
+        return
+
+    cover_phase = download_missing_covers(missing_covers)
+    log.info("Aktualisiere HTML-Dateien mit den neuen Covern...")
+    render_all(pages, menu_links, config, store, args.export_dir)
+    if cover_phase.quit_requested:
+        log.info("Lauf beendet. Alle bisher geladenen Cover sind gespeichert.")
+    log.info("Fertig!")
 
 
 if __name__ == "__main__":

@@ -685,7 +685,7 @@ The script tracks enrichment states and override settings inside a persistent JS
 
 ## Project Structure
 
-    generate_site.py            CLI: plan pages -> enrich albums -> render HTML -> (optional) download covers
+    generate_site.py            CLI: plan pages -> enrich albums -> render HTML -> download missing covers (skip with --no-covers)
     download_covers.py          CLI: interactive cover download for lists in lists/*.txt
     export_enriched_library.py  CLI: export library.json + crawled data for the Quarkus app
 

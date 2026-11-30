@@ -45,7 +45,7 @@ def run(repo: Path, out_dir: Path, extra_args=()) -> None:
 
     os.chdir(work)
     sys.path.insert(0, str(repo))
-    sys.argv = ["generate_site.py", "--no-input", *extra_args]
+    sys.argv = ["generate_site.py", "--no-covers", *extra_args]
     import generate_site
     generate_site.main()
 
