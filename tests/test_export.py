@@ -23,7 +23,7 @@ def test_library_export_keeps_old_fields():
     assert albums[0]["urlWikipedia"] == "https://en.wikipedia.org/wiki/GI" and "urlAlbum" not in albums[0]
     assert albums[0]["urlVideo"] == "https://youtu.be/x" and albums[0]["first_release_date"] == "1979-10"
     assert years_and_decades(albums) == {"releaseYears": [1979], "decades": [1970]}
-    assert (albums[0]["release_date"], albums[0]["release_date_source"]) == ("1979-10", "musicbrainz")
+    assert (albums[0]["releaseDate"], albums[0]["releaseDateSource"]) == ("1979-10", "musicbrainz")
 
 
 def test_release_date_prefers_precise_matching_year():
@@ -32,18 +32,18 @@ def test_release_date_prefers_precise_matching_year():
     album = {"releaseYear": "1979"}
     discogs = lambda released: {"discogs": {"raw_data": {"released": released}}}  # noqa: E731
     mb = {"musicbrainz": {"first-release-date": "1979-10"}}
-    assert release_date(album, {**mb, **discogs("1979-10-23")}) == {"release_date": "1979-10-23", "release_date_source": "discogs"}
-    assert release_date(album, {**mb, **discogs("1979-00-00")}) == {"release_date": "1979-10", "release_date_source": "musicbrainz"}
-    assert release_date(album, {**mb, **discogs("2012-05-01")}) == {"release_date": "1979-10", "release_date_source": "musicbrainz"}  # Reissue
-    assert release_date(album, {}) == {"release_date": "1979", "release_date_source": "releaseYear"}
+    assert release_date(album, {**mb, **discogs("1979-10-23")}) == {"releaseDate": "1979-10-23", "releaseDateSource": "discogs"}
+    assert release_date(album, {**mb, **discogs("1979-00-00")}) == {"releaseDate": "1979-10", "releaseDateSource": "musicbrainz"}
+    assert release_date(album, {**mb, **discogs("2012-05-01")}) == {"releaseDate": "1979-10", "releaseDateSource": "musicbrainz"}  # Reissue
+    assert release_date(album, {}) == {"releaseDate": "1979", "releaseDateSource": "releaseYear"}
     assert release_date({"releaseYear": ""}, {}) == {}
     # nie später als die Erstveröffentlichung
     early = {"musicbrainz": {"first-release-date": "1979-03"}}
-    assert release_date(album, {**early, **discogs("1979-10-23")}) == {"release_date": "1979-03", "release_date_source": "musicbrainz"}
+    assert release_date(album, {**early, **discogs("1979-10-23")}) == {"releaseDate": "1979-03", "releaseDateSource": "musicbrainz"}
     older = {"musicbrainz": {"first-release-date": "1978-12-01"}}
-    assert release_date(album, {**older, **discogs("1979-02-02")}) == {"release_date": "1978-12-01", "release_date_source": "musicbrainz"}
-    assert release_date(album, older) == {"release_date": "1978-12-01", "release_date_source": "musicbrainz"}
-    assert release_date({"releaseYear": "1979", "first_release_date": "1979-10"}, discogs("1979-10-23"))["release_date"] == "1979-10-23"
+    assert release_date(album, {**older, **discogs("1979-02-02")}) == {"releaseDate": "1978-12-01", "releaseDateSource": "musicbrainz"}
+    assert release_date(album, older) == {"releaseDate": "1978-12-01", "releaseDateSource": "musicbrainz"}
+    assert release_date({"releaseYear": "1979", "first_release_date": "1979-10"}, discogs("1979-10-23"))["releaseDate"] == "1979-10-23"
 
 
 def test_album_texts_are_copied_and_linked(tmp_path):

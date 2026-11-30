@@ -9,8 +9,8 @@ library.json für die App: versteckte Alben raus, Cover-Pfad und Links aus den L
         "urlAlbum": "https://feedingtuberecords.bandcamp.com/track/germs-gi",
         "urlVideo": "https://youtu.be/...",
         "first_release_date": "1979-10",
-        "release_date": "1979-10",                         genaueste Angabe, die zum releaseYear passt
-        "release_date_source": "musicbrainz",              musicbrainz, discogs oder releaseYear
+        "releaseDate": "1979-10",                         genaueste Angabe, die zum releaseYear passt
+        "releaseDateSource": "musicbrainz",              musicbrainz, discogs oder releaseYear
         "urlTexts": "album-texts/1979/g/germs--gi.json"     (nur wenn es Album-Texte gibt)
     }
 """
@@ -136,7 +136,7 @@ def release_date(album_item: Dict[str, Any], crawl_info: Dict[str, Any]) -> Dict
     first = candidates[0][1]
     if first and (not date or _earlier(first, date)):
         source, date = "musicbrainz", first
-    return {"release_date": date, "release_date_source": source} if date else {}
+    return {"releaseDate": date, "releaseDateSource": source} if date else {}
 
 
 def years_and_decades(albums: List[Dict[str, Any]]) -> Dict[str, List[int]]:
@@ -176,6 +176,6 @@ def enrich_library(albums: List[Dict[str, Any]], crawl_lookup: Dict[str, Dict[st
                 crawl_info = crawl_lookup[match_key]
                 enrich_album(item, crawl_info)
                 counts["enriched"] += 1
-        if not item.get("release_date"):
+        if not item.get("releaseDate"):
             item.update(release_date(item, crawl_info))
     return counts
