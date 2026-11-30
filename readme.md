@@ -689,7 +689,7 @@ The script tracks enrichment states and override settings inside a persistent JS
                                 -> artists & labels (--no-entities)
     crawl_entities.py           CLI: targeted runs for artists & labels (--name, --step, --force, --older-than, --dry-run, ...)
     download_covers.py          CLI: interactive cover download for lists in lists/*.txt
-    export_enriched_library.py  CLI: export library.json + crawled data for the Quarkus app
+    export_enriched_library.py  CLI: export library.json, album texts, artists & labels for the Quarkus app
 
     musiccrawler/
       core/       shared basics, no network and no HTML
@@ -705,6 +705,7 @@ The script tracks enrichment states and override settings inside a persistent JS
                   entity_ids.py (which artists/labels, known IDs), entity.py (one method per step), entity_phase.py,
                   step_status.py (found / not_found / error and when to retry)
       covers/     find, download and store cover art (originals + webp thumbnails)
+      export/     what the Quarkus app gets: library.py, album_texts.py, entities.py (only reads, never crawls)
       website/    builds the HTML pages from library + logs, never touches the network
                   page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
     tests/        unit tests + snapshot test (fixed data, simulated network)
@@ -856,9 +857,18 @@ Collects information about artists and labels, see "Artists and labels (entities
 
 ### export_enriched_library.py
 
-This script is not part of the static page generation. Its purpose is to use the metadata collected by ***generate_site.py*** to enrich an exported json file which can be imported by the quarkus backend.
+Builds everything the Quarkus app needs and writes it to `config.json -> export.resources_dir`
+(or `--out DIR`). Files are only written when their content changed.
 
-The albums in the exported library.json are enriched by the following attributes:
+    library.json                              visible albums (hidden: true removed), enriched as below
+    releaseYears.json                         all release years and decades
+    album-texts/1979/g/germs--gi.json         Wikipedia, Bandcamp, reviews of one album (copied from album_texts/)
+    entities/albumArtist/index.json           artist name from library.json -> path, album count, image, description, sources
+    entities/albumArtist/g/ge/germs/entity.json
+    entities/albumArtist/g/ge/germs/images/wikipedia-1.webp
+    entities/publisher/...
+
+Each album in library.json gets:
 
     {
         ... (original attributes)
@@ -866,10 +876,22 @@ The albums in the exported library.json are enriched by the following attributes
         "urlWikipedia": "https://en.wikipedia.org/wiki/GI_(album)",
         "urlArtist": "https://feedingtuberecords.bandcamp.com",
         "urlAlbum": "https://feedingtuberecords.bandcamp.com/track/germs-gi",
-        "first_release_date": "1979-10"
+        "urlVideo": "https://youtu.be/vGitt-j0Rm8",
+        "first_release_date": "1979-10",
+        "urlTexts": "album-texts/1979/g/germs--gi.json"
     },
 
-This script needs to uses the same implementation for normalizing cover file names
+A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
+Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images
+get a `src` path.
+
+Options (config.json -> export, or on the command line):
+
+    python export_enriched_library.py --no-texts --no-entities   # only library.json + releaseYears.json, like before
+    python export_enriched_library.py --entity-texts summary     # artists/labels with summaries only (full | summary | none)
+    python export_enriched_library.py --no-images
+
+This script uses the same implementation for normalizing cover file names as the rest of the project.
 
 ---
 
