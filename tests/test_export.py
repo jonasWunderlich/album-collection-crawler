@@ -23,6 +23,20 @@ def test_library_export_keeps_old_fields():
     assert albums[0]["urlWikipedia"] == "https://en.wikipedia.org/wiki/GI" and "urlAlbum" not in albums[0]
     assert albums[0]["urlVideo"] == "https://youtu.be/x" and albums[0]["first_release_date"] == "1979-10"
     assert years_and_decades(albums) == {"releaseYears": [1979], "decades": [1970]}
+    assert (albums[0]["release_date"], albums[0]["release_date_source"]) == ("1979-10", "musicbrainz")
+
+
+def test_release_date_prefers_precise_matching_year():
+    from musiccrawler.export.library import release_date
+
+    album = {"releaseYear": "1979"}
+    discogs = lambda released: {"discogs": {"raw_data": {"released": released}}}  # noqa: E731
+    mb = {"musicbrainz": {"first-release-date": "1979-10"}}
+    assert release_date(album, {**mb, **discogs("1979-10-23")}) == {"release_date": "1979-10-23", "release_date_source": "discogs"}
+    assert release_date(album, {**mb, **discogs("1979-00-00")}) == {"release_date": "1979-10", "release_date_source": "musicbrainz"}
+    assert release_date(album, {**mb, **discogs("2012-05-01")}) == {"release_date": "1979-10", "release_date_source": "musicbrainz"}  # Reissue
+    assert release_date(album, {}) == {"release_date": "1979", "release_date_source": "releaseYear"}
+    assert release_date({"releaseYear": ""}, {}) == {}
 
 
 def test_album_texts_are_copied_and_linked(tmp_path):

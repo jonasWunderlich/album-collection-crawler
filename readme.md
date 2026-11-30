@@ -879,8 +879,13 @@ Each album in library.json gets:
         "urlAlbum": "https://feedingtuberecords.bandcamp.com/track/germs-gi",
         "urlVideo": "https://youtu.be/vGitt-j0Rm8",
         "first_release_date": "1979-10",
+        "release_date": "1979-10",
+        "release_date_source": "musicbrainz",
         "urlTexts": "album-texts/1979/g/germs--gi.json"
     },
+
+`release_date` is the most precise date that matches the album's `releaseYear`: MusicBrainz `first-release-date`
+or Discogs `released` (a reissue from another year is ignored). Without a matching date it is the `releaseYear`.
 
 `albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
 
