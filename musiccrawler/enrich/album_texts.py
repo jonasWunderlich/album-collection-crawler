@@ -20,7 +20,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from ..core.album_texts import load_texts, save_texts
 from ..sources import bandcamp, lrclib, musicbrainz, reviews, wikidata, wikipedia
-from .step_status import StepSwitch, error_status, is_due, result_status, retry_after_days
+from .step_status import StepSwitch, error_status, is_due, is_not_found_error, result_status, retry_after_days, status_map
 
 log = logging.getLogger(__name__)
 
@@ -83,7 +83,8 @@ class AlbumTextEnricher:
     # ── Ablauf ────────────────────────────────────────────────────────────
 
     def _needed(self, name: str, entry: Dict[str, Any]) -> bool:
-        return is_due(self.settings.steps[name], entry.get("texts", {}).get(name))
+        texts = entry.get("texts")
+        return is_due(self.settings.steps[name], texts.get(name) if isinstance(texts, dict) else None)
 
     def enrich(self, album: Dict[str, Any], entry: Dict[str, Any]) -> bool:
         """Führt alle fälligen Schritte aus. True, wenn sich der Log-Eintrag geändert hat."""
@@ -97,6 +98,10 @@ class AlbumTextEnricher:
             try:
                 found = self._steps[name](album, entry, texts)
             except Exception as exc:
+                if is_not_found_error(exc):
+                    log.debug("  – %s für %s nicht gefunden: %s", name, album["log_key"], exc)
+                    status[name] = result_status(False)
+                    continue
                 log.warning("  ✗ %s für %s fehlgeschlagen: %s", name, album["log_key"], exc)
                 status[name] = error_status(exc)
                 continue
@@ -107,7 +112,7 @@ class AlbumTextEnricher:
             return False
         if any(s["status"] != "error" for s in status.values()):
             save_texts(album, texts)
-        entry.setdefault("texts", {}).update(status)
+        status_map(entry, "texts").update(status)
         return True
 
     # ── Wikipedia ─────────────────────────────────────────────────────────

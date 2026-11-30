@@ -109,3 +109,14 @@ def test_texts_path_is_sharded():
     album = normalize_album({"albumArtist": ["!!!"], "title": "Louden Up Now", "releaseYear": "2004"})
     path = store.texts_path(album)
     assert path.parts[-3:-1] == ("2004", "c") or path.parts[-3:-1] == ("2004", "0-9")
+
+
+def test_http_404_counts_as_not_found(album, entry, sources, monkeypatch):
+    import urllib.error
+
+    def gone(link):
+        raise urllib.error.HTTPError(link, 404, "Not Found", {}, None)
+    monkeypatch.setattr(module.bandcamp, "fetch_album_details", gone)
+    cfg = {"albumTexts": {"wikipedia": {"enabled": False}, "lyrics": {"enabled": False}, "reviews": {"enabled": False}}}
+    AlbumTextEnricher(AlbumTextSettings.from_config(cfg)).enrich(album, entry)
+    assert entry["texts"]["bandcamp"]["status"] == "not_found"

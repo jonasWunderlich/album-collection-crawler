@@ -34,7 +34,7 @@ from ..core.images import save_webp
 from ..sources import bandcamp, discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
 from .entity_ids import EntityRef, normalize
-from .step_status import StepSwitch, error_status, is_due, result_status, retry_after_days, today
+from .step_status import StepSwitch, error_status, is_due, is_not_found_error, result_status, retry_after_days, status_map, step_record, today
 
 log = logging.getLogger(__name__)
 
@@ -160,7 +160,8 @@ class EntityEnricher:
     # ── Ablauf ────────────────────────────────────────────────────────────
 
     def due_steps(self, ref: EntityRef, data: Dict[str, Any]) -> List[str]:
-        status = data.get("status", {})
+        status = data.get("status")
+        status = status if isinstance(status, dict) else {}
         return [
             name
             for name in STEPS
@@ -180,7 +181,7 @@ class EntityEnricher:
         ids = data.setdefault("ids", {})
         for discogs_id in ref.discogs_ids:
             _add_id(ids, "discogs", discogs_id)
-        status = data.setdefault("status", {})
+        status = status_map(data)
 
         due_set = set(due)
         for name in STEPS:  # feste Reihenfolge, jeder Schritt nutzt die Ergebnisse der vorherigen
@@ -189,6 +190,11 @@ class EntityEnricher:
             try:
                 found = self._steps[name](ref, data)
             except Exception as exc:
+                if is_not_found_error(exc):
+                    log.debug("  – %s für %s nicht gefunden: %s", name, ref.name, exc)
+                    status[name] = result_status(False)
+                    changed = True
+                    continue
                 log.warning("  ✗ %s für %s fehlgeschlagen: %s", name, ref.name, exc)
                 status[name] = error_status(exc)
                 changed = True
@@ -199,13 +205,13 @@ class EntityEnricher:
             if name == "musicbrainz" and found:
                 # neue IDs: Schritte, die vorher mangels Grundlage nichts fanden, gleich erneut versuchen
                 for later in STEPS[STEPS.index(name) + 1 :]:
-                    if status.get(later, {}).get("status") == "not_found":
+                    if (step_record(status.get(later)) or {}).get("status") == "not_found":
                         del status[later]
                 due_set.update(self.due_steps(ref, data))
 
         if not changed:
             return False
-        found_steps = [name for name, s in status.items() if s.get("status") == "found"]
+        found_steps = [name for name, s in status.items() if (step_record(s) or {}).get("status") == "found"]
         self.store.save(ref.type, ref.name, data, summary={"albums": len(ref.albums), "found": found_steps, "checked": today()})
         return True
 
@@ -214,7 +220,8 @@ class EntityEnricher:
         Rückgabe eines Schritts ohne Grundlage: False (nicht gefunden), wenn der Schritt,
         der die Grundlage liefert, erfolgreich gelaufen ist; sonst None (später erneut).
         """
-        status = data.get("status", {}).get(step, {}).get("status")
+        statuses = data.get("status")
+        status = (step_record(statuses.get(step)) or {}).get("status") if isinstance(statuses, dict) else None
         return False if status in ("found", "not_found") else None
 
     # ── MusicBrainz ───────────────────────────────────────────────────────

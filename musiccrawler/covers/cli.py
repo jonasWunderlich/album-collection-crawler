@@ -17,6 +17,12 @@ from .lists import parse_music_html, parse_music_txt
 from .local_files import process_replacements
 from .paths import IMAGE_EXTENSIONS, REPLACEMENTS_DIR
 
+
+def _cover_failed(entry) -> bool:
+    """Ist die Cover-Suche für diesen Log-Eintrag schon einmal gescheitert? (alte Formate zählen nicht)"""
+    album_art = entry.get("album_art") if isinstance(entry, dict) else None
+    return isinstance(album_art, dict) and album_art.get("status") == "failed"
+
 log = logging.getLogger(__name__)
 
 LISTS_DIR = Path("lists")
@@ -79,7 +85,7 @@ def main() -> None:
             year = album_info.get("date", "0000")
             key = f"{album_info['artist']} - {album_info['album']}"
             log_data = logs.setdefault(year, load_data_log(year))
-            if not retry_failed and log_data.get(key, {}).get("album_art", {}).get("status") == "failed":
+            if not retry_failed and _cover_failed(log_data.get(key)):
                 continue
 
             processed += 1
