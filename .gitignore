@@ -16,6 +16,7 @@ entities/
 
 # Export directory
 export/
+!musiccrawler/export/
 !export/assets/
 !export/style-music.css
 !export/robots.txt
