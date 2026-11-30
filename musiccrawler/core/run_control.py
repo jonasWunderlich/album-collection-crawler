@@ -43,10 +43,12 @@ except ImportError:  # pragma: no cover - Windows
 class Phase:
     """Eine überspringbare Phase mit Fortschrittsanzeige."""
 
-    def __init__(self, name: str, total: int, progress_every: int = 1):
+    def __init__(self, name: str, total: int, progress_seconds: float = 0):
+        """progress_seconds: Fortschritt höchstens so oft anzeigen (0 = bei jedem Eintrag)."""
         self.name = name
         self.total = total
-        self.progress_every = max(1, progress_every)
+        self.progress_seconds = progress_seconds
+        self._last_progress = float("-inf")
         self.done = 0
         self.skip_requested = False
         self.quit_requested = False
@@ -67,7 +69,9 @@ class Phase:
     def step(self, label: str) -> None:
         """Meldet den nächsten Eintrag und zeigt den Fortschritt an."""
         self.done += 1
-        if self.done == 1 or self.done % self.progress_every == 0 or self.done == self.total:
+        now = time.monotonic()
+        if self.done == self.total or now - self._last_progress >= self.progress_seconds:
+            self._last_progress = now
             log.info("[%s %d/%d%s] %s", self.name, self.done, self.total, self._eta(), label)
 
     def _eta(self) -> str:

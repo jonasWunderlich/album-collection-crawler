@@ -27,7 +27,7 @@ def enrich_albums(
     Gibt die Phase zurück, damit der Aufrufer sieht, ob abgebrochen wurde.
     """
     changed_since_save = 0
-    with Phase("Alben anreichern", total=len(albums), progress_every=100) as phase:
+    with Phase("Alben anreichern", total=len(albums), progress_seconds=10) as phase:
         try:
             for album, on_year_page in albums:
                 if phase.stopped:
