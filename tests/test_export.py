@@ -65,3 +65,45 @@ def test_entities_export_only_visible_without_status(tmp_path):
     assert entity["texts"] == [{"source": "wikipedia", "lang": "en", "text": "Short."}]
     assert entity["images"][0]["src"] == "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp"
     assert (out / "albumArtist" / "g" / "ge" / "germs" / "images" / "wikipedia-1.webp").read_bytes() == b"webp"
+
+
+def test_album_artists_json(tmp_path):
+    from musiccrawler.export.album_artists import build_album_artists, portal_name
+
+    assert portal_name("https://en.wikipedia.org/wiki/Germs") == "wikipedia"
+    assert portal_name("https://germs.bandcamp.com/") == "bandcamp"
+    assert portal_name("https://www.last.fm/music/Germs") == "lastfm"
+
+    store = EntityStore(tmp_path)
+    store.save("albumArtist", "Germs", {
+        "ids": {"musicbrainz": "mb1", "wikidata": "Q1", "bandcamp": "https://germs.bandcamp.com/"},
+        "musicbrainz": {"type": "Group", "country": "US", "area": "Los Angeles", "begin_area": "Los Angeles",
+                        "life_span": {"begin": "1977", "end": "1980"}, "genres": ["punk"], "tags": ["hardcore"], "aliases": ["The Germs"]},
+        "discogs": [{"url": "https://www.discogs.com/artist/257157", "members": [{"name": "Darby Crash"}], "aliases": [], "namevariations": ["Germs"]}],
+        "wikidata": {"wikipedia": {"en": "https://en.wikipedia.org/wiki/Germs_(band)"}, "description": {"en": "punk band"}},
+        "lastfm": {"tags": ["punk", "la punk"]},
+        "links": [{"source": "musicbrainz", "type": "official homepage", "url": "http://germs.example"}],
+        "texts": [{"source": "wikipedia", "lang": "en", "title": "Germs", "url": "u", "text": "LA punk band.", "license": "CC BY-SA 4.0"}],
+        "images": [{"source": "wikipedia", "url": "https://img/1.jpg", "file": "images/wikipedia-1.webp"}],
+    })
+    store.save_index()
+    albums = [
+        {"albumArtist": ["Germs"], "title": "(GI)", "rating": "9", "genre": ["Rock"], "style": ["Punk"]},
+        {"albumArtist": ["Germs", "Darby Crash"], "title": "Live", "rating": "8", "style": ["Hardcore"]},
+        {"albumArtist": ["Germs"], "title": "Demo", "rating": "?"},
+    ]
+    artists = build_album_artists(albums, EntityStore(tmp_path), image_prefix="entities")
+
+    assert [a["name"] for a in artists] == ["Darby Crash", "Germs"]
+    darby, germs = artists
+    assert darby["rating"] == 8.0 and darby["links"] == [] and darby["about"] == []
+    assert germs["rating"] == 8.5 and germs["ratedAlbums"] == 2 and germs["albums"] == 3
+    assert (germs["type"], germs["founded"], germs["dissolved"], germs["born"]) == ("Group", "1977", "1980", "")
+    assert (germs["country"], germs["area"], germs["foundedIn"]) == ("US", "Los Angeles", "Los Angeles")
+    assert germs["members"] == ["Darby Crash"] and germs["aliases"] == ["The Germs", "Germs"]
+    assert germs["genres"] == ["punk", "Rock"] and germs["styles"] == ["Punk", "Hardcore"]
+    assert germs["tags"] == ["hardcore", "punk", "la punk"]
+    assert germs["website"] == "http://germs.example" and germs["bandcamp"] == "https://germs.bandcamp.com/"
+    assert [link["portal"] for link in germs["links"]] == ["musicbrainz", "discogs", "wikidata", "wikipedia", "bandcamp", "website"]
+    assert germs["about"][0]["portal"] == "wikipedia" and germs["about"][0]["text"] == "LA punk band."
+    assert germs["image"] == "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp"
