@@ -886,6 +886,7 @@ Each album in library.json gets:
 
 `release_date` is the most precise date that matches the album's `releaseYear`: MusicBrainz `first-release-date`
 or Discogs `released` (a reissue from another year is ignored). Without a matching date it is the `releaseYear`.
+It is never later than `first_release_date`: if the chosen date is after the first release, `first_release_date` is used.
 
 `albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
 

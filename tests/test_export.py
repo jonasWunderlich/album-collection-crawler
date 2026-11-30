@@ -37,6 +37,13 @@ def test_release_date_prefers_precise_matching_year():
     assert release_date(album, {**mb, **discogs("2012-05-01")}) == {"release_date": "1979-10", "release_date_source": "musicbrainz"}  # Reissue
     assert release_date(album, {}) == {"release_date": "1979", "release_date_source": "releaseYear"}
     assert release_date({"releaseYear": ""}, {}) == {}
+    # nie später als die Erstveröffentlichung
+    early = {"musicbrainz": {"first-release-date": "1979-03"}}
+    assert release_date(album, {**early, **discogs("1979-10-23")}) == {"release_date": "1979-03", "release_date_source": "musicbrainz"}
+    older = {"musicbrainz": {"first-release-date": "1978-12-01"}}
+    assert release_date(album, {**older, **discogs("1979-02-02")}) == {"release_date": "1978-12-01", "release_date_source": "musicbrainz"}
+    assert release_date(album, older) == {"release_date": "1978-12-01", "release_date_source": "musicbrainz"}
+    assert release_date({"releaseYear": "1979", "first_release_date": "1979-10"}, discogs("1979-10-23"))["release_date"] == "1979-10-23"
 
 
 def test_album_texts_are_copied_and_linked(tmp_path):

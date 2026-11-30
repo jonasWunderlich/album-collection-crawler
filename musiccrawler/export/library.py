@@ -105,12 +105,19 @@ def _clean_date(value: Any) -> str:
     return "-".join(kept)
 
 
+def _earlier(a: str, b: str) -> bool:
+    """Liegt a vor b? Verglichen wird nur, was beide angeben: '1979-03' vor '1979-10-23', '1979-10' nicht vor '1979-10-23'."""
+    length = min(len(a), len(b))
+    return a[:length] < b[:length]
+
+
 def release_date(album_item: Dict[str, Any], crawl_info: Dict[str, Any]) -> Dict[str, str]:
     """
     Das genaueste Veröffentlichungsdatum, das zum releaseYear des Albums passt:
     MusicBrainz first-release-date (Erstveröffentlichung) oder Discogs released (diese Pressung).
     Eine Discogs-Wiederveröffentlichung aus einem anderen Jahr zählt also nicht.
     Ohne passendes Datum bleibt das releaseYear.
+    Liegt das Ergebnis nach der Erstveröffentlichung (first_release_date), gilt die Erstveröffentlichung.
     """
     year = str(album_item.get("releaseYear") or album_item.get("year") or "").strip()
     candidates = [
@@ -120,10 +127,16 @@ def release_date(album_item: Dict[str, Any], crawl_info: Dict[str, Any]) -> Dict
     matching = [(source, date) for source, date in candidates if date and (not year or date[:4] == year)]
     if matching:
         source, date = max(matching, key=lambda c: len(c[1]))  # bei Gleichstand gewinnt MusicBrainz (zuerst)
-        return {"release_date": date, "release_date_source": source}
-    if year.isdigit() and year != "0000":
-        return {"release_date": year, "release_date_source": "releaseYear"}
-    return {}
+    elif year.isdigit() and year != "0000":
+        source, date = "releaseYear", year
+    else:
+        source, date = "", ""
+
+    # Das Datum darf nie nach der Erstveröffentlichung liegen: dann gilt first_release_date
+    first = candidates[0][1]
+    if first and (not date or _earlier(first, date)):
+        source, date = "musicbrainz", first
+    return {"release_date": date, "release_date_source": source} if date else {}
 
 
 def years_and_decades(albums: List[Dict[str, Any]]) -> Dict[str, List[int]]:
