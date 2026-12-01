@@ -8,6 +8,9 @@ Schreibt in den Ordner config.json -> export.resources_dir:
     releaseYears.json    alle Jahre und Jahrzehnte
     albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
     publisher.json       alle Labels mit Links, Texten, Ort, Gründung, Label-Code, Mutter-/Sublabels, Bewertung
+    genre.json, style.json, country.json, city.json
+                         Beschreibung, Fakten, Musikgeschichte/Szene der Orte, Koordinaten, dazu
+                         gewichtete Genres/Styles/Länder/Städte und Bewertungen aus der eigenen Sammlung
 
 Nicht in das Quarkus-Projekt, sondern in eigene Ordner (relativ zum Crawler-Ordner) kommen:
 
@@ -37,6 +40,7 @@ from musiccrawler.core.logging_setup import setup_logging
 from musiccrawler.export.album_artists import build_album_artists
 from musiccrawler.export.popularity import add_popularity
 from musiccrawler.export.publishers import build_publishers
+from musiccrawler.export.topics import build_topics
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
 from musiccrawler.export.files import write_json
@@ -61,6 +65,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--entity-texts", choices=TEXT_MODES, default=None, help="Texte der Künstler/Labels: full, summary oder none")
     parser.add_argument("--no-album-artists", action="store_true", help="Keine albumArtists.json schreiben")
     parser.add_argument("--no-publishers", action="store_true", help="Keine publisher.json schreiben")
+    parser.add_argument("--no-topics", action="store_true", help="Keine genre.json, style.json, country.json, city.json schreiben")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -135,6 +140,14 @@ def main() -> None:
         publishers_file = out_dir / publishers_cfg.get("file", "publisher.json")
         log.info("Speichere %d Labels in '%s'...", len(publishers), publishers_file)
         write_json(publishers_file, publishers)
+
+    topics_cfg = cfg.get("topics", {})
+    if topics_cfg.get("enabled", True) and not args.no_topics:
+        files = {"genre": "genre.json", "style": "style.json", "country": "country.json", "city": "city.json", **topics_cfg.get("files", {})}
+        topics = build_topics(albums, image_prefix=entities_prefix if images_exported else "", types=files)
+        for topic_type, entries in topics.items():
+            log.info("Speichere %d Einträge in '%s'...", len(entries), out_dir / files[topic_type])
+            write_json(out_dir / files[topic_type], entries)
 
     years_file = out_dir / cfg.get("years_file", "releaseYears.json")
     log.info("Speichere Jahre & Jahrzehnte in '%s'...", years_file)

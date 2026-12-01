@@ -28,6 +28,18 @@
         "bandcamp": { "enabled": true, "full": false },
         "images": { "enabled": true, "full": false }
     },
+    "topics": {
+        "enabled": true,
+        "types": ["genre", "style", "country", "city"],
+        "overrides_file": "topic_overrides.json",
+        "max_images": 1,
+        "wikidata": { "enabled": true, "full": false },
+        "wikipedia": { "enabled": true, "full": false },
+        "scene": { "enabled": true, "full": false },
+        "lastfm": { "enabled": true, "full": false },
+        "discogs": { "enabled": true, "full": false },
+        "images": { "enabled": true, "full": false }
+    },
     "export": {
         "resources_dir": "/Users/za_jonas/repos/hss/Quarkus/src/main/resources",
         "library_file": "library.json",
@@ -36,7 +48,8 @@
         "album_texts": { "enabled": true, "out_dir": "export/album-texts", "url_prefix": "album-texts" },
         "album_artists": { "enabled": true, "file": "albumArtists.json" },
         "publishers": { "enabled": true, "file": "publisher.json" },
-        "entities": { "enabled": true, "out_dir": "export/entities", "url_prefix": "entities", "types": ["albumArtist", "publisher"], "texts": "full", "images": true }
+        "topics": { "enabled": true, "files": { "genre": "genre.json", "style": "style.json", "country": "country.json", "city": "city.json" } },
+        "entities": { "enabled": true, "out_dir": "export/entities", "url_prefix": "entities", "types": ["albumArtist", "publisher", "genre", "style", "country", "city"], "texts": "full", "images": true }
     },
     "naming": {
         "replacements_file": "replacements.json",

@@ -82,3 +82,31 @@ def artist_info(name: str, mbid: str = "", lang: str = "en") -> Optional[Dict[st
         "lang": lang,
         "license": LICENSE,
     }
+
+
+def tag_info(tag: str, lang: str = "en") -> Optional[Dict[str, Any]]:
+    """Reichweite und Beschreibung eines Tags (Genre/Style). None ohne API-Key oder bei unbekanntem Tag."""
+    key = api_key()
+    if not key:
+        return None
+    params = {"method": "tag.getinfo", "api_key": key, "format": "json", "tag": tag, "lang": lang}
+    try:
+        data = fetch_json(f"{API}?{urllib.parse.urlencode(params)}", timeout=12)
+    except urllib.error.HTTPError as err:
+        if err.code in (400, 404):
+            return None
+        raise
+    info = data.get("tag") if isinstance(data, dict) else None
+    if not info or not (info.get("reach") or info.get("total")):
+        return None
+    wiki = info.get("wiki") or {}
+    return {
+        "name": info.get("name", tag),
+        "url": f"https://www.last.fm/tag/{urllib.parse.quote(tag.lower())}",
+        "reach": int(info.get("reach") or 0),
+        "taggings": int(info.get("total") or 0),
+        "summary": _strip_bio(wiki.get("summary", "")),
+        "text": _strip_bio(wiki.get("content", "")),
+        "lang": lang,
+        "license": LICENSE,
+    }

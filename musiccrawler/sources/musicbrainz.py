@@ -171,3 +171,19 @@ def url_relations(data: Dict[str, Any]) -> List[Dict[str, str]]:
         if url and not rel.get("ended"):
             links.append({"type": rel.get("type", ""), "url": url})
     return links
+
+
+# ── Genres ────────────────────────────────────────────────────────────────
+
+
+def all_genres(page_size: int = 100) -> List[Dict[str, str]]:
+    """Alle Genres, die MusicBrainz kennt (rund 2.000): [{'id': mbid, 'name': 'post-punk'}]"""
+    genres: List[Dict[str, str]] = []
+    offset = 0
+    while True:
+        data = _get(f"{API}/genre/all?fmt=json&limit={page_size}&offset={offset}")
+        page = data.get("genres", [])
+        genres += [{"id": g["id"], "name": g.get("name", "")} for g in page if g.get("id")]
+        offset += len(page)
+        if not page or offset >= int(data.get("genre-count") or 0):
+            return genres

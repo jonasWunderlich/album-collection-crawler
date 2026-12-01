@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-crawl_entities.py - Sammelt Infos zu Künstlern (albumArtist) und Labels (publisher).
+crawl_entities.py - Sammelt Infos zu Künstlern (albumArtist), Labels (publisher),
+Genres, Styles, Ländern und Städten (genre, style, country, city).
 
 Dieselbe Phase läuft auch am Ende von generate_site.py. Dieses Skript ist für
 gezielte Läufe: einzelne Namen, einzelne Quellen, alles neu abfragen, ...
@@ -12,6 +13,8 @@ Beispiele:
     python crawl_entities.py --name "Germs" --name "Slash" --force
     python crawl_entities.py --step wikipedia --step images --older-than 180
     python crawl_entities.py --dry-run --limit 20              # nur anzeigen, was dran wäre
+    python crawl_entities.py --type city --type country        # nur Orte
+    python crawl_entities.py --type style --name "Post-Punk" --force
 """
 
 from musiccrawler.core.platform_guard import ensure_native_arch
@@ -30,6 +33,8 @@ from musiccrawler.core.library import load_library  # noqa: E402
 from musiccrawler.core.logging_setup import setup_logging  # noqa: E402
 from musiccrawler.enrich.entity import STEPS, EntityEnricher, EntitySettings  # noqa: E402
 from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa: E402
+from musiccrawler.enrich.topic import STEPS as TOPIC_STEPS  # noqa: E402
+from musiccrawler.enrich.topic import TOPIC_TYPES, TopicEnricher, TopicSettings, collect_topics, crawl_topics  # noqa: E402
 
 log = logging.getLogger("crawl_entities")
 
@@ -38,9 +43,9 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Sammelt Infos zu Künstlern und Labels aus library.json.")
     parser.add_argument("--config", "-c", type=Path, default=Path("config.json"), help="Pfad zur config.json")
     parser.add_argument("--library", "-l", type=Path, default=None, help="Pfad zur library.json")
-    parser.add_argument("--type", "-t", action="append", choices=ENTITY_TYPES, help="Nur dieses Attribut (mehrfach möglich)")
+    parser.add_argument("--type", "-t", action="append", choices=ENTITY_TYPES + TOPIC_TYPES, help="Nur dieses Attribut (mehrfach möglich)")
     parser.add_argument("--name", "-n", action="append", help="Nur dieser Name, exakt wie in library.json (mehrfach möglich)")
-    parser.add_argument("--step", "-s", action="append", choices=STEPS, help="Nur dieser Schritt (mehrfach möglich)")
+    parser.add_argument("--step", "-s", action="append", choices=sorted(set(STEPS) | set(TOPIC_STEPS)), help="Nur dieser Schritt (mehrfach möglich)")
     parser.add_argument("--force", action="store_true", help="Alles neu abfragen, auch was schon gefunden wurde")
     parser.add_argument("--older-than", type=int, default=0, metavar="TAGE", help="Gefundenes neu abfragen, wenn älter als TAGE")
     parser.add_argument("--retry-after", type=int, default=None, metavar="TAGE", help="Überschreibt retryAfterDays für diesen Lauf")
@@ -65,32 +70,52 @@ def main() -> None:
         sys.exit(1)
     albums = sorted(load_library(library_path), key=lambda a: a["addedDate"], reverse=True)
 
-    steps = [s for s in (args.step or STEPS) if not (args.no_images and s == "images")]
+    store = EntityStore()
+    entity_types = [t for t in (args.type or ENTITY_TYPES + TOPIC_TYPES) if t in ENTITY_TYPES]
+    topic_types = [t for t in (args.type or ENTITY_TYPES + TOPIC_TYPES) if t in TOPIC_TYPES]
+
+    # 1. Künstler & Labels
+    steps = [s for s in (args.step or STEPS) if s in STEPS and not (args.no_images and s == "images")]
     settings = EntitySettings.from_config(config).adjusted(
         only_steps=steps, full=args.force, refresh_after_days=args.older_than, retry_not_found=args.retry_not_found
     )
-    types = args.type or settings.types
-    refs = entity_refs(albums, AlbumLogStore(), types, args.name)
-    if args.name:
-        missing = set(args.name) - {ref.name for ref in refs}
-        for name in sorted(missing):
-            log.warning("'%s' kommt in library.json nicht vor (Groß-/Kleinschreibung beachten).", name)
+    entity_types = [t for t in entity_types if t in settings.types or args.type]
+    if steps and entity_types:
+        refs = entity_refs(albums, AlbumLogStore(), entity_types, args.name)
+        enricher = EntityEnricher(settings, store)
+        if not run_phase("Künstler/Labels", refs, enricher, store, args, lambda ref: crawl_entities(ref, enricher)):
+            return
 
-    store = EntityStore()
-    enricher = EntityEnricher(settings, store)
+    # 2. Genres, Styles, Länder, Städte
+    topic_steps = [s for s in (args.step or TOPIC_STEPS) if s in TOPIC_STEPS and not (args.no_images and s == "images")]
+    topic_settings = TopicSettings.from_config(config).adjusted(
+        only_steps=topic_steps, full=args.force, refresh_after_days=args.older_than, retry_not_found=args.retry_not_found
+    )
+    topic_types = [t for t in topic_types if t in topic_settings.types or args.type]
+    if topic_steps and topic_types and topic_settings.any_enabled:
+        refs = collect_topics(albums, topic_types, args.name)
+        enricher = TopicEnricher(topic_settings, store)
+        run_phase("Genres/Styles/Orte", refs, enricher, store, args, lambda ref: crawl_topics(ref, enricher))
+    log.info("Fertig!")
+
+
+def run_phase(label, refs, enricher, store, args, crawl) -> bool:
+    """Zeigt fällige Schritte (--dry-run) oder crawlt. False, wenn der Lauf beendet werden soll."""
+    if args.name:
+        missing = set(args.name) - {ref.name for ref in refs} - {raw for ref in refs for raw in getattr(ref, "raw", [])}
+        for name in sorted(missing):
+            log.debug("'%s' ist kein %s in library.json.", name, label)
     if args.dry_run:
         due = [(ref, enricher.due_steps(ref, store.load(ref.type, ref.name))) for ref in refs]
         due = [(ref, steps) for ref, steps in due if steps]
-        log.info("%d von %d Künstlern/Labels haben fällige Schritte.", len(due), len(refs))
+        log.info("%s: %d von %d haben fällige Schritte.", label, len(due), len(refs))
         for ref, ref_steps in due[: args.limit or 50]:
-            log.info("  %-11s %-40s %3d Alben  Discogs %s  MBID %s  -> %s", ref.type, ref.name[:40], len(ref.albums),
-                     ref.discogs_ids[:2] or "-", (ref.musicbrainz_ids or ["-"])[0], ", ".join(ref_steps))
-        return
-
+            log.info("  %-11s %-40s %3d Alben  -> %s", ref.type, ref.name[:40], len(ref.albums), ", ".join(ref_steps))
+        return True
     if args.limit:
         refs = [ref for ref in refs if enricher.due_steps(ref, store.load(ref.type, ref.name))][: args.limit]
-    crawl_entities(refs, enricher)
-    log.info("Fertig!")
+    phase = crawl(refs)
+    return not phase.quit_requested
 
 
 if __name__ == "__main__":

@@ -1,0 +1,144 @@
+import pytest
+
+from musiccrawler.core.entities import EntityStore
+from musiccrawler.enrich import topic as module
+from musiccrawler.enrich.topic import TopicEnricher, TopicSettings, collect_topics, flag, iso_code
+from musiccrawler.export.topics import build_topics
+
+ALBUMS = [
+    {"albumArtist": ["Joy Division"], "title": "Closer", "publisher": ["Factory"], "genre": ["Rock"], "style": ["Post-Punk"],
+     "country": "UK", "city": "Manchester", "releaseYear": "1980", "rating": "10", "popularity": 90, "log_key": "Joy Division - Closer"},
+    {"albumArtist": ["The Fall"], "title": "Grotesque", "publisher": ["Rough Trade"], "genre": ["Rock"], "style": ["Post-Punk"],
+     "country": "UK", "city": "Manchester", "releaseYear": "1980", "rating": "8", "popularity": 50, "log_key": "The Fall - Grotesque"},
+    {"albumArtist": ["Happy Mondays"], "title": "Pills", "publisher": ["Factory"], "genre": ["Rock", "Electronic"], "style": ["Madchester", "Post-Punk"],
+     "country": "UK", "city": "Manchester", "releaseYear": "1990", "rating": "7", "popularity": 70, "log_key": "Happy Mondays - Pills"},
+    {"albumArtist": ["Germs"], "title": "(GI)", "publisher": ["Slash"], "genre": ["Rock"], "style": ["Punk"],
+     "country": "US", "city": "Los Angeles, CA", "releaseYear": "1979", "rating": "9", "popularity": None, "log_key": "Germs - (GI)"},
+    {"albumArtist": ["X"], "title": "Los Angeles", "publisher": ["Slash"], "genre": ["Rock"], "style": ["Punk"],
+     "country": "US", "city": "Los Angeles", "releaseYear": "1980", "rating": "", "log_key": "X - Los Angeles"},
+]
+
+
+def test_codes_and_flags():
+    assert iso_code("UK") == "GB" and iso_code("de") == "DE" and iso_code("Europe") == ""
+    assert flag("GB") == "🇬🇧" and flag("") == ""
+
+
+def test_collect_topics_merges_city_spellings():
+    refs = {(r.type, r.name): r for r in collect_topics(ALBUMS)}
+    la = refs[("city", "Los Angeles, US")]
+    assert la.raw == ["Los Angeles, CA", "Los Angeles"] and la.country == "US" and len(la.albums) == 2
+    assert len(refs[("style", "Post-Punk")].albums) == 3
+    assert ("country", "UK") in refs and ("genre", "Electronic") in refs
+    assert [r.name for r in collect_topics(ALBUMS, ["city"], ["Manchester"])] == ["Manchester, UK"]
+
+
+@pytest.fixture
+def sources(monkeypatch):
+    calls = []
+    entities = {
+        "Q1": {"labels": {"en": {"value": "post-punk"}, "de": {"value": "Post-Punk"}}, "descriptions": {"en": {"value": "genre of rock music"}},
+               "claims": {"P571": [{"mainsnak": {"datavalue": {"value": {"time": "+1977-00-00T00:00:00Z", "precision": 9}}}}],
+                          "P495": [{"mainsnak": {"datavalue": {"value": {"id": "Q145"}}}}],
+                          "P279": [{"mainsnak": {"datavalue": {"value": {"id": "Q3071"}}}}]},
+               "sitelinks": {"enwiki": {"url": "https://en.wikipedia.org/wiki/Post-punk"}}},
+        "Q145": {"labels": {"en": {"value": "United Kingdom"}}, "claims": {"P297": [{"mainsnak": {"datavalue": {"value": "GB"}}}],
+                 "P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 54.6, "longitude": -2.0}}}}]}},
+        "Q3071": {"labels": {"en": {"value": "punk rock"}}, "claims": {}},
+        "Q9": {"labels": {"en": {"value": "Coldwave"}}, "claims": {}},
+        "Q18125": {"labels": {"en": {"value": "Manchester"}}, "descriptions": {"en": {"value": "city in England"}},
+                   "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 53.48, "longitude": -2.24}}}}],
+                              "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q145"}}}}]},
+                   "sitelinks": {"enwiki": {"url": "https://en.wikipedia.org/wiki/Manchester"}}},
+        "Q99": {"labels": {"en": {"value": "Manchester"}}, "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 42.9, "longitude": -71.4}}}}],
+                                                                       "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q30"}}}}]}},
+    }
+    monkeypatch.setattr(module.musicbrainz, "all_genres", lambda: [{"id": "mb-pp", "name": "post-punk"}])
+    monkeypatch.setattr(module.wikidata, "find_by_property", lambda prop, value: {("P8052", "mb-pp"): "Q1", ("P297", "GB"): "Q145"}.get((prop, value), ""))
+    monkeypatch.setattr(module.wikidata, "search", lambda name, lang="en", limit=7: [{"id": "Q99", "label": name, "description": ""}, {"id": "Q18125", "label": name, "description": ""}])
+    monkeypatch.setattr(module.wikidata, "fetch_entities", lambda ids, props="": {i: entities[i] for i in ids if i in entities})
+    monkeypatch.setattr(module.wikidata, "subclasses", lambda qid, limit=50: ["Q9"])
+    monkeypatch.setattr(module.wikidata, "scene", lambda qid, name, limit=15: calls.append(name) or ([{"id": "Q5", "label": {"en": "Joy Division"}, "sitelinks": 60}] if name.startswith("artists") else []))
+
+    def article(lang, title):
+        calls.append((lang, title))
+        if title in ("Post-punk", "Manchester"):
+            return {"lang": lang, "title": title, "url": f"https://{lang}.wikipedia.org/wiki/{title}", "summary": "Kurz.", "text": "Kurz.\n\nLang.", "image": "", "license": "CC BY-SA 4.0"}
+        if title == "Music of Manchester":
+            return {"lang": "en", "title": title, "url": "https://en.wikipedia.org/wiki/Music_of_Manchester", "summary": "Factory, Hacienda.", "text": "Factory, Hacienda. Madchester.", "image": "", "license": "CC BY-SA 4.0"}
+        return None
+    monkeypatch.setattr(module.wikipedia, "fetch_article", article)
+    monkeypatch.setattr(module.lastfm, "api_key", lambda: "")
+    monkeypatch.setattr(module.discogs, "count_releases", lambda kind, name: 12345)
+    monkeypatch.setattr(module, "fetch_bytes_or_none", lambda url, timeout=15: None)
+    return calls
+
+
+def test_enrich_style_and_city(tmp_path, sources):
+    store = EntityStore(tmp_path)
+    enricher = TopicEnricher(TopicSettings.from_config({}), store, overrides={})
+    refs = {(r.type, r.name): r for r in collect_topics(ALBUMS)}
+
+    assert enricher.enrich(refs[("style", "Post-Punk")])
+    style = store.load("style", "Post-Punk")
+    assert style["wikidata"]["id"] == "Q1" and style["wikidata"]["matched_by"] == "musicbrainz"
+    assert style["wikidata"]["inception"] == "1977" and style["wikidata"]["origin"] == ["GB"]
+    assert style["wikidata"]["parents"] == [{"en": "punk rock"}] and style["wikidata"]["subgenres"] == [{"en": "Coldwave"}]
+    assert style["discogs"] == {"url": "https://www.discogs.com/style/post-punk", "releases": 12345}
+    assert style["status"]["scene"] if "scene" in style["status"] else True
+    assert "scene" not in style["status"]  # nur für Orte
+
+    assert enricher.enrich(refs[("city", "Manchester, UK")])
+    city = store.load("city", "Manchester, UK")
+    assert city["wikidata"]["id"] == "Q18125"  # das Manchester in GB, nicht das in New Hampshire
+    assert (city["wikidata"]["lat"], city["wikidata"]["lon"], city["wikidata"]["countryIso"]) == (53.48, -2.24, "GB")
+    assert any(t.get("kind") == "music" and t["title"] == "Music of Manchester" for t in city["texts"])
+    assert city["scene"]["artists"][0]["label"] == {"en": "Joy Division"}
+    assert "lastfm" not in city["status"] and "discogs" not in city["status"]
+
+    assert not enricher.enrich(refs[("city", "Manchester, UK")])  # alles erledigt
+
+
+def test_override_skips_search(tmp_path, sources):
+    store = EntityStore(tmp_path)
+    enricher = TopicEnricher(TopicSettings.from_config({}), store, overrides={"style": {"Madchester": ""}})
+    ref = next(r for r in collect_topics(ALBUMS, ["style"]) if r.name == "Madchester")
+    enricher.enrich(ref)
+    assert store.load("style", "Madchester")["status"]["wikidata"]["status"] == "not_found"
+
+
+def test_build_topics(tmp_path, sources):
+    store = EntityStore(tmp_path)
+    enricher = TopicEnricher(TopicSettings.from_config({}), store, overrides={})
+    for ref in collect_topics(ALBUMS):
+        enricher.enrich(ref)
+    store.save_index()
+    topics = build_topics(ALBUMS, EntityStore(tmp_path), image_prefix="entities")
+
+    manchester = next(c for c in topics["city"] if c["name"] == "Manchester")
+    assert manchester["key"] == "Manchester, UK" and manchester["country"] == "UK" and manchester["lat"] == 53.48
+    assert manchester["albums"] == 3 and manchester["artists"] == 3 and manchester["myRating"] == 8.3
+    assert manchester["styles"][0] == {"name": "Post-Punk", "albums": 3, "share": 1.0}
+    assert {"name": "Madchester", "albums": 1, "share": 0.333} in manchester["styles"]
+    assert manchester["about"][0]["musicHistory"] and manchester["about"][0]["title"] == "Music of Manchester"
+    assert manchester["about"][1]["text"] == "Kurz."  # Hauptartikel nur als Zusammenfassung
+    assert manchester["scene"]["artists"] == [{"name": "Joy Division", "nameDe": "", "wikidata": "Q5"}]
+    assert manchester["topLabels"][0] == {"name": "Factory", "albums": 2, "share": 0.667}
+    assert manchester["decades"] == {"1980s": 2, "1990s": 1} and manchester["popularity"] == 70
+
+    la = next(c for c in topics["city"] if c["name"] == "Los Angeles")
+    assert la["raw"] == ["Los Angeles, CA", "Los Angeles"] and la["albums"] == 2
+
+    uk = next(c for c in topics["country"] if c["code"] == "UK")
+    assert uk["iso"] == "GB" and uk["flag"] == "🇬🇧" and uk["cities"] == [{"name": "Manchester", "albums": 3, "share": 1.0}]
+    assert uk["typicalStyles"] == [{"name": "Post-Punk", "albums": 3, "lift": 1.7}]
+
+    post_punk = next(s for s in topics["style"] if s["name"] == "Post-Punk")
+    assert post_punk["parentGenres"] == ["punk rock"] and post_punk["subgenres"] == ["Coldwave"]
+    assert post_punk["origin"] == {"year": "1977", "countries": ["GB"]} and post_punk["discogsReleases"] == 12345
+    assert post_punk["relatedStyles"] == [{"name": "Madchester", "albums": 1, "share": 0.333}]
+    assert post_punk["genres"][0]["name"] == "Rock" and post_punk["countries"] == [{"code": "UK", "albums": 3, "share": 1.0}]
+    assert {"portal": "discogs", "url": "https://www.discogs.com/style/post-punk"} in post_punk["links"]
+
+    rock = next(g for g in topics["genre"] if g["name"] == "Rock")
+    assert rock["albums"] == 5 and rock["styles"][0]["name"] == "Post-Punk" and "relatedStyles" not in rock

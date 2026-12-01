@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Set
 
 from ..core.entities import EntityStore
+from ..enrich.topic import TOPIC_TYPES, album_topics
 from .files import copy_file, write_json
 
 log = logging.getLogger(__name__)
@@ -32,6 +33,10 @@ TEXT_MODES = ("full", "summary", "none")
 def names_in_albums(albums: Iterable[Dict[str, Any]], entity_type: str) -> Set[str]:
     """Alle Werte eines Attributs (z. B. albumArtist) in den exportierten Alben."""
     names: Set[str] = set()
+    if entity_type in TOPIC_TYPES:  # Genres, Styles, Länder, Städte: Schlüssel wie in enrich/topic.py
+        for item in albums:
+            names.update(key for key, _ in album_topics(item)[entity_type])
+        return names
     for item in albums:
         value = item.get(entity_type)
         if entity_type == "albumArtist" and not value:
