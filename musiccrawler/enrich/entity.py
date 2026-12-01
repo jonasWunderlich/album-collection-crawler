@@ -30,7 +30,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from ..core.entities import EntityStore
-from ..core.images import save_webp
+from ..core.images import image_download_url, save_webp
 from ..sources import bandcamp, discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
 from .entity_ids import EntityRef, normalize
@@ -413,10 +413,10 @@ class EntityEnricher:
                 break
             if image.get("file"):
                 continue
-            url = image["url"] + ("?width=1200" if "Special:FilePath" in image["url"] else "")
+            url = image_download_url(image["url"])
             content = fetch_bytes_or_none(url, timeout=20)
             filename = f"{image['source']}-{have + 1}.webp"
-            if content and save_webp(content, self.store.image_dir(ref.type, ref.name) / filename):
+            if content and save_webp(content, self.store.image_dir(ref.type, ref.name) / filename, source_url=image["url"]):
                 image["file"] = f"images/{filename}"
                 have += 1
         if have:

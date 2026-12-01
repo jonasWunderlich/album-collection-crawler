@@ -58,7 +58,8 @@ def fetch_article(lang: str, title: str) -> Optional[Dict[str, Any]]:
             "prop": "extracts|info|pageimages",
             "explaintext": "1",
             "inprop": "url",
-            "piprop": "original",
+            "piprop": "thumbnail|original",
+            "pithumbsize": "1200",  # Vorschaubild: auch SVG-Logos kommen so als PNG
         }
     )
     data = fetch_json(f"https://{lang}.wikipedia.org/w/api.php?{params}")
@@ -73,6 +74,6 @@ def fetch_article(lang: str, title: str) -> Optional[Dict[str, Any]]:
         "url": page.get("fullurl", ""),
         "summary": split_sections(text).get("", ""),
         "text": text,
-        "image": (page.get("original") or {}).get("source", ""),
+        "image": (page.get("thumbnail") or {}).get("source") or (page.get("original") or {}).get("source", ""),
         "license": LICENSE,
     }
