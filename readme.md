@@ -909,12 +909,18 @@ Each album in library.json gets:
         "firstReleaseDate": "1979-10",
         "releaseDate": "1979-10",
         "releaseDateSource": "musicbrainz",
-        "urlTexts": "album-texts/1979/g/germs--gi.json"
+        "urlTexts": "album-texts/1979/g/germs--gi.json",
+        "popularity": 93
     },
 
 `releaseDate` is the most precise date that matches the album's `releaseYear`: MusicBrainz `first-release-date`
 or Discogs `released` (a reissue from another year is ignored). Without a matching date it is the `releaseYear`.
 It is never later than `firstReleaseDate`: if the chosen date is after the first release, `firstReleaseDate` is used.
+
+`popularity` (0-100) is the album's rank within your library (90 = more popular than 90 % of your albums), from
+data already crawled: Discogs have + want and rating votes, MusicBrainz rating votes (all `log10(1 + x)`), a Wikipedia
+article (+ languages) and the number of reviews (see `musiccrawler/export/popularity.py` for the weights).
+Albums without Discogs and MusicBrainz data get `null`. Discogs numbers are for the specific release, not the master.
 
 `albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
 
