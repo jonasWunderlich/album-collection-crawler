@@ -207,3 +207,28 @@ def test_missing_pillow_is_an_error_not_not_found(tmp_path, sources, monkeypatch
     EntityEnricher(EntitySettings.from_config({}), store).enrich(EntityRef("albumArtist", "Germs", discogs_ids=[1]))
     status = store.load("albumArtist", "Germs")["status"]["images"]
     assert status["status"] == "error" and "Pillow" in status["error"]  # beim nächsten Lauf erneut
+
+
+def test_image_download_url_renders_vector_files():
+    from musiccrawler.core.images import image_download_url
+
+    assert image_download_url("https://upload.wikimedia.org/wikipedia/commons/a/ab/Slash_Records_logo.svg") == \
+        "https://commons.wikimedia.org/wiki/Special:FilePath/Slash_Records_logo.svg?width=1200"
+    assert image_download_url("https://upload.wikimedia.org/wikipedia/en/1/12/Germs_logo.svg") == \
+        "https://en.wikipedia.org/wiki/Special:FilePath/Germs_logo.svg?width=1200"
+    thumb = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.svg/1200px-X.svg.png"
+    assert image_download_url(thumb) == thumb
+    assert image_download_url("https://upload.wikimedia.org/wikipedia/commons/a/ab/Band.jpg").endswith("Band.jpg")
+    assert image_download_url("http://commons.wikimedia.org/wiki/Special:FilePath/X.svg") == \
+        "http://commons.wikimedia.org/wiki/Special:FilePath/X.svg?width=1200"
+
+
+def test_save_webp_reports_svg(tmp_path, caplog):
+    import logging
+
+    pytest.importorskip("PIL")
+    from musiccrawler.core.images import save_webp
+
+    with caplog.at_level(logging.INFO):
+        assert not save_webp(b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>', tmp_path / "a.webp", source_url="https://x/logo.svg")
+    assert "SVG statt Rasterbild" in caplog.text and "https://x/logo.svg" in caplog.text
