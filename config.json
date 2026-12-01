@@ -35,7 +35,7 @@
         "cover_base_dir": "cover",
         "album_texts": { "enabled": true, "out_dir": "export/album-texts", "url_prefix": "album-texts" },
         "album_artists": { "enabled": true, "file": "albumArtists.json" },
-        "entities": { "enabled": true, "dir": "entities", "types": ["albumArtist", "publisher"], "texts": "full", "images": true }
+        "entities": { "enabled": true, "out_dir": "export/entities", "url_prefix": "entities", "types": ["albumArtist", "publisher"], "texts": "full", "images": true }
     },
     "naming": {
         "replacements_file": "replacements.json",

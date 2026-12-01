@@ -7,10 +7,13 @@ Schreibt in den Ordner config.json -> export.resources_dir:
     library.json         alle nicht versteckten Alben mit urlCover, Links aus den Logs und urlTexts
     releaseYears.json    alle Jahre und Jahrzehnte
     albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
-    entities/...         Künstler und Labels: index.json pro Attribut + eine Datei pro Eintrag, Bilder
 
-Die Album-Texte (Wikipedia, Bandcamp, Kritiken pro Album, aus album_texts/) kommen nicht in das
-Quarkus-Projekt, sondern nach config.json -> export.album_texts.out_dir (Standard: export/album-texts).
+Nicht in das Quarkus-Projekt, sondern in eigene Ordner (relativ zum Crawler-Ordner) kommen:
+
+    album-texts/...      Wikipedia, Bandcamp, Kritiken pro Album (aus album_texts/)
+                         -> config.json -> export.album_texts.out_dir (Standard: export/album-texts)
+    entities/...         Künstler und Labels: index.json pro Attribut + eine Datei pro Eintrag, Bilder
+                         -> config.json -> export.entities.out_dir (Standard: export/entities)
 
 Was exportiert wird, steht in config.json -> export und lässt sich hier abschalten.
 Dateien werden nur geschrieben, wenn sich ihr Inhalt geändert hat.
@@ -38,8 +41,9 @@ from musiccrawler.export.library import enrich_library, load_crawled_year_data, 
 
 log = logging.getLogger("export")
 
-# Album-Texte liegen außerhalb des Quarkus-Projekts, relativ zum Crawler-Ordner
+# Album-Texte und Künstler/Labels liegen außerhalb des Quarkus-Projekts, relativ zum Crawler-Ordner
 DEFAULT_TEXTS_OUT = "export/album-texts"
+DEFAULT_ENTITIES_OUT = "export/entities"
 
 
 def parse_args() -> argparse.Namespace:
@@ -50,6 +54,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-texts", action="store_true", help="Keine Album-Texte exportieren")
     parser.add_argument("--texts-out", type=Path, default=None, help="Zielordner der Album-Texte (statt export.album_texts.out_dir)")
     parser.add_argument("--no-entities", action="store_true", help="Keine Künstler und Labels exportieren")
+    parser.add_argument("--entities-out", type=Path, default=None, help="Zielordner der Künstler/Labels (statt export.entities.out_dir)")
     parser.add_argument("--entity-texts", choices=TEXT_MODES, default=None, help="Texte der Künstler/Labels: full, summary oder none")
     parser.add_argument("--no-album-artists", action="store_true", help="Keine albumArtists.json schreiben")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
@@ -90,17 +95,18 @@ def main() -> None:
     entities_cfg = cfg.get("entities", {})
     entities_exported = entities_cfg.get("enabled", True) and not args.no_entities
     images_exported = entities_exported and entities_cfg.get("images", True) and not args.no_images
+    entities_prefix = entities_cfg.get("url_prefix", entities_cfg.get("dir", "entities"))
     if entities_exported:
-        entities_dir = entities_cfg.get("dir", "entities")
+        entities_out = args.entities_out or Path(entities_cfg.get("out_dir") or DEFAULT_ENTITIES_OUT)
         result = export_entities(
             albums,
-            out_dir / entities_dir,
-            entities_dir,
+            entities_out,
+            entities_prefix,
             types=entities_cfg.get("types", ("albumArtist", "publisher")),
             text_mode=args.entity_texts or entities_cfg.get("texts", "full"),
             images=images_exported,
         )
-        log.info("-> %d Künstler/Labels (%d Dateien und %d Bilder neu oder geändert) in %s/", result["entities"], result["written"], result["images"], entities_dir)
+        log.info("-> %d Künstler/Labels (%d Dateien und %d Bilder neu oder geändert) in %s/", result["entities"], result["written"], result["images"], entities_out)
 
     output_data = albums if isinstance(library, list) else {"albums": albums}
     library_file = out_dir / cfg.get("library_file", "library.json")
@@ -109,7 +115,7 @@ def main() -> None:
 
     artists_cfg = cfg.get("album_artists", {})
     if artists_cfg.get("enabled", True) and not args.no_album_artists:
-        artists = build_album_artists(albums, image_prefix=entities_cfg.get("dir", "entities") if images_exported else "", crawl_lookup=crawl_lookup)
+        artists = build_album_artists(albums, image_prefix=entities_prefix if images_exported else "", crawl_lookup=crawl_lookup)
         artists_file = out_dir / artists_cfg.get("file", "albumArtists.json")
         log.info("Speichere %d Künstler in '%s'...", len(artists), artists_file)
         write_json(artists_file, artists)
