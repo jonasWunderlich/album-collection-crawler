@@ -12,8 +12,9 @@ import os
 import re
 import time
 import urllib.error
+import urllib.parse
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from .http import RetryPolicy, fetch
 
@@ -168,3 +169,25 @@ def clean_profile(text: str) -> str:
 def strip_number_suffix(name: str) -> str:
     """Discogs unterscheidet gleichnamige Künstler mit ' (2)', ' (3)': 'Slash (3)' -> 'Slash'"""
     return re.sub(r"\s\(\d+\)$", "", name or "").strip()
+
+
+# ── Genres und Styles ─────────────────────────────────────────────────────
+
+
+def count_releases(kind: str, name: str) -> Optional[int]:
+    """
+    Wie viele Releases es bei Discogs mit diesem Genre (kind='genre') oder Style (kind='style') gibt.
+    Die Suche braucht einen DISCOGS_TOKEN; ohne gibt es None.
+    """
+    if not _token():
+        return None
+    params = urllib.parse.urlencode({"type": "release", kind: name, "per_page": 1})
+    response = fetch(f"{API}/database/search?{params}", headers=_headers(), retry=RETRY)
+    _respect_rate_limit(response)
+    return int((response.json().get("pagination") or {}).get("items") or 0)
+
+
+def topic_url(kind: str, name: str) -> str:
+    """Link zur Genre-/Style-Seite bei Discogs: ('style', 'Post-Punk') -> https://www.discogs.com/style/post-punk"""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
+    return f"https://www.discogs.com/{kind}/{slug}"

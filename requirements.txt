@@ -2,6 +2,7 @@ python-dotenv
 Pillow
 thefuzz
 questionary
+rich
 
 # Entwicklung
 pytest

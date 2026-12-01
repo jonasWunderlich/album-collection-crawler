@@ -778,6 +778,28 @@ and `links`, and `status` per step (same retry rules as the album texts, see `re
     python crawl_entities.py --step wikipedia --older-than 180 # refresh old Wikipedia texts
     python crawl_entities.py --retry-not-found --no-images
 
+### Genres, styles, countries and cities (topics)
+
+After artists and labels, `generate_site.py` (phase "Genres, Styles & Orte") and `crawl_entities.py` collect information
+for every genre, style, country and city of the albums. Cities are keyed `"<city>, <country code>"`
+(`"Manchester, UK"`), so Manchester UK and Manchester NH stay apart; spellings like "Los Angeles, CA" are merged.
+
+| Step        | What                                                                                          | For          |
+|-------------|-----------------------------------------------------------------------------------------------|--------------|
+| `wikidata`  | Wikidata item (genres via the MusicBrainz genre list, countries via ISO code, cities via search + country check): description, coordinates, origin year/countries, parent genres, subgenres, region, image | all |
+| `wikipedia` | main article en + de, and for places the music history article ("Music of the United Kingdom", "Musik in Manchester") in full | all |
+| `scene`     | from Wikidata: best known bands founded there, genres, labels and venues of the place          | country, city |
+| `lastfm`    | tag description (en + de) and reach                                                           | genre, style |
+| `discogs`   | link to the Discogs genre/style page and the number of releases (API, needs `DISCOGS_TOKEN`)  | genre, style |
+| `images`    | downloads `max_images` image(s) as webp                                                       | all |
+
+Stored like artists in `entities/<genre|style|country|city>/...`, same `status` and `retryAfterDays` rules.
+Switch on/off in `config.json -> topics` (also per step). If a name is matched to the wrong Wikidata item, fix it in
+`topic_overrides.json` (`{"city": {"Manchester, UK": "Q18125"}, "style": {"Oi": ""}}`, `""` = nothing to search).
+
+    python crawl_entities.py --type city --dry-run
+    python crawl_entities.py --type style --name "Post-Punk" --force
+
 ### Adding a new source
 
 1. Add `musiccrawler/sources/<name>.py` with functions that call `http.fetch_json()` / `http.fetch()` and return parsed data.
@@ -813,6 +835,14 @@ Every phase (album enrichment, cover download) shows its progress and can be con
 - `q` or `Ctrl+C` saves everything and ends the run, a second `Ctrl+C` aborts immediately
 
 Logs are saved regularly during the phase, so the next run continues where the last one stopped.
+
+![Console output](docs/konsole.png)
+
+In a terminal the output uses [rich](https://github.com/Textualize/rich): colored log levels, a header per phase and a
+progress bar that stays at the bottom with the count, percentage, remaining time, the current entry and the keys
+(`s überspringen`, `q beenden`); it changes to "überspringe …", "übersprungen" or "fertig" as the phase goes on.
+When the output is not a terminal (file, pipe, cron), rich is not installed, or `NO_COLOR` / `MUSICCRAWLER_PLAIN`
+is set, the plain `time  LEVEL  message` lines with a progress line every few seconds are used as before.
 
 ### Tests
 
@@ -962,6 +992,16 @@ are still listed. Switch off with `--no-album-artists` or `export.album_artists.
 
 `firstYear`/`lastYear` span your albums on the label. `discogsId` comes from the crawled label data, any Discogs
 label link, or else the labels in the Discogs data of the albums. Switch off with `--no-publishers` or `export.publishers.enabled`.
+
+`genre.json`, `style.json`, `country.json` and `city.json` (Quarkus folder, switch off with `--no-topics` or
+`export.topics.enabled`) have one entry per value, sorted by album count. From the own collection:
+`albums`, `artists`, `firstYear`, `lastYear`, `decades`, `myRating`, `popularity` (average), `topArtists`, `topLabels`,
+weighted `genres`/`styles`/`countries`/`cities` (`{"name": "Post-Punk", "albums": 42, "share": 0.31}`) and
+`typicalStyles` (styles at least 1.5 times as frequent as in the whole collection, `lift`). From outside:
+`description` (en/de), `about` (texts, for places the music history first, `musicHistory: true`), `links`, `image`;
+genre/style also `origin`, `parentGenres`, `subgenres`, `lastfmReach`, `discogsReleases`; country `code` (as in
+library.json, e.g. "UK"), `iso` ("GB"), `flag`, `name`, `lat`/`lon`, `scene`; city `name`, `key`, `country`, `region`,
+`lat`/`lon`, `scene` (`artists`, `genres`, `labels`, `venues`).
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images

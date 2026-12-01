@@ -11,15 +11,13 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 - **Discogs-Master statt Release (optional):** `have`/`want` und die Bewertungen der Master-Release abfragen statt
   der konkreten Pressung. Dann wirken bekannte Alben in seltenen Reissue-Pressungen nicht unpopulär. Das kostet
   eine zusätzliche Discogs-Abfrage pro Album.
-- **Weitere Export-Dateien für den Quarkus-Ordner (später):** `genre.json`, `style.json`, `country.json`, `city.json`.
-  Der Inhalt ist noch festzulegen.
 
 ## Umgesetzt
 
 ### Export (`export_enriched_library.py`)
 
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
-  `publisher.json`, `releaseYears.json`, später auch die oben genannten. Album-Texte und Künstler/Labels liegen
+  `publisher.json`, `releaseYears.json`, `genre.json`, `style.json`, `country.json`, `city.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)
 - **library.json:** Versteckte Alben (`hidden: true`) werden entfernt. Jedes Album bekommt `urlCover`,
   `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo` und `urlTexts`.
@@ -44,9 +42,25 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - `myRating` und `communityRating`/`communityVotes`
 
   Keine Künstlerliste und keine Albenzahl. (#11)
+- **genre.json, style.json, country.json, city.json:** ein Eintrag pro Wert, nach Albenzahl sortiert.
+  - Aus der Sammlung: Albenzahl, Künstlerzahl, erstes/letztes Jahr, Jahrzehnte, `myRating`, `popularity`
+    (Durchschnitt), Top-Künstler und -Labels, gewichtete Genres/Styles/Länder/Städte (`albums`, `share`) und
+    `typicalStyles` (Styles, die hier deutlich häufiger sind als in der ganzen Sammlung)
+  - Von außen: Beschreibung und Texte (de + en), bei Orten zuerst der Artikel zur Musikgeschichte
+    („Music of …“, „Musik in …“), Links, Bild
+  - genre/style: Entstehung (Jahr, Länder), Über- und Untergenres, Last.fm-Reichweite, Discogs-Link und -Releasezahl
+  - country: `code` wie in library.json („UK“), dazu `iso` („GB“), Flagge, Name, Koordinaten, Szene
+  - city: Name, Land, Region, Koordinaten, Szene (bekannte Bands, Genres, Labels, Konzertorte laut Wikidata). (#14)
 
 ### Crawler
 
 - **Wiederholungen:** Suchen ohne Ergebnis werden erst nach `retryAfterDays` (Standard 45) wiederholt. Das gilt
   für Album-Links, Covers, Album-Texte sowie Künstler und Labels. HTTP 404/410 zählt dabei als „nicht gefunden“. (#8, #10)
 - **Lyrics** sind standardmäßig aus. (#2)
+- **Konsolenausgabe:** Im Terminal gibt es farbige Log-Level und pro Phase einen Fortschrittsbalken. Er zeigt
+  Anzahl, Prozent, Restzeit und den aktuellen Eintrag, dazu die Tasten `s` (überspringen) und `q` (beenden).
+  Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.
+- **Genres, Styles, Länder und Städte:** eigene Phase „Genres, Styles & Orte“ mit den Schritten `wikidata`,
+  `wikipedia`, `scene`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
+  Falsch zugeordnete Namen lassen sich in `topic_overrides.json` korrigieren. Discogs-Seiten werden nicht gescrapt,
+  nur Link und Releasezahl über die API. (#14)

@@ -9,6 +9,8 @@ Ablauf (jede Phase lässt sich während des Laufs mit [s] überspringen, [q] bee
     4. Seiten rendern     HTML nach export/ (nur wenn config.json -> website.enabled oder --website)
     5. Künstler & Labels  MusicBrainz, Discogs, Wikidata, Wikipedia, Last.fm, Bandcamp -> entities/
                           (aus mit --no-entities; gezielte Läufe mit crawl_entities.py)
+    6. Genres, Styles & Orte  Wikidata, Wikipedia, Musikszene der Orte, Last.fm, Discogs -> entities/
+                          (ebenfalls aus mit --no-entities)
 
 Beispiele:
     python generate_site.py
@@ -40,6 +42,7 @@ from musiccrawler.enrich.album_texts import AlbumTextSettings  # noqa: E402
 from musiccrawler.enrich.album_phase import enrich_albums  # noqa: E402
 from musiccrawler.enrich.entity import EntityEnricher, EntitySettings  # noqa: E402
 from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa: E402
+from musiccrawler.enrich.topic import TopicEnricher, TopicSettings, collect_topics, crawl_topics  # noqa: E402
 from musiccrawler.enrich.step_status import retry_after_days  # noqa: E402
 from musiccrawler.website.page import render_page  # noqa: E402
 from musiccrawler.website.page_plan import (  # noqa: E402
@@ -138,7 +141,16 @@ def main() -> None:
     entity_settings = EntitySettings.from_config(config, crawl and not args.no_entities)
     if entity_settings.any_enabled:
         refs = entity_refs([album for album, _ in to_enrich], store, entity_settings.types)
-        crawl_entities(refs, EntityEnricher(entity_settings, EntityStore()))
+        entity_phase = crawl_entities(refs, EntityEnricher(entity_settings, EntityStore()))
+        if entity_phase.quit_requested:
+            log.info("Lauf beendet.")
+            return
+
+    # 6. Genres, Styles, Länder, Städte
+    topic_settings = TopicSettings.from_config(config, crawl and not args.no_entities)
+    if topic_settings.any_enabled:
+        topic_refs = collect_topics([album for album, _ in to_enrich], topic_settings.types)
+        crawl_topics(topic_refs, TopicEnricher(topic_settings, EntityStore()))
     log.info("Fertig!")
 
 
