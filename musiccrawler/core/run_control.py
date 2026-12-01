@@ -21,6 +21,9 @@ Benutzung:
 
 Tasten werden nur gelesen, wenn das Programm in einem Terminal läuft (macOS/Linux).
 Ohne Terminal (z. B. in Cron-Jobs) funktioniert nur Strg+C.
+
+Im Terminal mit rich (core/console.py) zeigt jede Phase einen farbigen Fortschrittsbalken mit
+Restzeit, dem aktuellen Eintrag und den Tasten. Sonst gibt es Fortschritts-Zeilen im Log wie bisher.
 """
 
 import logging
@@ -28,9 +31,13 @@ import signal
 import sys
 import threading
 import time
-from typing import Optional
+from typing import Any, Optional
+
+from .console import console, fancy_enabled, progress_display
 
 log = logging.getLogger(__name__)
+
+KEYS_HINT = "[key] s [/][hint] überspringen[/]  [key] q [/][hint] beenden[/]"
 
 try:  # Tastatur-Steuerung gibt es nur auf Unix-Systemen
     import select
@@ -58,6 +65,9 @@ class Phase:
         self._stop_keys = threading.Event()
         self._old_term = None
         self._old_sigint = None
+        self._progress: Any = None  # rich-Fortschrittsbalken, nur im Terminal
+        self._task: Any = None
+        self._keys = False
 
     # ── Status ────────────────────────────────────────────────────────────
 
@@ -69,6 +79,9 @@ class Phase:
     def step(self, label: str) -> None:
         """Meldet den nächsten Eintrag und zeigt den Fortschritt an."""
         self.done += 1
+        if self._progress is not None:
+            self._progress.update(self._task, completed=self.done, label=label)
+            return
         now = time.monotonic()
         if self.done == self.total or now - self._last_progress >= self.progress_seconds:
             self._last_progress = now
@@ -87,19 +100,53 @@ class Phase:
 
     def __enter__(self) -> "Phase":
         self._started = time.monotonic()
-        hint = " · [s] überspringen [q] beenden" if self._start_key_listener() else ""
-        log.info("── Phase: %s (%d Einträge)%s", self.name, self.total, hint)
+        self._keys = self._start_key_listener()
+        if fancy_enabled():
+            self._open_progress()
+        else:
+            hint = " · [s] überspringen [q] beenden" if self._keys else ""
+            log.info("── Phase: %s (%d Einträge)%s", self.name, self.total, hint)
         self._install_sigint_handler()
         return self
 
     def __exit__(self, *exc) -> bool:
         self._stop_key_listener()
         self._restore_sigint_handler()
-        if self.quit_requested:
+        if self._progress is not None:
+            self._close_progress()
+        elif self.quit_requested:
             log.info("── Phase %s abgebrochen nach %d/%d Einträgen.", self.name, self.done, self.total)
         elif self.skip_requested:
             log.info("── Phase %s übersprungen nach %d/%d Einträgen.", self.name, self.done, self.total)
         return False
+
+    # ── Fortschrittsbalken (rich) ─────────────────────────────────────────
+
+    def _open_progress(self) -> None:
+        out = console()
+        keys = "[dim]Tasten im Balken unten · [/][hint]Strg+C[/] [dim]speichert und beendet, 2× bricht sofort ab[/]" if self._keys else "[hint]Strg+C[/] [dim]speichert und beendet, 2× bricht sofort ab[/]"
+        out.rule(f"[phase]{self.name}[/] [dim]· {self.total} Einträge · [/]{keys}", style="cyan", align="left")
+        self._progress = progress_display.open()
+        status = KEYS_HINT if self._keys else ""
+        self._task = self._progress.add_task(self.name, total=self.total or None, name=self.name, label="", status=status)
+
+    def _set_status(self, status: str) -> None:
+        if self._progress is not None:
+            self._progress.update(self._task, status=status)
+
+    def _close_progress(self) -> None:
+        minutes, seconds = divmod(int(time.monotonic() - self._started), 60)
+        took = f"{minutes}:{seconds:02d} min"
+        if self.quit_requested:
+            status = f"[warn]■ abgebrochen nach {self.done}/{self.total}[/]"
+        elif self.skip_requested:
+            status = f"[warn]⏭ übersprungen nach {self.done}/{self.total}[/]"
+        else:
+            status = f"[ok]✓ fertig[/] [dim]in {took}[/]"
+        self._progress.update(self._task, status=status, label="")
+        self._progress.stop_task(self._task)
+        progress_display.close()
+        self._progress = None
 
     # ── Strg+C ────────────────────────────────────────────────────────────
 
@@ -119,6 +166,7 @@ class Phase:
         if self._interrupts > 1:
             raise KeyboardInterrupt
         self.quit_requested = True
+        self._set_status("[warn]■ beende nach dem aktuellen Eintrag …[/]")
         log.warning("Beende nach dem aktuellen Eintrag und speichere. Nochmal Strg+C bricht sofort ab.")
 
     # ── Tastatur ──────────────────────────────────────────────────────────
@@ -153,7 +201,9 @@ class Phase:
             key = sys.stdin.read(1).lower()
             if key == "s" and not self.skip_requested:
                 self.skip_requested = True
+                self._set_status("[warn]⏭ überspringe nach dem aktuellen Eintrag …[/]")
                 log.warning("Überspringe Phase %s nach dem aktuellen Eintrag ...", self.name)
             elif key == "q" and not self.quit_requested:
                 self.quit_requested = True
+                self._set_status("[warn]■ beende nach dem aktuellen Eintrag …[/]")
                 log.warning("Beende den Lauf nach dem aktuellen Eintrag und speichere ...")

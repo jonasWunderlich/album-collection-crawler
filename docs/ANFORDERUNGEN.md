@@ -50,3 +50,6 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 - **Wiederholungen:** Suchen ohne Ergebnis werden erst nach `retryAfterDays` (Standard 45) wiederholt. Das gilt
   für Album-Links, Covers, Album-Texte sowie Künstler und Labels. HTTP 404/410 zählt dabei als „nicht gefunden“. (#8, #10)
 - **Lyrics** sind standardmäßig aus. (#2)
+- **Konsolenausgabe:** Im Terminal gibt es farbige Log-Level und pro Phase einen Fortschrittsbalken. Er zeigt
+  Anzahl, Prozent, Restzeit und den aktuellen Eintrag, dazu die Tasten `s` (überspringen) und `q` (beenden).
+  Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.

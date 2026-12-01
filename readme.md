@@ -814,6 +814,14 @@ Every phase (album enrichment, cover download) shows its progress and can be con
 
 Logs are saved regularly during the phase, so the next run continues where the last one stopped.
 
+![Console output](docs/konsole.png)
+
+In a terminal the output uses [rich](https://github.com/Textualize/rich): colored log levels, a header per phase and a
+progress bar that stays at the bottom with the count, percentage, remaining time, the current entry and the keys
+(`s überspringen`, `q beenden`); it changes to "überspringe …", "übersprungen" or "fertig" as the phase goes on.
+When the output is not a terminal (file, pipe, cron), rich is not installed, or `NO_COLOR` / `MUSICCRAWLER_PLAIN`
+is set, the plain `time  LEVEL  message` lines with a progress line every few seconds are used as before.
+
 ### Tests
 
     pip install -r requirements.txt
