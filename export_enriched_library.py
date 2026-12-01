@@ -7,6 +7,7 @@ Schreibt in den Ordner config.json -> export.resources_dir:
     library.json         alle nicht versteckten Alben mit urlCover, Links aus den Logs und urlTexts
     releaseYears.json    alle Jahre und Jahrzehnte
     albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
+    publisher.json       alle Labels mit Links, Texten, Ort, Gründung, Label-Code, Mutter-/Sublabels, Bewertung
 
 Nicht in das Quarkus-Projekt, sondern in eigene Ordner (relativ zum Crawler-Ordner) kommen:
 
@@ -34,6 +35,7 @@ from pathlib import Path
 from musiccrawler.core.config import load_config
 from musiccrawler.core.logging_setup import setup_logging
 from musiccrawler.export.album_artists import build_album_artists
+from musiccrawler.export.publishers import build_publishers
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
 from musiccrawler.export.files import write_json
@@ -57,6 +59,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--entities-out", type=Path, default=None, help="Zielordner der Künstler/Labels (statt export.entities.out_dir)")
     parser.add_argument("--entity-texts", choices=TEXT_MODES, default=None, help="Texte der Künstler/Labels: full, summary oder none")
     parser.add_argument("--no-album-artists", action="store_true", help="Keine albumArtists.json schreiben")
+    parser.add_argument("--no-publishers", action="store_true", help="Keine publisher.json schreiben")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -118,10 +121,17 @@ def main() -> None:
         artists = build_album_artists(albums, image_prefix=entities_prefix if images_exported else "", crawl_lookup=crawl_lookup)
         artists_file = out_dir / artists_cfg.get("file", "albumArtists.json")
         log.info("Speichere %d Künstler in '%s'...", len(artists), artists_file)
+        write_json(artists_file, artists)
         missing = [a["name"] for a in artists if not a.get("discogsId")]
         if missing:
             log.info("-> %d von %d Künstlern ohne discogsId, z. B.: %s", len(missing), len(artists), ", ".join(missing[:10]))
-        write_json(artists_file, artists)
+
+    publishers_cfg = cfg.get("publishers", {})
+    if publishers_cfg.get("enabled", True) and not args.no_publishers:
+        publishers = build_publishers(albums, image_prefix=entities_prefix if images_exported else "", crawl_lookup=crawl_lookup)
+        publishers_file = out_dir / publishers_cfg.get("file", "publisher.json")
+        log.info("Speichere %d Labels in '%s'...", len(publishers), publishers_file)
+        write_json(publishers_file, publishers)
 
     years_file = out_dir / cfg.get("years_file", "releaseYears.json")
     log.info("Speichere Jahre & Jahrzehnte in '%s'...", years_file)

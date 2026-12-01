@@ -158,3 +158,35 @@ def test_discogs_id_sources():
     links = {"links": [{"type": "discogs", "url": "https://www.discogs.com/de/artist/99-Germs"}]}
     assert discogs_id("Germs", links, []) == 99
     assert discogs_id("Germs", {}, []) is None
+
+
+def test_publishers(tmp_path):
+    from musiccrawler.export.publishers import build_publishers
+
+    store = EntityStore(tmp_path)
+    store.save("publisher", "Slash", {
+        "ids": {"musicbrainz": "mb2"},
+        "musicbrainz": {"type": "Original Production", "country": "US", "area": "Los Angeles", "label_code": 123,
+                        "life_span": {"begin": "1978", "end": "2000"}, "genres": ["punk"]},
+        "discogs": [{"url": "https://www.discogs.com/label/10418-Slash", "parent_label": "Warner Bros. Records",
+                     "sublabels": ["Ruby Records"], "aliases": [], "namevariations": ["Slash Records"]}],
+        "images": [{"source": "discogs", "url": "https://img/logo.jpg", "file": "images/discogs-1.webp"}],
+    })
+    store.save_index()
+    albums = [
+        {"albumArtist": ["Germs"], "title": "(GI)", "publisher": ["Slash"], "releaseYear": "1979", "rating": "9", "style": ["Punk"]},
+        {"albumArtist": ["X"], "title": "Wild Gift", "publisher": ["Slash", "Ruby Records"], "releaseYear": "1981", "rating": "7"},
+    ]
+    logs = {"x___wildgift": {"discogs": {"raw_data": {"community": {"rating": {"average": 4.0, "count": 50}},
+                                                      "labels": [{"name": "Ruby Records (2)", "id": 77}]}}}}
+    ruby, slash = build_publishers(albums, EntityStore(tmp_path), image_prefix="entities", crawl_lookup=logs)
+
+    assert ruby["name"] == "Ruby Records" and ruby["discogsId"] == 77 and ruby["firstYear"] == ruby["lastYear"] == "1981"
+    assert ruby["communityRating"] == 8.0 and ruby["communityVotes"] == 50 and ruby["myRating"] == 7.0
+    assert slash["discogsId"] == 10418 and slash["labelCode"] == "LC 00123" and slash["type"] == "Original Production"
+    assert (slash["founded"], slash["dissolved"], slash["firstYear"], slash["lastYear"]) == ("1978", "2000", "1979", "1981")
+    assert slash["parentLabel"] == "Warner Bros. Records" and slash["sublabels"] == ["Ruby Records"]
+    assert slash["genres"] == ["punk"] and slash["styles"] == ["Punk"] and slash["aliases"] == ["Slash Records"]
+    assert slash["myRating"] == 8.0 and slash["myRatedAlbums"] == 2
+    assert slash["image"] == "entities/publisher/" + EntityStore(tmp_path).index("publisher")["Slash"]["path"] + "/images/discogs-1.webp"
+    assert "artists" not in slash and "albums" not in slash

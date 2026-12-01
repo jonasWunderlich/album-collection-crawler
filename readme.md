@@ -883,6 +883,7 @@ Builds everything the Quarkus app needs and writes it to `config.json -> export.
     library.json                              visible albums (hidden: true removed), enriched as below
     releaseYears.json                         all release years and decades
     albumArtists.json                         one entry per albumArtist (see below)
+    publisher.json                            one entry per label (publisher), see below
 
 Album texts and artists/labels do not go into the Quarkus project but into their own folders (relative to the crawler folder):
 
@@ -939,6 +940,22 @@ MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rati
 (each source's 0-5 scale is converted). Styles and the
 library genres come from the albums, everything else from the crawled sources. Artists without crawled data
 are still listed. Switch off with `--no-album-artists` or `export.album_artists.enabled`.
+
+`publisher.json` works the same way for labels (from `entities/publisher/` and the label's albums):
+
+    {
+      "name": "Slash", "discogsId": 10418, "type": "Original Production", "disambiguation": "",
+      "description": {"en": "American record label"}, "labelCode": "LC 00123",
+      "country": "US", "area": "Los Angeles", "founded": "1978", "dissolved": "2000",
+      "parentLabel": "Warner Bros. Records", "sublabels": ["Ruby Records"],
+      "genres": ["punk"], "styles": ["Punk"], "aliases": ["Slash Records"],
+      "website": "", "bandcamp": "", "links": [...], "about": [...], "image": "entities/publisher/...", "imageUrl": "...",
+      "firstYear": "1979", "lastYear": "1981",
+      "myRating": 8.0, "myRatedAlbums": 2, "communityRating": 8.0, "communityVotes": 50
+    }
+
+`firstYear`/`lastYear` span your albums on the label. `discogsId` comes from the crawled label data, any Discogs
+label link, or else the labels in the Discogs data of the albums. Switch off with `--no-publishers` or `export.publishers.enabled`.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images
