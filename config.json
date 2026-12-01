@@ -33,7 +33,7 @@
         "library_file": "library.json",
         "years_file": "releaseYears.json",
         "cover_base_dir": "cover",
-        "album_texts": { "enabled": true, "dir": "album-texts" },
+        "album_texts": { "enabled": true, "out_dir": "export/album-texts", "url_prefix": "album-texts" },
         "album_artists": { "enabled": true, "file": "albumArtists.json" },
         "entities": { "enabled": true, "dir": "entities", "types": ["albumArtist", "publisher"], "texts": "full", "images": true }
     },

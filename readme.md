@@ -883,11 +883,18 @@ Builds everything the Quarkus app needs and writes it to `config.json -> export.
     library.json                              visible albums (hidden: true removed), enriched as below
     releaseYears.json                         all release years and decades
     albumArtists.json                         one entry per albumArtist (see below)
-    album-texts/1979/g/germs--gi.json         Wikipedia, Bandcamp, reviews of one album (copied from album_texts/)
     entities/albumArtist/index.json           artist name from library.json -> path, album count, image, description, sources
     entities/albumArtist/g/ge/germs/entity.json
     entities/albumArtist/g/ge/germs/images/wikipedia-1.webp
     entities/publisher/...
+
+Album texts (Wikipedia, Bandcamp, reviews; copied from `album_texts/`) do not go into the Quarkus project. They are written to
+`config.json -> export.album_texts.out_dir` (default `export/album-texts` in the crawler folder, or `--texts-out DIR`):
+
+    export/album-texts/1979/g/germs--gi.json
+
+`urlTexts` in library.json is `url_prefix` + the relative path (default `album-texts/1979/g/germs--gi.json`), so the app can
+serve or read that folder under any path.
 
 Each album in library.json gets:
 

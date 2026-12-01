@@ -7,8 +7,10 @@ Schreibt in den Ordner config.json -> export.resources_dir:
     library.json         alle nicht versteckten Alben mit urlCover, Links aus den Logs und urlTexts
     releaseYears.json    alle Jahre und Jahrzehnte
     albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
-    album-texts/...      Wikipedia, Bandcamp, Kritiken pro Album (aus album_texts/)
     entities/...         Künstler und Labels: index.json pro Attribut + eine Datei pro Eintrag, Bilder
+
+Die Album-Texte (Wikipedia, Bandcamp, Kritiken pro Album, aus album_texts/) kommen nicht in das
+Quarkus-Projekt, sondern nach config.json -> export.album_texts.out_dir (Standard: export/album-texts).
 
 Was exportiert wird, steht in config.json -> export und lässt sich hier abschalten.
 Dateien werden nur geschrieben, wenn sich ihr Inhalt geändert hat.
@@ -36,6 +38,9 @@ from musiccrawler.export.library import enrich_library, load_crawled_year_data, 
 
 log = logging.getLogger("export")
 
+# Album-Texte liegen außerhalb des Quarkus-Projekts, relativ zum Crawler-Ordner
+DEFAULT_TEXTS_OUT = "export/album-texts"
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Exportiert library.json und gesammelte Daten für die Quarkus-App.")
@@ -43,6 +48,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--library", "-l", type=Path, default=None, help="Pfad zur library.json")
     parser.add_argument("--out", "-o", type=Path, default=None, help="Zielordner (statt export.resources_dir)")
     parser.add_argument("--no-texts", action="store_true", help="Keine Album-Texte exportieren")
+    parser.add_argument("--texts-out", type=Path, default=None, help="Zielordner der Album-Texte (statt export.album_texts.out_dir)")
     parser.add_argument("--no-entities", action="store_true", help="Keine Künstler und Labels exportieren")
     parser.add_argument("--entity-texts", choices=TEXT_MODES, default=None, help="Texte der Künstler/Labels: full, summary oder none")
     parser.add_argument("--no-album-artists", action="store_true", help="Keine albumArtists.json schreiben")
@@ -76,9 +82,10 @@ def main() -> None:
 
     texts_cfg = cfg.get("album_texts", {})
     if texts_cfg.get("enabled", True) and not args.no_texts:
-        texts_dir = texts_cfg.get("dir", "album-texts")
-        result = export_album_texts(albums, out_dir / texts_dir, texts_dir)
-        log.info("-> %d Alben mit Texten (%d Dateien neu oder geändert) in %s/", result["albums"], result["copied"], texts_dir)
+        texts_out = args.texts_out or Path(texts_cfg.get("out_dir") or DEFAULT_TEXTS_OUT)
+        url_prefix = texts_cfg.get("url_prefix", texts_cfg.get("dir", "album-texts"))
+        result = export_album_texts(albums, texts_out, url_prefix)
+        log.info("-> %d Alben mit Texten (%d Dateien neu oder geändert) in %s/", result["albums"], result["copied"], texts_out)
 
     entities_cfg = cfg.get("entities", {})
     entities_exported = entities_cfg.get("enabled", True) and not args.no_entities
