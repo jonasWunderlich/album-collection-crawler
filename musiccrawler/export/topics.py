@@ -15,7 +15,15 @@ Von außen (Wikidata, Wikipedia, Last.fm, Discogs):
     genre/style   description, about, origin (Jahr, Länder), parentGenres, subgenres,
                   lastfmReach, discogsReleases, links, image
     country       code (wie in library.json), iso, flag, name, lat/lon, description, about, scene, links, image
-    city          name, country, region, lat/lon, description, about, scene, links, image
+    city          name, country, countryIso, region, lat/lon, description, about, scene, links, image
+
+Für Karten:
+
+    country.cities   alle Städte des Landes: {"name", "key" (= city.json key, für den Link), "lat", "lon", "albums", "share"}
+    country.bounds   Kartenausschnitt um diese Städte, [[süd, west], [nord, ost]]
+    city.venues      Konzertorte mit lat/lon, opened/closed, historic (geschlossen) – Quelle Wikidata und MusicBrainz
+    city.bounds      Ausschnitt um Stadt und Konzertorte
+    city.share       Anteil der Stadt an der ganzen Sammlung (Weltkarte: city.json mit lat/lon/albums/share)
 
 "about" beginnt bei Orten mit dem Text zur Musikgeschichte ("Music of ...", "Musik in ..."), dann die
 Zusammenfassung des Hauptartikels. "scene" sind die bekanntesten Bands, Genres/Szenen, Labels und
@@ -74,7 +82,7 @@ class _Stats:
         self.related: Dict[str, Counter] = defaultdict(Counter)
         self.raw: List[str] = []
 
-    def add(self, item: Dict[str, Any], topics: Dict[str, List[Any]], city_names: Dict[str, str]) -> None:
+    def add(self, item: Dict[str, Any], topics: Dict[str, List[Any]]) -> None:
         self.albums += 1
         for artist in split_values(item.get("albumArtist") or item.get("artist")):
             self.artists[artist] += 1
@@ -90,7 +98,7 @@ class _Stats:
             self.popularity.append(item["popularity"])
         for topic_type, values in topics.items():
             for key, _ in values:
-                self.related[topic_type][city_names.get(key, key) if topic_type == "city" else key] += 1
+                self.related[topic_type][key] += 1
 
     def summary(self) -> Dict[str, Any]:
         years = sorted(self.years)
@@ -144,6 +152,26 @@ def _scene(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
             for part, entries in (data.get("scene") or {}).items()}
 
 
+def _place(key: str, city_names: Dict[str, str], data: Dict[str, Any]) -> Dict[str, Any]:
+    wd = data.get("wikidata") or {}
+    return {"name": city_names.get(key, key), "key": key, "lat": wd.get("lat"), "lon": wd.get("lon")}
+
+
+def _venues(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Konzertorte für die Stadtkarte; historic = geschlossen ("closed" "?" = Jahr unbekannt)."""
+    fields = ("name", "nameDe", "lat", "lon", "opened", "closed", "historic", "type", "wikidata", "musicbrainz")
+    return [{f: v.get(f, "") for f in fields} for v in data.get("venues", []) if v.get("lat") is not None]
+
+
+def _bounds(points: List[Any], pad: float = 0.0) -> Optional[List[List[float]]]:
+    """Kartenausschnitt [[süd, west], [nord, ost]] um alle Punkte mit Koordinaten (Leaflet: fitBounds)."""
+    points = [(lat, lon) for lat, lon in points if lat is not None and lon is not None]
+    if not points:
+        return None
+    lats, lons = [p[0] for p in points], [p[1] for p in points]
+    return [[round(min(lats) - pad, 4), round(min(lons) - pad, 4)], [round(max(lats) + pad, 4), round(max(lons) + pad, 4)]]
+
+
 def build_topics(
     albums: List[Dict[str, Any]],
     store: Optional[EntityStore] = None,
@@ -165,12 +193,19 @@ def build_topics(
     for item, topics in per_album:
         for topic_type, values in topics.items():
             for key, raw in values:
-                overall[topic_type][city_names.get(key, key) if topic_type == "city" else key] += 1
+                overall[topic_type][key] += 1
                 entry = stats[topic_type][key]
-                entry.add(item, topics, city_names)
+                entry.add(item, topics)
                 if raw not in entry.raw:
                     entry.raw.append(raw)
     totals = {t: len(albums) for t in TOPIC_TYPES}
+    city_index = store.index("city")
+    places = {key: _place(key, city_names, store.load("city", key) if key in city_index else {}) for key in stats["city"]}
+
+    def cities(counter: Counter, total: int, limit: Optional[int] = TOP) -> List[Dict[str, Any]]:
+        """Städte für Listen und Karten: Name, Schlüssel (für den Link), Koordinaten, Gewichtung."""
+        return [{**places.get(key, {"name": key, "key": key, "lat": None, "lon": None}), "albums": n, "share": round(n / total, 3)}
+                for key, n in counter.most_common(limit)] if total else []
 
     result: Dict[str, List[Dict[str, Any]]] = {}
     for topic_type in types:
@@ -183,8 +218,7 @@ def build_topics(
             own = entry.summary()
             related = entry.related
             # der Eintrag selbst zählt bei seinen eigenen Listen nicht mit
-            own_name = city_names.get(key, key) if topic_type == "city" else key
-            related[topic_type].pop(own_name, None)
+            related[topic_type].pop(key, None)
             weighted = {
                 "genres": _weighted(related["genre"], entry.albums),
                 "styles": _weighted(related["style"], entry.albums, 15),
@@ -209,7 +243,7 @@ def build_topics(
                     **own,
                     **({"genres": weighted["genres"], "relatedStyles": weighted["styles"]} if topic_type == "style" else {"styles": weighted["styles"]}),
                     "countries": _weighted(related["country"], entry.albums, key="code"),
-                    "cities": _weighted(related["city"], entry.albums),
+                    "cities": cities(related["city"], entry.albums),
                 }
             elif topic_type == "country":
                 iso = wd.get("iso") or iso_code(key)
@@ -224,7 +258,9 @@ def build_topics(
                     "scene": _scene(data),
                     **own,
                     **weighted,
-                    "cities": _weighted(related["city"], entry.albums),
+                    # alle Städte des Landes, für die Länderkarte
+                    "cities": (country_cities := cities(related["city"], entry.albums, None)),
+                    "bounds": _bounds([(c["lat"], c["lon"]) for c in country_cities]),
                 }
             else:
                 item = {
@@ -232,11 +268,15 @@ def build_topics(
                     "key": key,
                     "raw": entry.raw,
                     "country": data.get("country") or (key.rsplit(", ", 1)[1] if ", " in key else ""),
+                    "countryIso": wd.get("countryIso") or iso_code(data.get("country") or (key.rsplit(", ", 1)[1] if ", " in key else "")),
                     "region": wd.get("region") or {},
                     "lat": wd.get("lat"),
                     "lon": wd.get("lon"),
+                    "share": round(entry.albums / len(albums), 4) if albums else 0,
                     **common,
                     "scene": _scene(data),
+                    "venues": (venues := _venues(data)),
+                    "bounds": _bounds([(wd.get("lat"), wd.get("lon"))] + [(v["lat"], v["lon"]) for v in venues], pad=0.02),
                     **own,
                     **weighted,
                 }

@@ -789,6 +789,7 @@ for every genre, style, country and city of the albums. Cities are keyed `"<city
 | `wikidata`  | Wikidata item (genres via the MusicBrainz genre list, countries via ISO code, cities via search + country check): description, coordinates, origin year/countries, parent genres, subgenres, region, image | all |
 | `wikipedia` | main article en + de, and for places the music history article ("Music of the United Kingdom", "Musik in Manchester") in full | all |
 | `scene`     | from Wikidata: best known bands founded there, genres, labels and venues of the place          | country, city |
+| `venues`    | concert venues with coordinates, open and closed ones (Wikidata, incl. districts, plus MusicBrainz places of the city's area), opening/closing year; hits more than 40 km away are dropped | city |
 | `lastfm`    | tag description (en + de) and reach                                                           | genre, style |
 | `discogs`   | link to the Discogs genre/style page and the number of releases (API, needs `DISCOGS_TOKEN`)  | genre, style |
 | `images`    | downloads `max_images` image(s) as webp                                                       | all |
@@ -1002,6 +1003,12 @@ weighted `genres`/`styles`/`countries`/`cities` (`{"name": "Post-Punk", "albums"
 genre/style also `origin`, `parentGenres`, `subgenres`, `lastfmReach`, `discogsReleases`; country `code` (as in
 library.json, e.g. "UK"), `iso` ("GB"), `flag`, `name`, `lat`/`lon`, `scene`; city `name`, `key`, `country`, `region`,
 `lat`/`lon`, `scene` (`artists`, `genres`, `labels`, `venues`).
+
+Prepared for maps: every city reference (`country.cities`, `genre.cities`, ...) has `name`, `key` (= `key` in
+city.json, for the link), `lat`, `lon`, `albums` and `share`. `country.cities` lists all cities of the country and
+`country.bounds` is the map section around them (`[[south, west], [north, east]]`, e.g. Leaflet `fitBounds`).
+A city has `countryIso`, `share` (part of the whole collection, for the world map), `venues` (`name`, `lat`, `lon`,
+`opened`, `closed`, `historic`, `type`, `wikidata`, `musicbrainz`) and `bounds` around the city and its venues.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images

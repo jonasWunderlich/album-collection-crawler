@@ -51,6 +51,13 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - genre/style: Entstehung (Jahr, Länder), Über- und Untergenres, Last.fm-Reichweite, Discogs-Link und -Releasezahl
   - country: `code` wie in library.json („UK“), dazu `iso` („GB“), Flagge, Name, Koordinaten, Szene
   - city: Name, Land, Region, Koordinaten, Szene (bekannte Bands, Genres, Labels, Konzertorte laut Wikidata). (#14)
+  - Für Karten im Frontend (#14):
+    - Länderkarte: `country.cities` enthält alle Städte des Landes mit `key` (Link auf city.json), `lat`/`lon`,
+      `albums` und `share` (Gewichtung). Dazu `bounds` als Kartenausschnitt.
+    - Stadtkarte: `city.venues` mit Koordinaten, Eröffnungs- und Schließjahr und `historic` (geschlossen), aus
+      Wikidata und MusicBrainz. Dazu `bounds` um Stadt und Konzertorte.
+    - Weltkarte (Complete-Seite): city.json mit `lat`/`lon`, `albums` und `share` (Anteil an der ganzen Sammlung).
+    - Länder: `iso` ist der ISO-3166-Code („GB“), `code` bleibt wie in library.json.
 
 ### Crawler
 
@@ -61,6 +68,6 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Anzahl, Prozent, Restzeit und den aktuellen Eintrag, dazu die Tasten `s` (überspringen) und `q` (beenden).
   Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.
 - **Genres, Styles, Länder und Städte:** eigene Phase „Genres, Styles & Orte“ mit den Schritten `wikidata`,
-  `wikipedia`, `scene`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
+  `wikipedia`, `scene`, `venues`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
   Falsch zugeordnete Namen lassen sich in `topic_overrides.json` korrigieren. Discogs-Seiten werden nicht gescrapt,
   nur Link und Releasezahl über die API. (#14)

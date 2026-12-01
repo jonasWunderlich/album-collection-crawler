@@ -15,6 +15,8 @@ Schritte in dieser Reihenfolge, jeder nutzt die Ergebnisse der vorherigen:
                "Music of ..." (en) und "Musik in ..." (de), falls es sie gibt
     scene      nur Länder und Städte: was den Ort musikalisch ausmacht, aus Wikidata, nach Bekanntheit:
                Bands, die hier gegründet wurden, Genres/Szenen von hier, Labels mit Sitz hier, Konzertorte
+    venues     nur Städte: Konzertorte mit Koordinaten, bestehende und geschlossene, für die Karte
+               (Wikidata und MusicBrainz-Places der Area, zusammengeführt)
     lastfm     Reichweite und Beschreibung des Tags (nur genre/style, braucht API-Key)
     discogs    Anzahl der Releases mit diesem Genre/Style (nur genre/style, braucht DISCOGS_TOKEN)
     images     ein Bild herunterladen (webp)
@@ -46,9 +48,11 @@ from .step_status import StepSwitch, error_status, is_due, is_not_found_error, r
 log = logging.getLogger(__name__)
 
 TOPIC_TYPES = ("genre", "style", "country", "city")
-STEPS = ("wikidata", "wikipedia", "scene", "lastfm", "discogs", "images")
+STEPS = ("wikidata", "wikipedia", "scene", "venues", "lastfm", "discogs", "images")
 GENRE_ONLY_STEPS = {"lastfm", "discogs"}
 PLACE_ONLY_STEPS = {"scene"}
+CITY_ONLY_STEPS = {"venues"}
+VENUE_MAX_KM = 40  # weiter entfernte Treffer gehören nicht zur Stadt (falsche Zuordnung)
 
 # Länder-Codes aus library.json, die kein ISO-3166-Code sind
 COUNTRY_CODES = {"UK": "GB", "EN": "GB", "UK & EUROPE": "GB"}
@@ -199,6 +203,18 @@ def _norm_genre(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", (name or "").lower().replace("&", "and"))
 
 
+def _norm(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (name or "").lower().replace("the ", ""))
+
+
+def distance_km(a: Tuple[float, float], b: Tuple[float, float]) -> float:
+    """Entfernung zweier Punkte (Breite, Länge) in km."""
+    import math
+    lat1, lon1, lat2, lon2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
 class TopicEnricher:
     """Führt die Schritte für ein Genre, einen Style, ein Land oder eine Stadt aus."""
 
@@ -210,6 +226,7 @@ class TopicEnricher:
             "wikidata": self._wikidata,
             "wikipedia": self._wikipedia,
             "scene": self._scene,
+            "venues": self._venues,
             "lastfm": self._lastfm,
             "discogs": self._discogs,
             "images": self._images,
@@ -226,6 +243,7 @@ class TopicEnricher:
             for name in STEPS
             if not (name in GENRE_ONLY_STEPS and ref.type not in ("genre", "style"))
             and not (name in PLACE_ONLY_STEPS and ref.type not in ("country", "city"))
+            and not (name in CITY_ONLY_STEPS and ref.type != "city")
             and is_due(self.settings.steps[name], status.get(name))
         ]
 
@@ -261,7 +279,7 @@ class TopicEnricher:
                 changed = True
             if name == "wikidata" and found:
                 # neuer Wikidata-Eintrag: Schritte, die mangels Grundlage nichts fanden, gleich erneut versuchen
-                for later in ("wikipedia", "scene", "images"):
+                for later in ("wikipedia", "scene", "venues", "images"):
                     if (step_record(status.get(later)) or {}).get("status") == "not_found":
                         del status[later]
                 due = list(dict.fromkeys(due + self.due_steps(ref, data)))
@@ -395,6 +413,10 @@ class TopicEnricher:
             related = self._labels(country_ids + region_ids)
             facts["countryIso"] = self._iso_of(related, country_ids[0]) if country_ids else ""
             facts["region"] = wikidata.labels(related.get(region_ids[0], {})) if region_ids else {}
+        if ref.type in ("country", "city"):
+            area = wikidata.claim_value(entity, "P982")  # MusicBrainz-Area
+            if area:
+                data["ids"]["musicbrainzArea"] = area
 
         data["wikidata"] = facts
         links = [{"type": "wikidata", "url": f"https://www.wikidata.org/wiki/{qid}"}]
@@ -452,6 +474,42 @@ class TopicEnricher:
         data["scene"] = result
         log.info("  → Szene %s: %s", ref.name, ", ".join(f"{len(v)} {k}" for k, v in result.items()))
         return any(result.values())
+
+    # ── Konzertorte einer Stadt ───────────────────────────────────────────
+
+    def _venues(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+        qid = data["ids"].get("wikidata")
+        if not qid:
+            return self._checked(data, "wikidata")
+        merged: Dict[str, Dict[str, Any]] = {}
+        by_name: Dict[str, str] = {}
+        for v in wikidata.venues(qid):
+            key = v["id"]
+            merged[key] = {"name": v["label"].get("en") or v["label"].get("de"), "nameDe": v["label"].get("de", ""),
+                           "lat": v["lat"], "lon": v["lon"], "opened": v["opened"], "closed": v["closed"],
+                           "type": "", "wikidata": v["id"], "musicbrainz": "", "sitelinks": v["sitelinks"], "sources": ["wikidata"]}
+            by_name[_norm(merged[key]["name"])] = key
+        area = data["ids"].get("musicbrainzArea")
+        for p in musicbrainz.area_places(area) if area else []:
+            key = p["wikidata"] if p["wikidata"] in merged else by_name.get(_norm(p["name"]))
+            if key:
+                entry = merged[key]
+                entry.update({"musicbrainz": p["id"], "type": p["type"], "opened": entry["opened"] or p["opened"],
+                              "closed": entry["closed"] or p["closed"]})
+                entry["sources"].append("musicbrainz")
+                if p["ended"] and not entry["closed"]:
+                    entry["closed"] = "?"
+                continue
+            merged[p["id"]] = {"name": p["name"], "nameDe": "", "lat": p["lat"], "lon": p["lon"], "opened": p["opened"],
+                               "closed": p["closed"] or ("?" if p["ended"] else ""), "type": p["type"], "wikidata": p["wikidata"],
+                               "musicbrainz": p["id"], "sitelinks": 0, "sources": ["musicbrainz"]}
+        center = (data.get("wikidata") or {}).get("lat"), (data.get("wikidata") or {}).get("lon")
+        result = [v for v in merged.values() if None in center or distance_km(center, (v["lat"], v["lon"])) <= VENUE_MAX_KM]
+        for v in result:
+            v["historic"] = bool(v["closed"])
+        data["venues"] = sorted(result, key=lambda v: (-v["sitelinks"], v["name"].lower()))
+        log.info("  → Konzertorte %s: %d (%d geschlossen)", ref.name, len(result), sum(v["historic"] for v in result))
+        return bool(result)
 
     # ── Last.fm ───────────────────────────────────────────────────────────
 

@@ -187,3 +187,41 @@ def all_genres(page_size: int = 100) -> List[Dict[str, str]]:
         offset += len(page)
         if not page or offset >= int(data.get("genre-count") or 0):
             return genres
+
+
+# ── Orte ──────────────────────────────────────────────────────────────────
+
+VENUE_TYPES = {"Venue", "Indoor arena", "Stadium", "Club", "Amphitheatre"}
+
+
+def area_places(area_id: str, page_size: int = 100, max_pages: int = 5) -> List[Dict[str, Any]]:
+    """
+    Konzertorte einer MusicBrainz-Area (Browse, inkl. geschlossener), nur mit Koordinaten:
+    [{'id', 'name', 'type', 'lat', 'lon', 'opened', 'closed', 'ended', 'wikidata'}]
+    """
+    places: List[Dict[str, Any]] = []
+    offset = 0
+    for _ in range(max_pages):
+        data = _get(f"{API}/place?area={area_id}&inc=url-rels&fmt=json&limit={page_size}&offset={offset}")
+        page = data.get("places", [])
+        for place in page:
+            coords = place.get("coordinates") or {}
+            if place.get("type") not in VENUE_TYPES or coords.get("latitude") in (None, ""):
+                continue
+            span = place.get("life-span") or {}
+            wikidata = next((r["url"] for r in url_relations(place) if "wikidata.org" in r.get("url", "")), "")
+            places.append({
+                "id": place["id"],
+                "name": place.get("name", ""),
+                "type": place.get("type", ""),
+                "lat": round(float(coords["latitude"]), 5),
+                "lon": round(float(coords["longitude"]), 5),
+                "opened": (span.get("begin") or "")[:4],
+                "closed": (span.get("end") or "")[:4],
+                "ended": bool(span.get("ended")),
+                "wikidata": wikidata.rstrip("/").rsplit("/", 1)[-1] if wikidata else "",
+            })
+        offset += len(page)
+        if not page or offset >= int(data.get("place-count") or 0):
+            break
+    return places
