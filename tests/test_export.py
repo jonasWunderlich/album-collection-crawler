@@ -89,7 +89,7 @@ def test_entities_export_only_visible_without_status(tmp_path):
 
 
 def test_album_artists_json(tmp_path):
-    from musiccrawler.export.album_artists import build_album_artists, portal_name
+    from musiccrawler.export.album_artists import build_album_artists, community_ratings, portal_name
 
     assert portal_name("https://en.wikipedia.org/wiki/Germs") == "wikipedia"
     assert portal_name("https://germs.bandcamp.com/") == "bandcamp"
@@ -126,9 +126,10 @@ def test_album_artists_json(tmp_path):
     darby, germs = artists
     assert darby["discogsId"] == 42 and germs["discogsId"] == 257157
     assert darby["myRating"] == 8.0 and darby["links"] == [] and darby["about"] == []
-    assert darby["communityRatings"] == {"discogs": {"average": 3.0, "votes": 100, "albums": 1}} and darby["communityRating"] == 6.0
+    assert darby["communityRating"] == 6.0 and darby["communityVotes"] == 100 and "communityRatings" not in darby
     assert germs["myRating"] == 8.5 and germs["myRatedAlbums"] == 2 and germs["albums"] == 3
-    assert germs["communityRatings"] == {
+    entries = [logs["germs___gi"], logs["germsdarbycrash___live"], {}]
+    assert community_ratings(entries, EntityStore(tmp_path).load("albumArtist", "Germs")) == {
         "discogs": {"average": 3.75, "votes": 400, "albums": 2},
         "musicbrainz": {"average": 3.0, "votes": 4, "albums": 1},
         "musicbrainzArtist": {"average": 5.0, "votes": 2},

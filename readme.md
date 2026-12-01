@@ -928,9 +928,6 @@ It is never later than `firstReleaseDate`: if the chosen date is after the first
       "image": "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp", "imageUrl": "...",
       "myRating": 8.5, "myRatedAlbums": 2,
       "communityRating": 7.5, "communityVotes": 406,
-      "communityRatings": {"discogs": {"average": 3.75, "votes": 400, "albums": 2},
-                           "musicbrainz": {"average": 3.0, "votes": 4, "albums": 1},
-                           "musicbrainzArtist": {"average": 5.0, "votes": 2}},
       "albums": 3
     }
 
@@ -938,8 +935,8 @@ It is never later than `firstReleaseDate`: if the chosen date is after the first
 albums (credited artist with the same name); `null` if none was found.
 `myRating` is the average of your own album ratings (1-10, albums without a rating don't count).
 `communityRating` is the community average on the same 1-10 scale, weighted by votes, from the Discogs and
-MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rating of the artist;
-`communityRatings` shows each source on its original 0-5 scale. Styles and the
+MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rating of the artist
+(each source's 0-5 scale is converted). Styles and the
 library genres come from the albums, everything else from the crawled sources. Artists without crawled data
 are still listed. Switch off with `--no-album-artists` or `export.album_artists.enabled`.
 

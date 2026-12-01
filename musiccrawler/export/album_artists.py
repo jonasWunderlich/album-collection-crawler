@@ -25,12 +25,8 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
       "myRating": 8.5,                     Durchschnitt der eigenen Album-Bewertungen (1-10)
       "myRatedAlbums": 2,
       "communityRating": 7.6,              Durchschnitt der Community-Bewertungen, auf 1-10 umgerechnet,
-      "communityVotes": 412,               gewichtet nach Stimmen
-      "communityRatings": {                je Quelle im Original-Maßstab (0-5)
-        "discogs":            {"average": 3.9, "votes": 400, "albums": 2},
-        "musicbrainz":        {"average": 4.0, "votes": 10, "albums": 1},   Release-Groups der Alben
-        "musicbrainzArtist":  {"average": 4.5, "votes": 2}                 Bewertung des Künstlers selbst
-      },
+      "communityVotes": 412,               gewichtet nach Stimmen; Quellen: Discogs und MusicBrainz der Alben,
+                                           MusicBrainz-Bewertung des Künstlers
       "albums": 3
     }
 
@@ -258,7 +254,6 @@ def build_artist(
         "myRatedAlbums": len(ratings),
         "communityRating": round(community_avg * 2, 1) if community_avg is not None else None,  # 0-5 -> 0-10
         "communityVotes": community_votes,
-        "communityRatings": community,
         "albums": len(albums),
     }
 
