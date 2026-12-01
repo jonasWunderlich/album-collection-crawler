@@ -190,3 +190,23 @@ def test_publishers(tmp_path):
     assert slash["myRating"] == 8.0 and slash["myRatedAlbums"] == 2
     assert slash["image"] == "entities/publisher/" + EntityStore(tmp_path).index("publisher")["Slash"]["path"] + "/images/discogs-1.webp"
     assert "artists" not in slash and "albums" not in slash
+
+
+def test_popularity():
+    from musiccrawler.export.popularity import add_popularity, percentiles, raw_score
+
+    big = {"discogs": {"raw_data": {"community": {"have": 40000, "want": 9999, "rating": {"count": 2000}}}},
+           "musicbrainz": {"rating": {"votes-count": 12}}, "wikipedia": "https://en.wikipedia.org/wiki/X"}
+    small = {"discogs": {"raw_data": {"community": {"have": 10, "want": 2}}}}
+    only_mb = {"musicbrainz": {"rating": {"votes-count": 0}}}
+    assert raw_score({}, {}) is None and raw_score({"discogs": {"not_found": True}}, {}) is None
+    assert raw_score(only_mb, {}) == 0
+    assert raw_score(big, {"wikipedia": [{}, {}], "reviews": [{}]}) > raw_score(big, {}) > raw_score(small, {})
+
+    assert percentiles([3.0, None, 1.0, 2.0, 2.0]) == [100, None, 0, 33, 33]
+    assert percentiles([None]) == [None] and percentiles([5.0]) == [100]
+
+    albums = [{"albumArtist": ["A"], "title": "Big"}, {"albumArtist": ["B"], "title": "Small"}, {"albumArtist": ["C"], "title": "None"}]
+    logs = {"a___big": big, "b___small": small}
+    assert add_popularity(albums, logs, texts_loader=lambda item: {}) == 2
+    assert [a["popularity"] for a in albums] == [100, 0, None]

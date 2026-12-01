@@ -35,6 +35,7 @@ from pathlib import Path
 from musiccrawler.core.config import load_config
 from musiccrawler.core.logging_setup import setup_logging
 from musiccrawler.export.album_artists import build_album_artists
+from musiccrawler.export.popularity import add_popularity
 from musiccrawler.export.publishers import build_publishers
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
@@ -87,6 +88,8 @@ def main() -> None:
     log.info("-> %d versteckte Alben (hidden: true) komplett entfernt.", hidden_count)
     log.info("-> Für %d Alben wurde die 'urlCover' generiert.", counts["covers"])
     log.info("-> %d Alben wurden mit Crawl-Daten angereichert.", counts["enriched"])
+    rated = add_popularity(albums, crawl_lookup)
+    log.info("-> %d Alben mit popularity (0-100), %d ohne Daten (null).", rated, len(albums) - rated)
 
     texts_cfg = cfg.get("album_texts", {})
     if texts_cfg.get("enabled", True) and not args.no_texts:
