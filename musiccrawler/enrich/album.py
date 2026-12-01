@@ -21,6 +21,7 @@ Schritte in dieser Reihenfolge:
 """
 
 import logging
+import threading
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, Set
 
@@ -79,7 +80,16 @@ class AlbumEnricher:
         self.settings = settings
         self.texts = AlbumTextEnricher(text_settings) if text_settings and text_settings.any_enabled else None
         self._bandcamp_searched: Set[str] = set()  # pro Lauf nur einmal pro Album suchen
-        self._stamped = False  # ob beim aktuellen Album ein fehlendes Suchdatum nachgetragen wurde
+        self._local = threading.local()  # pro Worker-Thread: Zustand des gerade laufenden Albums
+
+    @property
+    def _stamped(self) -> bool:
+        """Ob beim aktuellen Album ein fehlendes Suchdatum nachgetragen wurde."""
+        return getattr(self._local, "stamped", False)
+
+    @_stamped.setter
+    def _stamped(self, value: bool) -> None:
+        self._local.stamped = value
 
     def enrich(self, album: Dict[str, Any], entry: Dict[str, Any], on_year_page: bool) -> bool:
         """

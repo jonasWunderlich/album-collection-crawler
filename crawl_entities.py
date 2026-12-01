@@ -31,6 +31,7 @@ from musiccrawler.core.config import load_config  # noqa: E402
 from musiccrawler.core.entities import ENTITY_TYPES, EntityStore  # noqa: E402
 from musiccrawler.core.library import load_library  # noqa: E402
 from musiccrawler.core.logging_setup import setup_logging  # noqa: E402
+from musiccrawler.core.run_control import set_workers  # noqa: E402
 from musiccrawler.enrich.entity import STEPS, EntityEnricher, EntitySettings  # noqa: E402
 from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa: E402
 from musiccrawler.enrich.topic import STEPS as TOPIC_STEPS  # noqa: E402
@@ -53,6 +54,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-images", action="store_true", help="Keine Bilder herunterladen")
     parser.add_argument("--limit", type=int, default=0, help="Höchstens so viele Künstler/Labels bearbeiten")
     parser.add_argument("--dry-run", action="store_true", help="Nur anzeigen, welche Schritte fällig wären")
+    parser.add_argument("--workers", "-w", type=int, default=None, metavar="N",
+                        help="So viele Einträge gleichzeitig (Standard: config.json workers, 1 = nacheinander)")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
 
@@ -61,6 +64,7 @@ def main() -> None:
     args = parse_args()
     setup_logging(args.verbose)
     config = load_config(args.config)
+    set_workers(args.workers or config.get("workers", 4))
     if args.retry_after is not None:
         config["retryAfterDays"] = args.retry_after
 

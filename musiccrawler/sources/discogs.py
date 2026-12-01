@@ -93,10 +93,7 @@ def fetch_release(release_id: Any) -> Dict[str, Any]:
 
 
 def _respect_rate_limit(response) -> None:
-    remaining = response.headers.get("X-Discogs-Ratelimit-Remaining")
-    if remaining and int(remaining) < 3:
-        log.info(" -> Discogs Rate Limit fast erreicht (%s verbleibend). Pausiere 5s...", remaining)
-        time.sleep(5)
+    """Das Restkontingent (X-Discogs-Ratelimit-Remaining) beachtet schon sources/http.py für alle Worker."""
 
 
 def parse_release(data: Dict[str, Any]) -> Dict[str, Any]:

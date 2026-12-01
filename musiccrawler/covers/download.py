@@ -15,12 +15,13 @@ werden übersprungen.
 
 import datetime
 import logging
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.album_log import load_data_log, save_data_log
 from ..core.naming import get_cover_filename
-from ..core.run_control import Phase
+from ..core.run_control import Phase, run_parallel
 from ..enrich.step_status import DEFAULT_RETRY_AFTER_DAYS, not_found_recently, today
 from ..sources import bandcamp, coverart, itunes, lastfm
 from .local_files import fuzzy_local_search, process_replacements
@@ -54,6 +55,9 @@ def _from_online_sources(artist: str, album: str, album_link: str) -> Optional[T
     return None
 
 
+_local_files = threading.Lock()
+
+
 def download_cover(album_info: Dict[str, Any], log_data: Optional[dict] = None) -> Tuple[bool, str, Optional[str]]:
     """
     Besorgt das Cover eines Albums.
@@ -67,13 +71,15 @@ def download_cover(album_info: Dict[str, Any], log_data: Optional[dict] = None) 
     original = ORIGINALS_DIR / year / filename
     thumb = THUMBS_DIR / year / (original.stem + ".webp")
 
-    if REPLACEMENTS_DIR.exists():
-        replacement = fuzzy_local_search(artist, album, [REPLACEMENTS_DIR], FUZZY_THRESHOLD)
-        if replacement:
-            log.info("  ✓ Replacement-Cover gefunden: %s", replacement.name)
-            save_cover(replacement.read_bytes(), filename, year)
-            move_to_processed(replacement, PROCESSED_DIR)
-            return True, f"Replacement ({replacement.name})", filename
+    # lokale Dateien werden verschoben: nie zwei Worker gleichzeitig auf denselben Ordnern
+    with _local_files:
+        if REPLACEMENTS_DIR.exists():
+            replacement = fuzzy_local_search(artist, album, [REPLACEMENTS_DIR], FUZZY_THRESHOLD)
+            if replacement:
+                log.info("  ✓ Replacement-Cover gefunden: %s", replacement.name)
+                save_cover(replacement.read_bytes(), filename, year)
+                move_to_processed(replacement, PROCESSED_DIR)
+                return True, f"Replacement ({replacement.name})", filename
 
     if original.exists() and thumb.exists():
         return True, "Bereits vorhanden", filename
@@ -84,12 +90,13 @@ def download_cover(album_info: Dict[str, Any], log_data: Optional[dict] = None) 
 
     log.info("Suche Cover: %s – %s (%s)", artist, album, year)
 
-    if LOCAL_DIR.exists():
-        local = fuzzy_local_search(artist, album, [LOCAL_DIR], FUZZY_THRESHOLD)
-        if local:
-            save_cover(local.read_bytes(), filename, year)
-            move_to_processed(local, PROCESSED_DIR)
-            return True, f"Local ({local.name})", filename
+    with _local_files:
+        if LOCAL_DIR.exists():
+            local = fuzzy_local_search(artist, album, [LOCAL_DIR], FUZZY_THRESHOLD)
+            if local:
+                save_cover(local.read_bytes(), filename, year)
+                move_to_processed(local, PROCESSED_DIR)
+                return True, f"Local ({local.name})", filename
 
     album_link = (album_info.get("album_link") or "").strip() or _album_link_from_log(artist, album, year, log_data)
     result = _from_online_sources(artist, album, album_link)
@@ -160,16 +167,15 @@ def download_missing_covers(missing_covers: List[Dict[str, Any]], retry_after_da
     if len(todo) < len(missing_covers):
         log.info("%d Alben übersprungen: in den letzten %d Tagen schon vergeblich gesucht.", len(missing_covers) - len(todo), retry_after_days)
 
-    with Phase("Cover herunterladen", total=len(todo)) as phase:
-        for album_info in todo:
-            if phase.stopped:
-                break
-            year = album_info["date"]
-            key = f"{album_info['artist']} - {album_info['album']}"
-            phase.step(key)
+    def key_of(album_info: Dict[str, Any]) -> str:
+        return f"{album_info['artist']} - {album_info['album']}"
 
-            log_data = logs[year]
-            ok, source, _ = download_cover(album_info, log_data=log_data)
-            record_result(log_data, key, ok, source)
-            save_data_log(year, log_data)
+    def done(album_info: Dict[str, Any], result: Tuple[bool, str, Optional[str]]) -> None:
+        ok, source, _ = result
+        log_data = logs[album_info["date"]]
+        record_result(log_data, key_of(album_info), ok, source)
+        save_data_log(album_info["date"], log_data)
+
+    with Phase("Cover herunterladen", total=len(todo)) as phase:
+        run_parallel(phase, todo, lambda info: download_cover(info, log_data=logs[info["date"]]), label=key_of, on_done=done)
     return phase

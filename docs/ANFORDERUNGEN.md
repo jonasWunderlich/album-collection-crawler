@@ -17,7 +17,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 ### Export (`export_enriched_library.py`)
 
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
-  `publisher.json`, `releaseYears.json`, `genre.json`, `style.json`, `country.json`, `city.json`. Album-Texte und Künstler/Labels liegen
+  `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)
 - **library.json:** Versteckte Alben (`hidden: true`) werden entfernt. Jedes Album bekommt `urlCover`,
   `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo` und `urlTexts`.
@@ -42,7 +42,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - `myRating` und `communityRating`/`communityVotes`
 
   Keine Künstlerliste und keine Albenzahl. (#11)
-- **genre.json, style.json, country.json, city.json:** ein Eintrag pro Wert, nach Albenzahl sortiert.
+- **genres.json, styles.json, countries.json, cities.json** (bis #15: genre/style/country/city.json): ein Eintrag pro Wert, nach Albenzahl sortiert.
   - Aus der Sammlung: Albenzahl, Künstlerzahl, erstes/letztes Jahr, Jahrzehnte, `myRating`, `popularity`
     (Durchschnitt), Top-Künstler und -Labels, gewichtete Genres/Styles/Länder/Städte (`albums`, `share`) und
     `typicalStyles` (Styles, die hier deutlich häufiger sind als in der ganzen Sammlung)
@@ -51,6 +51,13 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - genre/style: Entstehung (Jahr, Länder), Über- und Untergenres, Last.fm-Reichweite, Discogs-Link und -Releasezahl
   - country: `code` wie in library.json („UK“), dazu `iso` („GB“), Flagge, Name, Koordinaten, Szene
   - city: Name, Land, Region, Koordinaten, Szene (bekannte Bands, Genres, Labels, Konzertorte laut Wikidata). (#14)
+  - Für Karten im Frontend (#14):
+    - Länderkarte: `country.cities` enthält alle Städte des Landes mit `key` (Link auf cities.json), `lat`/`lon`,
+      `albums` und `share` (Gewichtung). Dazu `bounds` als Kartenausschnitt.
+    - Stadtkarte: `city.venues` mit Koordinaten, Eröffnungs- und Schließjahr und `historic` (geschlossen), aus
+      Wikidata und MusicBrainz. Dazu `bounds` um Stadt und Konzertorte.
+    - Weltkarte (Complete-Seite): cities.json mit `lat`/`lon`, `albums` und `share` (Anteil an der ganzen Sammlung).
+    - Länder: `iso` ist der ISO-3166-Code („GB“), `code` bleibt wie in library.json.
 
 ### Crawler
 
@@ -61,6 +68,10 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Anzahl, Prozent, Restzeit und den aktuellen Eintrag, dazu die Tasten `s` (überspringen) und `q` (beenden).
   Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.
 - **Genres, Styles, Länder und Städte:** eigene Phase „Genres, Styles & Orte“ mit den Schritten `wikidata`,
-  `wikipedia`, `scene`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
+  `wikipedia`, `scene`, `venues`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
   Falsch zugeordnete Namen lassen sich in `topic_overrides.json` korrigieren. Discogs-Seiten werden nicht gescrapt,
   nur Link und Releasezahl über die API. (#14)
+- **Parallel crawlen:** Alben, Künstler/Labels, Genres/Styles/Orte und Cover laufen mit mehreren Workern
+  (`"workers": 4` in config.json, `--workers N`, 1 = nacheinander). Die Limits pro Quelle gelten für alle Worker
+  gemeinsam, MusicBrainz, Discogs und Bandcamp nur mit einer Anfrage gleichzeitig. Bei HTTP 429 pausiert die
+  Quelle für alle Worker, so lange wie `Retry-After` verlangt. Das Discogs-Restkontingent wird beachtet. (#15)

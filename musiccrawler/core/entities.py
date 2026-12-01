@@ -22,6 +22,7 @@ denselben Slug, bekommt der zweite ein "-2" angehängt.
 """
 
 import json
+import threading
 import logging
 from pathlib import Path
 from typing import Any, Dict, Optional, Set
@@ -58,6 +59,7 @@ class EntityStore:
         self.base_dir = base_dir
         self._indexes: Dict[str, Dict[str, Dict[str, Any]]] = {}
         self._dirty: Set[str] = set()
+        self._lock = threading.RLock()  # Index-Zugriffe aus mehreren Worker-Threads
 
     # ── Index ─────────────────────────────────────────────────────────────
 
@@ -65,6 +67,10 @@ class EntityStore:
         return self.base_dir / entity_type / "index.json"
 
     def index(self, entity_type: str) -> Dict[str, Dict[str, Any]]:
+        with self._lock:
+            return self._load_index(entity_type)
+
+    def _load_index(self, entity_type: str) -> Dict[str, Dict[str, Any]]:
         if entity_type not in self._indexes:
             path = self.index_path(entity_type)
             try:
@@ -75,6 +81,10 @@ class EntityStore:
         return self._indexes[entity_type]
 
     def save_index(self) -> None:
+        with self._lock:
+            self._save_index()
+
+    def _save_index(self) -> None:
         for entity_type in sorted(self._dirty):
             path = self.index_path(entity_type)
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -94,6 +104,10 @@ class EntityStore:
 
     def folder(self, entity_type: str, name: str, create: bool = True) -> Optional[Path]:
         """Ordner einer Entität. Neue Namen bekommen beim ersten Aufruf einen Slug."""
+        with self._lock:
+            return self._folder(entity_type, name, create)
+
+    def _folder(self, entity_type: str, name: str, create: bool) -> Optional[Path]:
         item = self.index(entity_type).get(name)
         if item is None:
             if not create:
@@ -127,6 +141,7 @@ class EntityStore:
         path = folder / "entity.json"
         path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         if summary:
-            self.index(entity_type)[name].update(summary)
-            self._dirty.add(entity_type)
+            with self._lock:
+                self.index(entity_type)[name].update(summary)
+                self._dirty.add(entity_type)
         return path

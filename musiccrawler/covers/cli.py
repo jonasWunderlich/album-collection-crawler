@@ -11,7 +11,8 @@ import sys
 from pathlib import Path
 
 from ..core.album_log import load_data_log, save_data_log
-from ..core.run_control import Phase
+from ..core.config import load_config
+from ..core.run_control import Phase, run_parallel, set_workers
 from .download import download_cover, record_result
 from .lists import parse_music_html, parse_music_txt
 from .local_files import process_replacements
@@ -54,10 +55,16 @@ def _ask_options():
     return files[name], (0 if limit == "Alle" else int(limit)), retry_failed
 
 
+def _key(album_info) -> str:
+    return f"{album_info['artist']} - {album_info['album']}"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Cover Downloader & Manager")
     parser.add_argument("--replacements", action="store_true", help="Cover aus album_covers/replacements verarbeiten und nach processed verschieben")
+    parser.add_argument("--workers", "-w", type=int, default=None, metavar="N", help="So viele Cover gleichzeitig (Standard: config.json workers)")
     args, _ = parser.parse_known_args()
+    set_workers(args.workers or load_config().get("workers", 4))
 
     if args.replacements:
         process_replacements()
@@ -72,29 +79,31 @@ def main() -> None:
     input_file, limit, retry_failed = options
     albums = parse_music_txt(input_file) if input_file.suffix.lower() == ".txt" else parse_music_html(input_file)
 
-    processed = success = failed = 0
+    counts = {"processed": 0, "success": 0, "failed": 0}
     logs = {}
-    with Phase("Cover herunterladen", total=limit or len(albums)) as phase:
+
+    def todo():
         for album_info in albums:
-            if phase.stopped:
-                break
-            if limit and processed >= limit:
+            if limit and counts["processed"] >= limit:
                 log.info("Limit von %d Verarbeitungen erreicht. Breche ab.", limit)
-                break
-
+                return
             year = album_info.get("date", "0000")
-            key = f"{album_info['artist']} - {album_info['album']}"
             log_data = logs.setdefault(year, load_data_log(year))
-            if not retry_failed and _cover_failed(log_data.get(key)):
+            if not retry_failed and _cover_failed(log_data.get(_key(album_info))):
                 continue
+            counts["processed"] += 1
+            yield album_info
 
-            processed += 1
-            phase.step(key)
-            ok, source, _ = download_cover(album_info, log_data=log_data)
-            record_result(log_data, key, ok, source)
-            save_data_log(year, log_data)
-            success += ok
-            failed += not ok
+    def done(album_info, result):
+        ok, source, _ = result
+        year = album_info.get("date", "0000")
+        record_result(logs[year], _key(album_info), ok, source)
+        save_data_log(year, logs[year])
+        counts["success" if ok else "failed"] += 1
+
+    with Phase("Cover herunterladen", total=limit or len(albums)) as phase:
+        run_parallel(phase, todo(), lambda info: download_cover(info, log_data=logs[info.get("date", "0000")]), label=_key, on_done=done)
+    processed, success, failed = counts["processed"], counts["success"], counts["failed"]
 
     log.info("─" * 50)
     log.info("Fertig!  Echte Verarbeitungen: %d | Erfolgreich: %d | Fehlgeschlagen: %d", processed, success, failed)

@@ -789,6 +789,7 @@ for every genre, style, country and city of the albums. Cities are keyed `"<city
 | `wikidata`  | Wikidata item (genres via the MusicBrainz genre list, countries via ISO code, cities via search + country check): description, coordinates, origin year/countries, parent genres, subgenres, region, image | all |
 | `wikipedia` | main article en + de, and for places the music history article ("Music of the United Kingdom", "Musik in Manchester") in full | all |
 | `scene`     | from Wikidata: best known bands founded there, genres, labels and venues of the place          | country, city |
+| `venues`    | concert venues with coordinates, open and closed ones (Wikidata, incl. districts, plus MusicBrainz places of the city's area), opening/closing year; hits more than 40 km away are dropped | city |
 | `lastfm`    | tag description (en + de) and reach                                                           | genre, style |
 | `discogs`   | link to the Discogs genre/style page and the number of releases (API, needs `DISCOGS_TOKEN`)  | genre, style |
 | `images`    | downloads `max_images` image(s) as webp                                                       | all |
@@ -826,6 +827,28 @@ a single step can override it with its own `retry_after_days`.
 
     python generate_site.py --retry-after 0      # this run: search again everything that found nothing
     python crawl_entities.py --retry-after 90
+
+### Parallel crawling (workers)
+
+Albums, artists/labels, genres/styles/places and cover downloads run several entries at the same time:
+`"workers": 4` in config.json, or `--workers N` for `generate_site.py`, `crawl_entities.py` and `download_covers.py`.
+`1` runs one after the other as before. The limits per source still hold for the whole process, however many workers
+run (`sources/http.py`):
+
+| Source | Gap between requests | At the same time |
+|--------|----------------------|------------------|
+| MusicBrainz | 1.2 s | 1 |
+| Discogs | 1.1 s, plus a pause when `X-Discogs-Ratelimit-Remaining` gets low | 1 |
+| Bandcamp | 1 s | 1 |
+| Last.fm | 0.25 s | 4 |
+| Wikipedia, Wikidata, Wikimedia, Cover Art Archive | 0.2 s | 4 |
+
+On HTTP 429 (and 503 with `Retry-After`, or from MusicBrainz) the whole host pauses for all workers, as long as the
+server asks in `Retry-After` (otherwise 15 s, 30 s, 60 s, ...), and the request is repeated up to 4 times.
+Set `USER_AGENT` in `.env` with a contact (e.g. `MusicCrawler/1.0 (you@example.com)`), as MusicBrainz and Wikimedia ask.
+
+Each worker works on a copy of the album's log entry; results are taken over and saved only in the main thread.
+After `s`, `q` or `Ctrl+C` no new entry starts; the running ones (at most `workers`) finish and are saved.
 
 ### Long runs: skip, quit, resume
 
@@ -993,7 +1016,7 @@ are still listed. Switch off with `--no-album-artists` or `export.album_artists.
 `firstYear`/`lastYear` span your albums on the label. `discogsId` comes from the crawled label data, any Discogs
 label link, or else the labels in the Discogs data of the albums. Switch off with `--no-publishers` or `export.publishers.enabled`.
 
-`genre.json`, `style.json`, `country.json` and `city.json` (Quarkus folder, switch off with `--no-topics` or
+`genres.json`, `styles.json`, `countries.json` and `cities.json` (Quarkus folder, switch off with `--no-topics` or
 `export.topics.enabled`) have one entry per value, sorted by album count. From the own collection:
 `albums`, `artists`, `firstYear`, `lastYear`, `decades`, `myRating`, `popularity` (average), `topArtists`, `topLabels`,
 weighted `genres`/`styles`/`countries`/`cities` (`{"name": "Post-Punk", "albums": 42, "share": 0.31}`) and
@@ -1002,6 +1025,12 @@ weighted `genres`/`styles`/`countries`/`cities` (`{"name": "Post-Punk", "albums"
 genre/style also `origin`, `parentGenres`, `subgenres`, `lastfmReach`, `discogsReleases`; country `code` (as in
 library.json, e.g. "UK"), `iso` ("GB"), `flag`, `name`, `lat`/`lon`, `scene`; city `name`, `key`, `country`, `region`,
 `lat`/`lon`, `scene` (`artists`, `genres`, `labels`, `venues`).
+
+Prepared for maps: every city reference (`country.cities`, `genre.cities`, ...) has `name`, `key` (= `key` in
+cities.json, for the link), `lat`, `lon`, `albums` and `share`. `country.cities` lists all cities of the country and
+`country.bounds` is the map section around them (`[[south, west], [north, east]]`, e.g. Leaflet `fitBounds`).
+A city has `countryIso`, `share` (part of the whole collection, for the world map), `venues` (`name`, `lat`, `lon`,
+`opened`, `closed`, `historic`, `type`, `wikidata`, `musicbrainz`) and `bounds` around the city and its venues.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images

@@ -16,6 +16,7 @@ log = logging.getLogger(__name__)
 DEFAULT_CONFIG: Dict[str, Any] = {
     "library_path": "lists/library.json",
     "website": {"enabled": True},  # HTML-Seiten in export/ bauen
+    "workers": 4,  # so viele Alben/Künstler/Cover gleichzeitig; Limits pro Quelle gelten trotzdem (1 = nacheinander)
     "crawlOrder": "addedDate",  # Reihenfolge der Anreicherung: "addedDate" (neueste zuerst) oder "pages"
     "retryAfterDays": 45,  # erfolglose Suchen (Links, Cover, Texte, Künstler/Labels) erst nach so vielen Tagen wiederholen
     "albumTexts": {

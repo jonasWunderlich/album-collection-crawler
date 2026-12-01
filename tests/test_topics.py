@@ -48,7 +48,8 @@ def sources(monkeypatch):
         "Q9": {"labels": {"en": {"value": "Coldwave"}}, "claims": {}},
         "Q18125": {"labels": {"en": {"value": "Manchester"}}, "descriptions": {"en": {"value": "city in England"}},
                    "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 53.48, "longitude": -2.24}}}}],
-                              "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q145"}}}}]},
+                              "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q145"}}}}],
+                              "P982": [{"mainsnak": {"datavalue": {"value": "mb-area-manchester"}}}]},
                    "sitelinks": {"enwiki": {"url": "https://en.wikipedia.org/wiki/Manchester"}}},
         "Q99": {"labels": {"en": {"value": "Manchester"}}, "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 42.9, "longitude": -71.4}}}}],
                                                                        "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q30"}}}}]}},
@@ -59,6 +60,16 @@ def sources(monkeypatch):
     monkeypatch.setattr(module.wikidata, "fetch_entities", lambda ids, props="": {i: entities[i] for i in ids if i in entities})
     monkeypatch.setattr(module.wikidata, "subclasses", lambda qid, limit=50: ["Q9"])
     monkeypatch.setattr(module.wikidata, "scene", lambda qid, name, limit=15: calls.append(name) or ([{"id": "Q5", "label": {"en": "Joy Division"}, "sitelinks": 60}] if name.startswith("artists") else []))
+
+    monkeypatch.setattr(module.wikidata, "venues", lambda qid, limit=80: [
+        {"id": "Q1033", "label": {"en": "The Haçienda"}, "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "1997", "sitelinks": 20},
+        {"id": "Q7", "label": {"en": "Manchester Academy", "de": "Manchester Academy"}, "lat": 53.4645, "lon": -2.2319, "opened": "1990", "closed": "", "sitelinks": 5},
+        {"id": "Q8", "label": {"en": "Far Away Hall"}, "lat": 51.5, "lon": -0.12, "opened": "", "closed": "", "sitelinks": 9},
+    ])
+    monkeypatch.setattr(module.musicbrainz, "area_places", lambda area: [
+        {"id": "mb-hac", "name": "The Hacienda", "type": "Club", "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "", "ended": True, "wikidata": "Q1033"},
+        {"id": "mb-ruby", "name": "Russell Club", "type": "Venue", "lat": 53.465, "lon": -2.25, "opened": "1978", "closed": "", "ended": True, "wikidata": ""},
+    ] if area == "mb-area-manchester" else [])
 
     def article(lang, title):
         calls.append((lang, title))
@@ -96,6 +107,12 @@ def test_enrich_style_and_city(tmp_path, sources):
     assert city["scene"]["artists"][0]["label"] == {"en": "Joy Division"}
     assert "lastfm" not in city["status"] and "discogs" not in city["status"]
 
+    venues = {v["name"]: v for v in city["venues"]}
+    assert set(venues) == {"The Haçienda", "Manchester Academy", "Russell Club"}  # London-Treffer fällt raus
+    assert venues["The Haçienda"]["historic"] and venues["The Haçienda"]["musicbrainz"] == "mb-hac" and venues["The Haçienda"]["type"] == "Club"
+    assert not venues["Manchester Academy"]["historic"]
+    assert venues["Russell Club"]["historic"] and venues["Russell Club"]["closed"] == "?" and venues["Russell Club"]["sources"] == ["musicbrainz"]
+
     assert not enricher.enrich(refs[("city", "Manchester, UK")])  # alles erledigt
 
 
@@ -124,13 +141,19 @@ def test_build_topics(tmp_path, sources):
     assert manchester["about"][1]["text"] == "Kurz."  # Hauptartikel nur als Zusammenfassung
     assert manchester["scene"]["artists"] == [{"name": "Joy Division", "nameDe": "", "wikidata": "Q5"}]
     assert manchester["topLabels"][0] == {"name": "Factory", "albums": 2, "share": 0.667}
+    assert manchester["countryIso"] == "GB" and manchester["share"] == round(3 / len(ALBUMS), 4)
+    hacienda = next(v for v in manchester["venues"] if v["name"] == "The Haçienda")
+    assert hacienda == {"name": "The Haçienda", "nameDe": "", "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "1997",
+                        "historic": True, "type": "Club", "wikidata": "Q1033", "musicbrainz": "mb-hac"}
+    assert manchester["bounds"] == [[53.4445, -2.27], [53.5, -2.2119]]
     assert manchester["decades"] == {"1980s": 2, "1990s": 1} and manchester["popularity"] == 70
 
     la = next(c for c in topics["city"] if c["name"] == "Los Angeles")
     assert la["raw"] == ["Los Angeles, CA", "Los Angeles"] and la["albums"] == 2
 
     uk = next(c for c in topics["country"] if c["code"] == "UK")
-    assert uk["iso"] == "GB" and uk["flag"] == "🇬🇧" and uk["cities"] == [{"name": "Manchester", "albums": 3, "share": 1.0}]
+    assert uk["iso"] == "GB" and uk["flag"] == "🇬🇧" and uk["cities"] == [{"name": "Manchester", "key": "Manchester, UK", "lat": 53.48, "lon": -2.24, "albums": 3, "share": 1.0}]
+    assert uk["bounds"] == [[53.48, -2.24], [53.48, -2.24]]
     assert uk["typicalStyles"] == [{"name": "Post-Punk", "albums": 3, "lift": 1.7}]
 
     post_punk = next(s for s in topics["style"] if s["name"] == "Post-Punk")
