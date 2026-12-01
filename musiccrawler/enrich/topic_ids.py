@@ -1,0 +1,99 @@
+"""
+Welche Genres, Styles, Länder und Städte es in der Sammlung gibt, und wie sie heißen.
+
+Schlüssel wie in library.json; Städte bekommen das Land dazu, damit gleichnamige Orte getrennt bleiben:
+
+    "Manchester" in einem UK-Album   -> "Manchester, UK"
+    "Los Angeles, CA" in einem US-Album -> "Los Angeles, US" (eine Stadt mit beiden Schreibweisen)
+
+Gebraucht vom Crawler (enrich/topic.py) und vom Export (export/topics.py).
+"""
+
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any, Dict, Iterable, List, Optional, Tuple
+
+TOPIC_TYPES = ("genre", "style", "country", "city")
+
+# Länder-Codes aus library.json, die kein ISO-3166-Code sind
+COUNTRY_CODES = {"UK": "GB", "EN": "GB", "UK & EUROPE": "GB"}
+
+
+@dataclass
+class TopicRef:
+    """Ein Genre, Style, Land oder eine Stadt aus library.json."""
+
+    type: str  # genre, style, country, city
+    name: str  # Schlüssel: wie in library.json, bei Städten "Stadt, Land"
+    raw: List[str] = field(default_factory=list)  # Schreibweisen in library.json
+    albums: List[str] = field(default_factory=list)  # log_keys, neueste zuerst
+    country: str = ""  # bei Städten: Land der meisten Alben
+
+
+def iso_code(code: str) -> str:
+    """Länder-Code aus library.json -> ISO 3166-1 alpha-2 ('UK' -> 'GB'); '' wenn es keiner ist."""
+    code = (code or "").strip().upper()
+    code = COUNTRY_CODES.get(code, code)
+    return code if re.fullmatch(r"[A-Z]{2}", code) else ""
+
+
+def flag(iso: str) -> str:
+    """'GB' -> 🇬🇧"""
+    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in iso) if re.fullmatch(r"[A-Z]{2}", iso or "") else ""
+
+
+def split_values(value: Any) -> List[str]:
+    if isinstance(value, list):
+        return [str(v).strip() for v in value if v and str(v).strip()]
+    return [v.strip() for v in str(value or "").split(",") if v.strip()]
+
+
+def city_key(city: str, country: str) -> Tuple[str, str]:
+    """('Los Angeles, CA', 'US') -> ('Los Angeles, US', 'Los Angeles'): Schlüssel und Anzeigename."""
+    name = city.split(",")[0].strip()
+    return (f"{name}, {country}" if country else name), name
+
+
+def album_topics(album: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
+    """(Schlüssel, Schreibweise) pro Attribut eines Albums (normalisiert oder roh aus library.json)."""
+    raw = album.get("raw") or album
+    countries = split_values(raw.get("country"))
+    country = countries[0] if countries else ""
+    cities = raw.get("city")
+    cities = [c for c in cities if c] if isinstance(cities, list) else ([cities] if cities else [])
+    return {
+        "genre": [(g, g) for g in split_values(raw.get("genre"))],
+        "style": [(s, s) for s in split_values(raw.get("style"))],
+        "country": [(c, c) for c in countries],
+        "city": [(city_key(str(c).strip(), country)[0], str(c).strip()) for c in cities if str(c).strip()],
+    }
+
+
+def collect_topics(albums: Iterable[Dict[str, Any]], types: Iterable[str] = TOPIC_TYPES, names: Optional[Iterable[str]] = None) -> List[TopicRef]:
+    """Alle Themen der Alben in deren Reihenfolge (neueste zuerst, wenn die Alben so sortiert sind)."""
+    wanted = set(types)
+    wanted_names = set(names) if names else None
+    refs: Dict[Tuple[str, str], TopicRef] = {}
+    countries: Dict[str, Counter] = {}
+    for album in albums:
+        topics = album_topics(album)
+        album_country = (topics["country"] or [("", "")])[0][0]
+        for topic_type in TOPIC_TYPES:
+            if topic_type not in wanted:
+                continue
+            for key, raw_name in topics[topic_type]:
+                if wanted_names is not None and key not in wanted_names and raw_name not in wanted_names:
+                    continue
+                ref = refs.setdefault((topic_type, key), TopicRef(topic_type, key))
+                if raw_name not in ref.raw:
+                    ref.raw.append(raw_name)
+                log_key = album.get("log_key", "")
+                if log_key and log_key not in ref.albums:
+                    ref.albums.append(log_key)
+                if topic_type == "city" and album_country:
+                    countries.setdefault(key, Counter())[album_country] += 1
+    for (topic_type, key), ref in refs.items():
+        if topic_type == "city" and key in countries:
+            ref.country = countries[key].most_common(1)[0][0]
+    return list(refs.values())

@@ -12,7 +12,8 @@ from pathlib import Path
 
 from ..core.album_log import load_data_log, save_data_log
 from ..core.config import load_config
-from ..core.run_control import Phase, run_parallel, set_workers
+from ..core.run_control import Phase
+from ..core.workers import run_parallel, set_workers
 from .download import download_cover, record_result
 from .lists import parse_music_html, parse_music_txt
 from .local_files import process_replacements

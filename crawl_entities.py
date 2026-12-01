@@ -31,11 +31,13 @@ from musiccrawler.core.config import load_config  # noqa: E402
 from musiccrawler.core.entities import ENTITY_TYPES, EntityStore  # noqa: E402
 from musiccrawler.core.library import load_library  # noqa: E402
 from musiccrawler.core.logging_setup import setup_logging  # noqa: E402
-from musiccrawler.core.run_control import set_workers  # noqa: E402
+from musiccrawler.core.workers import set_workers  # noqa: E402
 from musiccrawler.enrich.entity import STEPS, EntityEnricher, EntitySettings  # noqa: E402
 from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa: E402
 from musiccrawler.enrich.topic import STEPS as TOPIC_STEPS  # noqa: E402
-from musiccrawler.enrich.topic import TOPIC_TYPES, TopicEnricher, TopicSettings, collect_topics, crawl_topics  # noqa: E402
+from musiccrawler.enrich.topic import TopicEnricher, TopicSettings  # noqa: E402
+from musiccrawler.enrich.topic_ids import TOPIC_TYPES, collect_topics  # noqa: E402
+from musiccrawler.enrich.topic_phase import crawl_topics  # noqa: E402
 
 log = logging.getLogger("crawl_entities")
 

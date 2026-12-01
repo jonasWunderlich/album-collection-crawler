@@ -12,7 +12,8 @@ import logging
 from typing import Any, Dict, List, Tuple
 
 from ..core.album_log import AlbumLogStore
-from ..core.run_control import Phase, run_parallel
+from ..core.run_control import Phase
+from ..core.workers import run_parallel
 from .album import AlbumEnricher
 
 log = logging.getLogger(__name__)

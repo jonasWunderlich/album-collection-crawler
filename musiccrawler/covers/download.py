@@ -21,7 +21,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..core.album_log import load_data_log, save_data_log
 from ..core.naming import get_cover_filename
-from ..core.run_control import Phase, run_parallel
+from ..core.run_control import Phase
+from ..core.workers import run_parallel
 from ..enrich.step_status import DEFAULT_RETRY_AFTER_DAYS, not_found_recently, today
 from ..sources import bandcamp, coverart, itunes, lastfm
 from .local_files import fuzzy_local_search, process_replacements

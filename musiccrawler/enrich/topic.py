@@ -21,6 +21,12 @@ Schritte in dieser Reihenfolge, jeder nutzt die Ergebnisse der vorherigen:
     discogs    Anzahl der Releases mit diesem Genre/Style (nur genre/style, braucht DISCOGS_TOKEN)
     images     ein Bild herunterladen (webp)
 
+Aufteilung:
+    topic_ids.py     welche Themen es gibt (Schlüssel, Ländercodes, Städte mit Land)
+    topic.py         Einstellungen und die Schritte pro Thema (diese Datei)
+    topic_places.py  Szene und Konzertorte eines Orts
+    topic_phase.py   die Phase mit Workern und Fortschrittsbalken
+
 Namen, die sich nicht eindeutig zuordnen lassen, stehen in topic_overrides.json:
 
     {"style": {"Indie": "Q11366", "Experimental": ""}, "city": {"Portland, US": "Q6106"}}
@@ -33,115 +39,30 @@ import json
 import logging
 import re
 import threading
-from collections import Counter
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from ..core.entities import EntityStore
 from ..core.images import image_download_url, save_webp
-from ..core.run_control import Phase, run_parallel
 from ..sources import discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
+from . import topic_places
 from .entity import set_images, set_links, set_texts
+from .topic_ids import TOPIC_TYPES, TopicRef, iso_code
 from .step_status import StepSwitch, error_status, is_due, is_not_found_error, result_status, retry_after_days, status_map, step_record, today
 
 log = logging.getLogger(__name__)
 
-TOPIC_TYPES = ("genre", "style", "country", "city")
 STEPS = ("wikidata", "wikipedia", "scene", "venues", "lastfm", "discogs", "images")
 GENRE_ONLY_STEPS = {"lastfm", "discogs"}
 PLACE_ONLY_STEPS = {"scene"}
 CITY_ONLY_STEPS = {"venues"}
-VENUE_MAX_KM = 40  # weiter entfernte Treffer gehören nicht zur Stadt (falsche Zuordnung)
-
-# Länder-Codes aus library.json, die kein ISO-3166-Code sind
-COUNTRY_CODES = {"UK": "GB", "EN": "GB", "UK & EUROPE": "GB"}
 
 # Woran man in der Wikidata-Suche einen Musikstil erkennt (Kurzbeschreibung)
 GENRE_WORDS = ("genre", "music", "musik", "style", "stil")
 
-SAVE_INDEX_EVERY = 25
 MB_GENRE_CACHE_DAYS = 90
-
-
-@dataclass
-class TopicRef:
-    """Ein Genre, Style, Land oder eine Stadt aus library.json."""
-
-    type: str  # genre, style, country, city
-    name: str  # Schlüssel: wie in library.json, bei Städten "Stadt, Land"
-    raw: List[str] = field(default_factory=list)  # Schreibweisen in library.json
-    albums: List[str] = field(default_factory=list)  # log_keys, neueste zuerst
-    country: str = ""  # bei Städten: Land der meisten Alben
-
-
-def iso_code(code: str) -> str:
-    """Länder-Code aus library.json -> ISO 3166-1 alpha-2 ('UK' -> 'GB'); '' wenn es keiner ist."""
-    code = (code or "").strip().upper()
-    code = COUNTRY_CODES.get(code, code)
-    return code if re.fullmatch(r"[A-Z]{2}", code) else ""
-
-
-def flag(iso: str) -> str:
-    """'GB' -> 🇬🇧"""
-    return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in iso) if re.fullmatch(r"[A-Z]{2}", iso or "") else ""
-
-
-def split_values(value: Any) -> List[str]:
-    if isinstance(value, list):
-        return [str(v).strip() for v in value if v and str(v).strip()]
-    return [v.strip() for v in str(value or "").split(",") if v.strip()]
-
-
-def city_key(city: str, country: str) -> Tuple[str, str]:
-    """('Los Angeles, CA', 'US') -> ('Los Angeles, US', 'Los Angeles'): Schlüssel und Anzeigename."""
-    name = city.split(",")[0].strip()
-    return (f"{name}, {country}" if country else name), name
-
-
-def album_topics(album: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
-    """(Schlüssel, Schreibweise) pro Attribut eines Albums (normalisiert oder roh aus library.json)."""
-    raw = album.get("raw") or album
-    countries = split_values(raw.get("country"))
-    country = countries[0] if countries else ""
-    cities = raw.get("city")
-    cities = [c for c in cities if c] if isinstance(cities, list) else ([cities] if cities else [])
-    return {
-        "genre": [(g, g) for g in split_values(raw.get("genre"))],
-        "style": [(s, s) for s in split_values(raw.get("style"))],
-        "country": [(c, c) for c in countries],
-        "city": [(city_key(str(c).strip(), country)[0], str(c).strip()) for c in cities if str(c).strip()],
-    }
-
-
-def collect_topics(albums: Iterable[Dict[str, Any]], types: Iterable[str] = TOPIC_TYPES, names: Optional[Iterable[str]] = None) -> List[TopicRef]:
-    """Alle Themen der Alben in deren Reihenfolge (neueste zuerst, wenn die Alben so sortiert sind)."""
-    wanted = set(types)
-    wanted_names = set(names) if names else None
-    refs: Dict[Tuple[str, str], TopicRef] = {}
-    countries: Dict[str, Counter] = {}
-    for album in albums:
-        topics = album_topics(album)
-        album_country = (topics["country"] or [("", "")])[0][0]
-        for topic_type in TOPIC_TYPES:
-            if topic_type not in wanted:
-                continue
-            for key, raw_name in topics[topic_type]:
-                if wanted_names is not None and key not in wanted_names and raw_name not in wanted_names:
-                    continue
-                ref = refs.setdefault((topic_type, key), TopicRef(topic_type, key))
-                if raw_name not in ref.raw:
-                    ref.raw.append(raw_name)
-                log_key = album.get("log_key", "")
-                if log_key and log_key not in ref.albums:
-                    ref.albums.append(log_key)
-                if topic_type == "city" and album_country:
-                    countries.setdefault(key, Counter())[album_country] += 1
-    for (topic_type, key), ref in refs.items():
-        if topic_type == "city" and key in countries:
-            ref.country = countries[key].most_common(1)[0][0]
-    return list(refs.values())
 
 
 @dataclass(frozen=True)
@@ -203,17 +124,6 @@ def _norm_genre(name: str) -> str:
     """'Post-Punk' und 'post punk' sind dasselbe; '&' = 'and'."""
     return re.sub(r"[^a-z0-9]+", "", (name or "").lower().replace("&", "and"))
 
-
-def _norm(name: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", (name or "").lower().replace("the ", ""))
-
-
-def distance_km(a: Tuple[float, float], b: Tuple[float, float]) -> float:
-    """Entfernung zweier Punkte (Breite, Länge) in km."""
-    import math
-    lat1, lon1, lat2, lon2 = map(math.radians, (a[0], a[1], b[0], b[1]))
-    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
-    return 6371 * 2 * math.asin(math.sqrt(h))
 
 
 class TopicEnricher:
@@ -465,57 +375,24 @@ class TopicEnricher:
         set_links(data, "wikipedia", [{"type": "wikipedia", "url": a["url"]} for a in articles if a.get("url")])
         return bool(articles)
 
-    # ── Musikszene eines Orts ─────────────────────────────────────────────
+    # ── Musikszene und Konzertorte (enrich/topic_places.py) ───────────────
 
     def _scene(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
         qid = data["ids"].get("wikidata")
         if not qid:
             return self._checked(data, "wikidata")
-        suffix = "city" if ref.type == "city" else "country"
-        result = {}
-        for part in ("artists", "genres", "labels", "venues"):
-            name = f"{part}_{suffix}"
-            if name in wikidata.SCENE_QUERIES:
-                result[part] = wikidata.scene(qid, name)
-        data["scene"] = result
-        log.info("  → Szene %s: %s", ref.name, ", ".join(f"{len(v)} {k}" for k, v in result.items()))
-        return any(result.values())
-
-    # ── Konzertorte einer Stadt ───────────────────────────────────────────
+        data["scene"] = topic_places.scene(qid, ref.type)
+        log.info("  → Szene %s: %s", ref.name, ", ".join(f"{len(v)} {k}" for k, v in data["scene"].items()))
+        return any(data["scene"].values())
 
     def _venues(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
         qid = data["ids"].get("wikidata")
         if not qid:
             return self._checked(data, "wikidata")
-        merged: Dict[str, Dict[str, Any]] = {}
-        by_name: Dict[str, str] = {}
-        for v in wikidata.venues(qid):
-            key = v["id"]
-            merged[key] = {"name": v["label"].get("en") or v["label"].get("de"), "nameDe": v["label"].get("de", ""),
-                           "lat": v["lat"], "lon": v["lon"], "opened": v["opened"], "closed": v["closed"],
-                           "type": "", "wikidata": v["id"], "musicbrainz": "", "sitelinks": v["sitelinks"], "sources": ["wikidata"]}
-            by_name[_norm(merged[key]["name"])] = key
-        area = data["ids"].get("musicbrainzArea")
-        for p in musicbrainz.area_places(area) if area else []:
-            key = p["wikidata"] if p["wikidata"] in merged else by_name.get(_norm(p["name"]))
-            if key:
-                entry = merged[key]
-                entry.update({"musicbrainz": p["id"], "type": p["type"], "opened": entry["opened"] or p["opened"],
-                              "closed": entry["closed"] or p["closed"]})
-                entry["sources"].append("musicbrainz")
-                if p["ended"] and not entry["closed"]:
-                    entry["closed"] = "?"
-                continue
-            merged[p["id"]] = {"name": p["name"], "nameDe": "", "lat": p["lat"], "lon": p["lon"], "opened": p["opened"],
-                               "closed": p["closed"] or ("?" if p["ended"] else ""), "type": p["type"], "wikidata": p["wikidata"],
-                               "musicbrainz": p["id"], "sitelinks": 0, "sources": ["musicbrainz"]}
-        center = (data.get("wikidata") or {}).get("lat"), (data.get("wikidata") or {}).get("lon")
-        result = [v for v in merged.values() if None in center or distance_km(center, (v["lat"], v["lon"])) <= VENUE_MAX_KM]
-        for v in result:
-            v["historic"] = bool(v["closed"])
-        data["venues"] = sorted(result, key=lambda v: (-v["sitelinks"], v["name"].lower()))
-        log.info("  → Konzertorte %s: %d (%d geschlossen)", ref.name, len(result), sum(v["historic"] for v in result))
-        return bool(result)
+        facts = data.get("wikidata") or {}
+        data["venues"] = topic_places.venues(qid, data["ids"].get("musicbrainzArea"), (facts.get("lat"), facts.get("lon")))
+        log.info("  → Konzertorte %s: %d (%d geschlossen)", ref.name, len(data["venues"]), sum(v["historic"] for v in data["venues"]))
+        return bool(data["venues"])
 
     # ── Last.fm ───────────────────────────────────────────────────────────
 
@@ -565,22 +442,3 @@ class TopicEnricher:
                 image["file"] = f"images/{filename}"
                 have += 1
         return have > 0
-
-
-def crawl_topics(refs: List[TopicRef], enricher: TopicEnricher) -> Phase:
-    """Phase "Genres & Orte": reichert die Themen der Reihe nach an."""
-    written = {"count": 0}
-
-    def done(ref, changed):
-        if changed:
-            written["count"] += 1
-            if written["count"] % SAVE_INDEX_EVERY == 0:
-                enricher.store.save_index()
-
-    with Phase("Genres, Styles & Orte", total=len(refs), progress_seconds=10) as phase:
-        try:
-            run_parallel(phase, refs, enricher.enrich, label=lambda ref: f"{ref.type}: {ref.name}", on_done=done)
-        finally:
-            enricher.store.save_index()
-    log.info("%d Genres, Styles, Länder und Städte aktualisiert.", written["count"])
-    return phase

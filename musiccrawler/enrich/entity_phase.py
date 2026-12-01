@@ -8,7 +8,8 @@ import logging
 from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.album_log import AlbumLogStore
-from ..core.run_control import Phase, run_parallel
+from ..core.run_control import Phase
+from ..core.workers import run_parallel
 from .entity import EntityEnricher
 from .entity_ids import EntityRef, collect_entities
 
