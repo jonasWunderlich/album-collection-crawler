@@ -127,21 +127,36 @@ def _discogs_name(name: str) -> str:
     return re.sub(r"\s*\(\d+\)$", "", name or "").strip().lower()
 
 
-def discogs_id(name: str, data: Dict[str, Any], entries: List[Dict[str, Any]]) -> Optional[int]:
+def _library_discogs_id(name: str, albums: List[Dict[str, Any]]) -> Optional[int]:
+    """discogs_artist_id aus library.json; bei mehreren albumArtists nur, wenn es gleich viele IDs gibt."""
+    for item in albums:
+        artists = _artists(item)
+        ids = _split(item.get("discogs_artist_id"))
+        if name in artists and len(ids) == len(artists) and _as_id(ids[artists.index(name)]):
+            return _as_id(ids[artists.index(name)])
+    return None
+
+
+def discogs_id(name: str, data: Dict[str, Any], entries: List[Dict[str, Any]], albums: Optional[List[Dict[str, Any]]] = None) -> Optional[int]:
     """
-    Discogs-ID des Künstlers: aus entity.json (ids.discogs, sonst die URL der Discogs-Daten),
-    sonst aus den Discogs-Daten seiner Alben (Künstler mit gleichem Namen).
+    Discogs-ID des Künstlers, in dieser Reihenfolge:
+    library.json (discogs_artist_id), entity.json (ids.discogs), jeder Discogs-Link des Künstlers (/artist/<id>),
+    sonst die Discogs-Daten seiner Alben (Künstler mit gleichem Namen).
     """
+    found = _library_discogs_id(name, albums or [])
+    if found:
+        return found
     for value in (data.get("ids") or {}).get("discogs") or []:
         if _as_id(value):
             return _as_id(value)
-    for item in data.get("discogs") or []:
-        match = re.search(r"/artist/(\d+)", item.get("url", "")) if isinstance(item, dict) else None
+    for link in _links(data):
+        match = re.search(r"discogs\.com/(?:[a-z]{2}/)?artist/(\d+)", link["url"])
         if match:
             return int(match.group(1))
     wanted = _discogs_name(name)
     for entry in entries:
-        raw = ((entry or {}).get("discogs") or {}).get("raw_data") or {} if isinstance((entry or {}).get("discogs"), dict) else {}
+        logged = (entry or {}).get("discogs")
+        raw = (logged.get("raw_data") or {}) if isinstance(logged, dict) else {}
         for artist in raw.get("artists") or []:
             if isinstance(artist, dict) and _discogs_name(artist.get("name", "")) == wanted and _as_id(artist.get("id")):
                 return _as_id(artist.get("id"))
@@ -225,7 +240,7 @@ def build_artist(
     image = next((img for img in data.get("images", []) if img.get("file")), None)
     return {
         "name": name,
-        "discogsId": discogs_id(name, data, entries or []),
+        "discogsId": discogs_id(name, data, entries or [], albums),
         "type": artist_type,
         "disambiguation": mb.get("disambiguation", ""),
         "description": wd.get("description", {}),

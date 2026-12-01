@@ -931,7 +931,7 @@ It is never later than `firstReleaseDate`: if the chosen date is after the first
       "albums": 3
     }
 
-`discogsId` is the Discogs artist ID from the crawled artist data, or else from the Discogs data of the artist's
+`discogsId` is the Discogs artist ID: from `discogs_artist_id` in library.json, else from the crawled artist data or any Discogs link of the artist, else from the Discogs data of the artist's
 albums (credited artist with the same name); `null` if none was found.
 `myRating` is the average of your own album ratings (1-10, albums without a rating don't count).
 `communityRating` is the community average on the same 1-10 scale, weighted by votes, from the Discogs and

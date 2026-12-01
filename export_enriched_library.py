@@ -118,6 +118,9 @@ def main() -> None:
         artists = build_album_artists(albums, image_prefix=entities_prefix if images_exported else "", crawl_lookup=crawl_lookup)
         artists_file = out_dir / artists_cfg.get("file", "albumArtists.json")
         log.info("Speichere %d Künstler in '%s'...", len(artists), artists_file)
+        missing = [a["name"] for a in artists if not a.get("discogsId")]
+        if missing:
+            log.info("-> %d von %d Künstlern ohne discogsId, z. B.: %s", len(missing), len(artists), ", ".join(missing[:10]))
         write_json(artists_file, artists)
 
     years_file = out_dir / cfg.get("years_file", "releaseYears.json")

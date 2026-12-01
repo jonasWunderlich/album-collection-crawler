@@ -125,6 +125,7 @@ def test_album_artists_json(tmp_path):
     assert [a["name"] for a in artists] == ["Darby Crash", "Germs"]
     darby, germs = artists
     assert darby["discogsId"] == 42 and germs["discogsId"] == 257157
+
     assert darby["myRating"] == 8.0 and darby["links"] == [] and darby["about"] == []
     assert darby["communityRating"] == 6.0 and darby["communityVotes"] == 100 and "communityRatings" not in darby
     assert germs["myRating"] == 8.5 and germs["myRatedAlbums"] == 2 and germs["albums"] == 3
@@ -145,3 +146,15 @@ def test_album_artists_json(tmp_path):
     assert [link["portal"] for link in germs["links"]] == ["musicbrainz", "discogs", "wikidata", "wikipedia", "bandcamp", "website"]
     assert germs["about"][0]["portal"] == "wikipedia" and germs["about"][0]["text"] == "LA punk band."
     assert germs["image"] == "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp"
+
+
+def test_discogs_id_sources():
+    from musiccrawler.export.album_artists import discogs_id
+
+    assert discogs_id("Germs", {}, [], [{"albumArtist": ["Germs"], "discogs_artist_id": "257157"}]) == 257157
+    # zwei Künstler, zwei IDs: Zuordnung nach Position; eine ID für zwei Künstler ist mehrdeutig
+    assert discogs_id("Arca", {}, [], [{"albumArtist": ["Björk", "Arca"], "discogs_artist_id": "1, 2"}]) == 2
+    assert discogs_id("Arca", {}, [], [{"albumArtist": ["Björk", "Arca"], "discogs_artist_id": "1"}]) is None
+    links = {"links": [{"type": "discogs", "url": "https://www.discogs.com/de/artist/99-Germs"}]}
+    assert discogs_id("Germs", links, []) == 99
+    assert discogs_id("Germs", {}, []) is None
