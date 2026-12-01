@@ -89,7 +89,7 @@ def test_entities_export_only_visible_without_status(tmp_path):
 
 
 def test_album_artists_json(tmp_path):
-    from musiccrawler.export.album_artists import build_album_artists, portal_name
+    from musiccrawler.export.album_artists import build_album_artists, community_ratings, portal_name
 
     assert portal_name("https://en.wikipedia.org/wiki/Germs") == "wikipedia"
     assert portal_name("https://germs.bandcamp.com/") == "bandcamp"
@@ -117,16 +117,20 @@ def test_album_artists_json(tmp_path):
     logs = {
         "germs___gi": {"discogs": {"raw_data": {"community": {"rating": {"average": 4.0, "count": 300}}}},
                        "musicbrainz": {"rating": {"value": 3.0, "votes-count": 4}}},
-        "germsdarbycrash___live": {"discogs": {"raw_data": {"community": {"rating": {"average": 3.0, "count": 100}}}}},
+        "germsdarbycrash___live": {"discogs": {"raw_data": {"community": {"rating": {"average": 3.0, "count": 100}},
+                                                            "artists": [{"name": "Germs", "id": 1}, {"name": "Darby Crash (2)", "id": 42}]}}},
     }
     artists = build_album_artists(albums, EntityStore(tmp_path), image_prefix="entities", crawl_lookup=logs)
 
     assert [a["name"] for a in artists] == ["Darby Crash", "Germs"]
     darby, germs = artists
+    assert darby["discogsId"] == 42 and germs["discogsId"] == 257157
+
     assert darby["myRating"] == 8.0 and darby["links"] == [] and darby["about"] == []
-    assert darby["communityRatings"] == {"discogs": {"average": 3.0, "votes": 100, "albums": 1}} and darby["communityRating"] == 6.0
+    assert darby["communityRating"] == 6.0 and darby["communityVotes"] == 100 and "communityRatings" not in darby
     assert germs["myRating"] == 8.5 and germs["myRatedAlbums"] == 2 and germs["albums"] == 3
-    assert germs["communityRatings"] == {
+    entries = [logs["germs___gi"], logs["germsdarbycrash___live"], {}]
+    assert community_ratings(entries, EntityStore(tmp_path).load("albumArtist", "Germs")) == {
         "discogs": {"average": 3.75, "votes": 400, "albums": 2},
         "musicbrainz": {"average": 3.0, "votes": 4, "albums": 1},
         "musicbrainzArtist": {"average": 5.0, "votes": 2},
@@ -142,3 +146,47 @@ def test_album_artists_json(tmp_path):
     assert [link["portal"] for link in germs["links"]] == ["musicbrainz", "discogs", "wikidata", "wikipedia", "bandcamp", "website"]
     assert germs["about"][0]["portal"] == "wikipedia" and germs["about"][0]["text"] == "LA punk band."
     assert germs["image"] == "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp"
+
+
+def test_discogs_id_sources():
+    from musiccrawler.export.album_artists import discogs_id
+
+    assert discogs_id("Germs", {}, [], [{"albumArtist": ["Germs"], "discogs_artist_id": "257157"}]) == 257157
+    # zwei Künstler, zwei IDs: Zuordnung nach Position; eine ID für zwei Künstler ist mehrdeutig
+    assert discogs_id("Arca", {}, [], [{"albumArtist": ["Björk", "Arca"], "discogs_artist_id": "1, 2"}]) == 2
+    assert discogs_id("Arca", {}, [], [{"albumArtist": ["Björk", "Arca"], "discogs_artist_id": "1"}]) is None
+    links = {"links": [{"type": "discogs", "url": "https://www.discogs.com/de/artist/99-Germs"}]}
+    assert discogs_id("Germs", links, []) == 99
+    assert discogs_id("Germs", {}, []) is None
+
+
+def test_publishers(tmp_path):
+    from musiccrawler.export.publishers import build_publishers
+
+    store = EntityStore(tmp_path)
+    store.save("publisher", "Slash", {
+        "ids": {"musicbrainz": "mb2"},
+        "musicbrainz": {"type": "Original Production", "country": "US", "area": "Los Angeles", "label_code": 123,
+                        "life_span": {"begin": "1978", "end": "2000"}, "genres": ["punk"]},
+        "discogs": [{"url": "https://www.discogs.com/label/10418-Slash", "parent_label": "Warner Bros. Records",
+                     "sublabels": ["Ruby Records"], "aliases": [], "namevariations": ["Slash Records"]}],
+        "images": [{"source": "discogs", "url": "https://img/logo.jpg", "file": "images/discogs-1.webp"}],
+    })
+    store.save_index()
+    albums = [
+        {"albumArtist": ["Germs"], "title": "(GI)", "publisher": ["Slash"], "releaseYear": "1979", "rating": "9", "style": ["Punk"]},
+        {"albumArtist": ["X"], "title": "Wild Gift", "publisher": ["Slash", "Ruby Records"], "releaseYear": "1981", "rating": "7"},
+    ]
+    logs = {"x___wildgift": {"discogs": {"raw_data": {"community": {"rating": {"average": 4.0, "count": 50}},
+                                                      "labels": [{"name": "Ruby Records (2)", "id": 77}]}}}}
+    ruby, slash = build_publishers(albums, EntityStore(tmp_path), image_prefix="entities", crawl_lookup=logs)
+
+    assert ruby["name"] == "Ruby Records" and ruby["discogsId"] == 77 and ruby["firstYear"] == ruby["lastYear"] == "1981"
+    assert ruby["communityRating"] == 8.0 and ruby["communityVotes"] == 50 and ruby["myRating"] == 7.0
+    assert slash["discogsId"] == 10418 and slash["labelCode"] == "LC 00123" and slash["type"] == "Original Production"
+    assert (slash["founded"], slash["dissolved"], slash["firstYear"], slash["lastYear"]) == ("1978", "2000", "1979", "1981")
+    assert slash["parentLabel"] == "Warner Bros. Records" and slash["sublabels"] == ["Ruby Records"]
+    assert slash["genres"] == ["punk"] and slash["styles"] == ["Punk"] and slash["aliases"] == ["Slash Records"]
+    assert slash["myRating"] == 8.0 and slash["myRatedAlbums"] == 2
+    assert slash["image"] == "entities/publisher/" + EntityStore(tmp_path).index("publisher")["Slash"]["path"] + "/images/discogs-1.webp"
+    assert "artists" not in slash and "albums" not in slash

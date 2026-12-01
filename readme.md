@@ -883,11 +883,19 @@ Builds everything the Quarkus app needs and writes it to `config.json -> export.
     library.json                              visible albums (hidden: true removed), enriched as below
     releaseYears.json                         all release years and decades
     albumArtists.json                         one entry per albumArtist (see below)
-    album-texts/1979/g/germs--gi.json         Wikipedia, Bandcamp, reviews of one album (copied from album_texts/)
-    entities/albumArtist/index.json           artist name from library.json -> path, album count, image, description, sources
-    entities/albumArtist/g/ge/germs/entity.json
-    entities/albumArtist/g/ge/germs/images/wikipedia-1.webp
-    entities/publisher/...
+    publisher.json                            one entry per label (publisher), see below
+
+Album texts and artists/labels do not go into the Quarkus project but into their own folders (relative to the crawler folder):
+
+    export/album-texts/1979/g/germs--gi.json             Wikipedia, Bandcamp, reviews of one album (copied from album_texts/)
+    export/entities/albumArtist/index.json               artist name from library.json -> path, album count, image, description, sources
+    export/entities/albumArtist/g/ge/germs/entity.json
+    export/entities/albumArtist/g/ge/germs/images/wikipedia-1.webp
+    export/entities/publisher/...
+
+The folders are set in `config.json -> export.album_texts.out_dir` and `export.entities.out_dir` (or `--texts-out DIR`,
+`--entities-out DIR`). Paths in the exported JSON (`urlTexts`, index.json, `image` in albumArtists.json) start with
+`url_prefix` (default `album-texts` and `entities`), so the app can serve or read those folders under any path.
 
 Each album in library.json gets:
 
@@ -911,7 +919,7 @@ It is never later than `firstReleaseDate`: if the chosen date is after the first
 `albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
 
     {
-      "name": "Germs", "type": "Group", "realname": "", "members": ["Darby Crash", ...], "memberOf": [],
+      "name": "Germs", "discogsId": 257157, "type": "Group", "realname": "", "members": ["Darby Crash", ...], "memberOf": [],
       "country": "US", "area": "Los Angeles", "foundedIn": "Los Angeles",
       "founded": "1977", "dissolved": "1980", "born": "", "died": "",
       "genres": [...], "styles": [...], "tags": [...], "aliases": [...],
@@ -921,18 +929,33 @@ It is never later than `firstReleaseDate`: if the chosen date is after the first
       "image": "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp", "imageUrl": "...",
       "myRating": 8.5, "myRatedAlbums": 2,
       "communityRating": 7.5, "communityVotes": 406,
-      "communityRatings": {"discogs": {"average": 3.75, "votes": 400, "albums": 2},
-                           "musicbrainz": {"average": 3.0, "votes": 4, "albums": 1},
-                           "musicbrainzArtist": {"average": 5.0, "votes": 2}},
       "albums": 3
     }
 
+`discogsId` is the Discogs artist ID: from `discogs_artist_id` in library.json, else from the crawled artist data or any Discogs link of the artist, else from the Discogs data of the artist's
+albums (credited artist with the same name); `null` if none was found.
 `myRating` is the average of your own album ratings (1-10, albums without a rating don't count).
 `communityRating` is the community average on the same 1-10 scale, weighted by votes, from the Discogs and
-MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rating of the artist;
-`communityRatings` shows each source on its original 0-5 scale. Styles and the
+MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rating of the artist
+(each source's 0-5 scale is converted). Styles and the
 library genres come from the albums, everything else from the crawled sources. Artists without crawled data
 are still listed. Switch off with `--no-album-artists` or `export.album_artists.enabled`.
+
+`publisher.json` works the same way for labels (from `entities/publisher/` and the label's albums):
+
+    {
+      "name": "Slash", "discogsId": 10418, "type": "Original Production", "disambiguation": "",
+      "description": {"en": "American record label"}, "labelCode": "LC 00123",
+      "country": "US", "area": "Los Angeles", "founded": "1978", "dissolved": "2000",
+      "parentLabel": "Warner Bros. Records", "sublabels": ["Ruby Records"],
+      "genres": ["punk"], "styles": ["Punk"], "aliases": ["Slash Records"],
+      "website": "", "bandcamp": "", "links": [...], "about": [...], "image": "entities/publisher/...", "imageUrl": "...",
+      "firstYear": "1979", "lastYear": "1981",
+      "myRating": 8.0, "myRatedAlbums": 2, "communityRating": 8.0, "communityVotes": 50
+    }
+
+`firstYear`/`lastYear` span your albums on the label. `discogsId` comes from the crawled label data, any Discogs
+label link, or else the labels in the Discogs data of the albums. Switch off with `--no-publishers` or `export.publishers.enabled`.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images

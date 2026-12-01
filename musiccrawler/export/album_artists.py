@@ -6,6 +6,7 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
 
     {
       "name": "Germs",
+      "discogsId": 257157,                 Discogs-Künstler-ID, sonst null
       "type": "Group",                     MusicBrainz: Person, Group, Orchestra, Choir, ...
       "realname": "",                      Discogs, nur bei Personen
       "members": ["Darby Crash", ...],     Discogs (bei Gruppen)
@@ -24,18 +25,15 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
       "myRating": 8.5,                     Durchschnitt der eigenen Album-Bewertungen (1-10)
       "myRatedAlbums": 2,
       "communityRating": 7.6,              Durchschnitt der Community-Bewertungen, auf 1-10 umgerechnet,
-      "communityVotes": 412,               gewichtet nach Stimmen
-      "communityRatings": {                je Quelle im Original-Maßstab (0-5)
-        "discogs":            {"average": 3.9, "votes": 400, "albums": 2},
-        "musicbrainz":        {"average": 4.0, "votes": 10, "albums": 1},   Release-Groups der Alben
-        "musicbrainzArtist":  {"average": 4.5, "votes": 2}                 Bewertung des Künstlers selbst
-      },
+      "communityVotes": 412,               gewichtet nach Stimmen; Quellen: Discogs und MusicBrainz der Alben,
+                                           MusicBrainz-Bewertung des Künstlers
       "albums": 3
     }
 
 Künstler ohne gesammelte Daten stehen trotzdem drin (Name, Bewertung, Genres/Styles der Alben).
 """
 
+import re
 import urllib.parse
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -117,6 +115,54 @@ def _links(data: Dict[str, Any]) -> List[Dict[str, str]]:
     ]
 
 
+def _as_id(value: Any) -> Optional[int]:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _discogs_name(name: str) -> str:
+    """Discogs hängt bei Namensgleichheit eine Nummer an: 'Germs (2)' -> 'germs'"""
+    return re.sub(r"\s*\(\d+\)$", "", name or "").strip().lower()
+
+
+def _library_discogs_id(name: str, albums: List[Dict[str, Any]]) -> Optional[int]:
+    """discogs_artist_id aus library.json; bei mehreren albumArtists nur, wenn es gleich viele IDs gibt."""
+    for item in albums:
+        artists = _artists(item)
+        ids = _split(item.get("discogs_artist_id"))
+        if name in artists and len(ids) == len(artists) and _as_id(ids[artists.index(name)]):
+            return _as_id(ids[artists.index(name)])
+    return None
+
+
+def discogs_id(name: str, data: Dict[str, Any], entries: List[Dict[str, Any]], albums: Optional[List[Dict[str, Any]]] = None) -> Optional[int]:
+    """
+    Discogs-ID des Künstlers, in dieser Reihenfolge:
+    library.json (discogs_artist_id), entity.json (ids.discogs), jeder Discogs-Link des Künstlers (/artist/<id>),
+    sonst die Discogs-Daten seiner Alben (Künstler mit gleichem Namen).
+    """
+    found = _library_discogs_id(name, albums or [])
+    if found:
+        return found
+    for value in (data.get("ids") or {}).get("discogs") or []:
+        if _as_id(value):
+            return _as_id(value)
+    for link in _links(data):
+        match = re.search(r"discogs\.com/(?:[a-z]{2}/)?artist/(\d+)", link["url"])
+        if match:
+            return int(match.group(1))
+    wanted = _discogs_name(name)
+    for entry in entries:
+        logged = (entry or {}).get("discogs")
+        raw = (logged.get("raw_data") or {}) if isinstance(logged, dict) else {}
+        for artist in raw.get("artists") or []:
+            if isinstance(artist, dict) and _discogs_name(artist.get("name", "")) == wanted and _as_id(artist.get("id")):
+                return _as_id(artist.get("id"))
+    return None
+
+
 def _website(data: Dict[str, Any]) -> str:
     for link in data.get("links", []):
         if link.get("type") == "official homepage":
@@ -194,6 +240,7 @@ def build_artist(
     image = next((img for img in data.get("images", []) if img.get("file")), None)
     return {
         "name": name,
+        "discogsId": discogs_id(name, data, entries or [], albums),
         "type": artist_type,
         "disambiguation": mb.get("disambiguation", ""),
         "description": wd.get("description", {}),
@@ -222,7 +269,6 @@ def build_artist(
         "myRatedAlbums": len(ratings),
         "communityRating": round(community_avg * 2, 1) if community_avg is not None else None,  # 0-5 -> 0-10
         "communityVotes": community_votes,
-        "communityRatings": community,
         "albums": len(albums),
     }
 

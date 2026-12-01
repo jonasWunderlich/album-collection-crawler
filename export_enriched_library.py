@@ -7,8 +7,14 @@ Schreibt in den Ordner config.json -> export.resources_dir:
     library.json         alle nicht versteckten Alben mit urlCover, Links aus den Logs und urlTexts
     releaseYears.json    alle Jahre und Jahrzehnte
     albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
+    publisher.json       alle Labels mit Links, Texten, Ort, Gründung, Label-Code, Mutter-/Sublabels, Bewertung
+
+Nicht in das Quarkus-Projekt, sondern in eigene Ordner (relativ zum Crawler-Ordner) kommen:
+
     album-texts/...      Wikipedia, Bandcamp, Kritiken pro Album (aus album_texts/)
+                         -> config.json -> export.album_texts.out_dir (Standard: export/album-texts)
     entities/...         Künstler und Labels: index.json pro Attribut + eine Datei pro Eintrag, Bilder
+                         -> config.json -> export.entities.out_dir (Standard: export/entities)
 
 Was exportiert wird, steht in config.json -> export und lässt sich hier abschalten.
 Dateien werden nur geschrieben, wenn sich ihr Inhalt geändert hat.
@@ -29,12 +35,17 @@ from pathlib import Path
 from musiccrawler.core.config import load_config
 from musiccrawler.core.logging_setup import setup_logging
 from musiccrawler.export.album_artists import build_album_artists
+from musiccrawler.export.publishers import build_publishers
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
 from musiccrawler.export.files import write_json
 from musiccrawler.export.library import enrich_library, load_crawled_year_data, visible_albums, years_and_decades
 
 log = logging.getLogger("export")
+
+# Album-Texte und Künstler/Labels liegen außerhalb des Quarkus-Projekts, relativ zum Crawler-Ordner
+DEFAULT_TEXTS_OUT = "export/album-texts"
+DEFAULT_ENTITIES_OUT = "export/entities"
 
 
 def parse_args() -> argparse.Namespace:
@@ -43,9 +54,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--library", "-l", type=Path, default=None, help="Pfad zur library.json")
     parser.add_argument("--out", "-o", type=Path, default=None, help="Zielordner (statt export.resources_dir)")
     parser.add_argument("--no-texts", action="store_true", help="Keine Album-Texte exportieren")
+    parser.add_argument("--texts-out", type=Path, default=None, help="Zielordner der Album-Texte (statt export.album_texts.out_dir)")
     parser.add_argument("--no-entities", action="store_true", help="Keine Künstler und Labels exportieren")
+    parser.add_argument("--entities-out", type=Path, default=None, help="Zielordner der Künstler/Labels (statt export.entities.out_dir)")
     parser.add_argument("--entity-texts", choices=TEXT_MODES, default=None, help="Texte der Künstler/Labels: full, summary oder none")
     parser.add_argument("--no-album-artists", action="store_true", help="Keine albumArtists.json schreiben")
+    parser.add_argument("--no-publishers", action="store_true", help="Keine publisher.json schreiben")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -76,24 +90,26 @@ def main() -> None:
 
     texts_cfg = cfg.get("album_texts", {})
     if texts_cfg.get("enabled", True) and not args.no_texts:
-        texts_dir = texts_cfg.get("dir", "album-texts")
-        result = export_album_texts(albums, out_dir / texts_dir, texts_dir)
-        log.info("-> %d Alben mit Texten (%d Dateien neu oder geändert) in %s/", result["albums"], result["copied"], texts_dir)
+        texts_out = args.texts_out or Path(texts_cfg.get("out_dir") or DEFAULT_TEXTS_OUT)
+        url_prefix = texts_cfg.get("url_prefix", texts_cfg.get("dir", "album-texts"))
+        result = export_album_texts(albums, texts_out, url_prefix)
+        log.info("-> %d Alben mit Texten (%d Dateien neu oder geändert) in %s/", result["albums"], result["copied"], texts_out)
 
     entities_cfg = cfg.get("entities", {})
     entities_exported = entities_cfg.get("enabled", True) and not args.no_entities
     images_exported = entities_exported and entities_cfg.get("images", True) and not args.no_images
+    entities_prefix = entities_cfg.get("url_prefix", entities_cfg.get("dir", "entities"))
     if entities_exported:
-        entities_dir = entities_cfg.get("dir", "entities")
+        entities_out = args.entities_out or Path(entities_cfg.get("out_dir") or DEFAULT_ENTITIES_OUT)
         result = export_entities(
             albums,
-            out_dir / entities_dir,
-            entities_dir,
+            entities_out,
+            entities_prefix,
             types=entities_cfg.get("types", ("albumArtist", "publisher")),
             text_mode=args.entity_texts or entities_cfg.get("texts", "full"),
             images=images_exported,
         )
-        log.info("-> %d Künstler/Labels (%d Dateien und %d Bilder neu oder geändert) in %s/", result["entities"], result["written"], result["images"], entities_dir)
+        log.info("-> %d Künstler/Labels (%d Dateien und %d Bilder neu oder geändert) in %s/", result["entities"], result["written"], result["images"], entities_out)
 
     output_data = albums if isinstance(library, list) else {"albums": albums}
     library_file = out_dir / cfg.get("library_file", "library.json")
@@ -102,10 +118,20 @@ def main() -> None:
 
     artists_cfg = cfg.get("album_artists", {})
     if artists_cfg.get("enabled", True) and not args.no_album_artists:
-        artists = build_album_artists(albums, image_prefix=entities_cfg.get("dir", "entities") if images_exported else "", crawl_lookup=crawl_lookup)
+        artists = build_album_artists(albums, image_prefix=entities_prefix if images_exported else "", crawl_lookup=crawl_lookup)
         artists_file = out_dir / artists_cfg.get("file", "albumArtists.json")
         log.info("Speichere %d Künstler in '%s'...", len(artists), artists_file)
         write_json(artists_file, artists)
+        missing = [a["name"] for a in artists if not a.get("discogsId")]
+        if missing:
+            log.info("-> %d von %d Künstlern ohne discogsId, z. B.: %s", len(missing), len(artists), ", ".join(missing[:10]))
+
+    publishers_cfg = cfg.get("publishers", {})
+    if publishers_cfg.get("enabled", True) and not args.no_publishers:
+        publishers = build_publishers(albums, image_prefix=entities_prefix if images_exported else "", crawl_lookup=crawl_lookup)
+        publishers_file = out_dir / publishers_cfg.get("file", "publisher.json")
+        log.info("Speichere %d Labels in '%s'...", len(publishers), publishers_file)
+        write_json(publishers_file, publishers)
 
     years_file = out_dir / cfg.get("years_file", "releaseYears.json")
     log.info("Speichere Jahre & Jahrzehnte in '%s'...", years_file)
