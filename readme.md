@@ -686,26 +686,31 @@ The script tracks enrichment states and override settings inside a persistent JS
 ## Project Structure
 
     generate_site.py            CLI: plan pages -> enrich albums -> download missing covers (--no-covers) -> render HTML (config.json website.enabled or --website)
-                                -> artists & labels (--no-entities)
-    crawl_entities.py           CLI: targeted runs for artists & labels (--name, --step, --force, --older-than, --dry-run, ...)
+                                -> artists & labels -> genres, styles, countries, cities (--no-entities)
+    crawl_entities.py           CLI: targeted runs for artists, labels, genres, styles, countries, cities (--name, --step, --force, --older-than, --dry-run, ...)
     download_covers.py          CLI: interactive cover download for lists in lists/*.txt
-    export_enriched_library.py  CLI: export library.json, album texts, artists & labels for the Quarkus app
+    export_enriched_library.py  CLI: export library.json, album texts, artists & labels, genres/styles/countries/cities for the Quarkus app
 
     musiccrawler/
       core/       shared basics, no network and no HTML
                   config.py, library.py (load + normalize library.json), album_log.py (log/<year>.json),
-                  album_texts.py (album_texts/...), entities.py (entities/...), images.py, naming.py (slugs, cover file names), run_control.py (skippable phases), logging_setup.py
+                  album_texts.py (album_texts/...), entities.py (entities/...), images.py, naming.py (slugs, cover file names), run_control.py (skippable phases, keys, progress bar),
+                  workers.py (run_parallel: several entries at once, results saved in the main thread), geo.py (distances, map bounds),
+                  console.py, logging_setup.py
       sources/    one module per external source, only "fetch and parse"
-                  http.py (shared client: user agent, rate limit per host, retries),
-                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikipedia.py, lrclib.py, reviews.py,
+                  http.py (shared client: user agent, retries), rate_limit.py (limits per host for all workers, 429/Retry-After pauses),
+                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene and venues of a place), wikipedia.py, lrclib.py, reviews.py,
                   coverart.py, lastfm.py, itunes.py
       enrich/     uses the sources to fill the logs
                   album.py (one method per step), album_texts.py (Wikipedia, Bandcamp details, lyrics, reviews),
                   album_phase.py (runs all albums, saves regularly),
                   entity_ids.py (which artists/labels, known IDs), entity.py (one method per step), entity_phase.py,
+                  topic_ids.py (which genres/styles/countries/cities, keys and country codes), topic.py (one method per step),
+                  topic_places.py (scene and venues of a place), topic_phase.py,
                   step_status.py (found / not_found / error and when to retry)
       covers/     find, download and store cover art (originals + webp thumbnails)
-      export/     what the Quarkus app gets: library.py, album_texts.py, entities.py (only reads, never crawls)
+      export/     what the Quarkus app gets (only reads, never crawls): library.py, album_texts.py, entities.py,
+                  topics.py (genres/styles/countries/cities.json), topic_stats.py (numbers from the collection), topic_places.py (map data)
       website/    builds the HTML pages from library + logs, never touches the network
                   page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
     tests/        unit tests + snapshot test (fixed data, simulated network)
@@ -714,7 +719,10 @@ Rules that keep it readable:
 
 - `website/` only reads data, `enrich/` uses `sources/`, `sources/` knows nothing about logs or config.
 - Every enrichment step has the same shape: decide whether it has to run, fetch, write into the log entry.
-- All HTTP requests go through `sources/http.py`, so rate limits and retries live in one place.
+- All HTTP requests go through `sources/http.py` and `sources/rate_limit.py`, so limits and retries live in one place,
+  however many workers run.
+- Phases (`*_phase.py`) only loop and save; parallelism is `core/workers.py`, the steps themselves stay in `album.py`,
+  `entity.py`, `topic.py`.
 
 ### Album texts (Wikipedia, Bandcamp, lyrics, reviews)
 

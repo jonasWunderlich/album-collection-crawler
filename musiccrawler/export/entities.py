@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Set
 
 from ..core.entities import EntityStore
-from ..enrich.topic import TOPIC_TYPES, album_topics
+from ..enrich.topic_ids import TOPIC_TYPES, album_topics
 from .files import copy_file, write_json
 
 log = logging.getLogger(__name__)

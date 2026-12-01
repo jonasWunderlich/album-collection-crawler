@@ -10,7 +10,6 @@ import json
 import logging
 import os
 import re
-import time
 import urllib.error
 import urllib.parse
 from pathlib import Path

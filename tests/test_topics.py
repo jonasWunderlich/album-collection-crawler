@@ -2,7 +2,9 @@ import pytest
 
 from musiccrawler.core.entities import EntityStore
 from musiccrawler.enrich import topic as module
-from musiccrawler.enrich.topic import TopicEnricher, TopicSettings, collect_topics, flag, iso_code
+from musiccrawler.enrich import topic_places
+from musiccrawler.enrich.topic import TopicEnricher, TopicSettings
+from musiccrawler.enrich.topic_ids import collect_topics, flag, iso_code
 from musiccrawler.export.topics import build_topics
 
 ALBUMS = [
@@ -59,14 +61,14 @@ def sources(monkeypatch):
     monkeypatch.setattr(module.wikidata, "search", lambda name, lang="en", limit=7: [{"id": "Q99", "label": name, "description": ""}, {"id": "Q18125", "label": name, "description": ""}])
     monkeypatch.setattr(module.wikidata, "fetch_entities", lambda ids, props="": {i: entities[i] for i in ids if i in entities})
     monkeypatch.setattr(module.wikidata, "subclasses", lambda qid, limit=50: ["Q9"])
-    monkeypatch.setattr(module.wikidata, "scene", lambda qid, name, limit=15: calls.append(name) or ([{"id": "Q5", "label": {"en": "Joy Division"}, "sitelinks": 60}] if name.startswith("artists") else []))
+    monkeypatch.setattr(topic_places.wikidata_places, "scene", lambda qid, name, limit=15: calls.append(name) or ([{"id": "Q5", "label": {"en": "Joy Division"}, "sitelinks": 60}] if name.startswith("artists") else []))
 
-    monkeypatch.setattr(module.wikidata, "venues", lambda qid, limit=80: [
+    monkeypatch.setattr(topic_places.wikidata_places, "venues", lambda qid, limit=80: [
         {"id": "Q1033", "label": {"en": "The Haçienda"}, "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "1997", "sitelinks": 20},
         {"id": "Q7", "label": {"en": "Manchester Academy", "de": "Manchester Academy"}, "lat": 53.4645, "lon": -2.2319, "opened": "1990", "closed": "", "sitelinks": 5},
         {"id": "Q8", "label": {"en": "Far Away Hall"}, "lat": 51.5, "lon": -0.12, "opened": "", "closed": "", "sitelinks": 9},
     ])
-    monkeypatch.setattr(module.musicbrainz, "area_places", lambda area: [
+    monkeypatch.setattr(topic_places.musicbrainz, "area_places", lambda area: [
         {"id": "mb-hac", "name": "The Hacienda", "type": "Club", "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "", "ended": True, "wikidata": "Q1033"},
         {"id": "mb-ruby", "name": "Russell Club", "type": "Venue", "lat": 53.465, "lon": -2.25, "opened": "1978", "closed": "", "ended": True, "wikidata": ""},
     ] if area == "mb-area-manchester" else [])

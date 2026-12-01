@@ -8,16 +8,17 @@ import urllib.error
 
 import pytest
 
-from musiccrawler.core import run_control
-from musiccrawler.core.run_control import Phase, run_parallel
-from musiccrawler.sources import http
+from musiccrawler.core import workers
+from musiccrawler.core.run_control import Phase
+from musiccrawler.core.workers import run_parallel
+from musiccrawler.sources import http, rate_limit
 
 
 @pytest.fixture(autouse=True)
 def fresh_limits(monkeypatch):
-    monkeypatch.setattr(http, "_next_slot", {})
-    monkeypatch.setattr(http, "_paused_until", {})
-    monkeypatch.setattr(http, "_slots", {})
+    monkeypatch.setattr(rate_limit, "_next_slot", {})
+    monkeypatch.setattr(rate_limit, "_paused_until", {})
+    monkeypatch.setattr(rate_limit, "_slots", {})
 
 
 class FakeResponse:
@@ -35,8 +36,8 @@ class FakeResponse:
 
 
 def test_rate_limit_is_shared_between_threads(monkeypatch):
-    monkeypatch.setitem(http.HOST_MIN_INTERVAL, "slow.example", 0.1)
-    monkeypatch.setitem(http.HOST_MAX_PARALLEL, "slow.example", 4)
+    monkeypatch.setitem(rate_limit.HOST_MIN_INTERVAL, "slow.example", 0.1)
+    monkeypatch.setitem(rate_limit.HOST_MAX_PARALLEL, "slow.example", 4)
     starts = []
     monkeypatch.setattr(http.urllib.request, "urlopen", lambda req, timeout: starts.append(time.monotonic()) or FakeResponse())
     threads = [threading.Thread(target=http.fetch, args=("https://slow.example/x",)) for _ in range(5)]
@@ -50,7 +51,7 @@ def test_rate_limit_is_shared_between_threads(monkeypatch):
 
 
 def test_max_parallel_per_host(monkeypatch):
-    monkeypatch.setitem(http.HOST_MAX_PARALLEL, "one.example", 1)
+    monkeypatch.setitem(rate_limit.HOST_MAX_PARALLEL, "one.example", 1)
     active, peak, lock = [0], [0], threading.Lock()
 
     def urlopen(req, timeout):
@@ -80,7 +81,7 @@ def _http_error(url, code, headers):
 
 def test_429_pauses_host_with_retry_after(monkeypatch):
     calls, pauses = [], []
-    monkeypatch.setattr(http, "pause_host", lambda url, seconds, reason="": pauses.append(seconds))
+    monkeypatch.setattr(rate_limit, "pause_host", lambda url, seconds, reason="": pauses.append(seconds))
 
     def urlopen(req, timeout):
         calls.append(req.full_url)
@@ -94,16 +95,16 @@ def test_429_pauses_host_with_retry_after(monkeypatch):
 
 
 def test_429_gives_up_after_throttle_attempts(monkeypatch):
-    monkeypatch.setattr(http, "pause_host", lambda *a, **k: None)
+    monkeypatch.setattr(rate_limit, "pause_host", lambda *a, **k: None)
     calls = []
     monkeypatch.setattr(http.urllib.request, "urlopen", lambda req, timeout: calls.append(1) or (_ for _ in ()).throw(_http_error(req.full_url, 429, {})))
     with pytest.raises(urllib.error.HTTPError):
         http.fetch("https://x.example/")
-    assert len(calls) == http.THROTTLE_ATTEMPTS + 1
+    assert len(calls) == rate_limit.THROTTLE_ATTEMPTS + 1
 
 
 def test_503_without_retry_after_is_not_throttled(monkeypatch):
-    monkeypatch.setattr(http, "pause_host", lambda *a, **k: pytest.fail("keine Pause"))
+    monkeypatch.setattr(rate_limit, "pause_host", lambda *a, **k: pytest.fail("keine Pause"))
     monkeypatch.setattr(http.urllib.request, "urlopen", lambda req, timeout: (_ for _ in ()).throw(_http_error(req.full_url, 503, {})))
     with pytest.raises(urllib.error.HTTPError):
         http.fetch("https://bandcamp.com/x")
@@ -111,14 +112,14 @@ def test_503_without_retry_after_is_not_throttled(monkeypatch):
 
 def test_discogs_quota_header_pauses(monkeypatch):
     pauses = []
-    monkeypatch.setattr(http, "pause_host", lambda url, seconds, reason="": pauses.append(seconds))
+    monkeypatch.setattr(rate_limit, "pause_host", lambda url, seconds, reason="": pauses.append(seconds))
     monkeypatch.setattr(http.urllib.request, "urlopen", lambda req, timeout: FakeResponse(headers={"X-Discogs-Ratelimit-Remaining": "1"}))
     http.fetch("https://api.discogs.com/releases/1")
     assert pauses == [30]
 
 
 def test_pause_blocks_next_request(monkeypatch):
-    http.pause_host("https://p.example/", 0.15)
+    rate_limit.pause_host("https://p.example/", 0.15)
     monkeypatch.setattr(http.urllib.request, "urlopen", lambda req, timeout: FakeResponse())
     start = time.monotonic()
     http.fetch("https://p.example/a")
@@ -162,9 +163,9 @@ def test_run_parallel_stops_starting_after_skip():
 
 
 def test_set_workers_bounds():
-    old = run_control.workers()
+    old = workers.workers()
     try:
-        assert run_control.set_workers(0) == 1
-        assert run_control.set_workers(99) == run_control.MAX_WORKERS
+        assert workers.set_workers(0) == 1
+        assert workers.set_workers(99) == workers.MAX_WORKERS
     finally:
-        run_control.set_workers(old)
+        workers.set_workers(old)
