@@ -874,6 +874,14 @@ progress bar that stays at the bottom with the count, percentage, remaining time
 (`s überspringen`, `q beenden`); it changes to "überspringe …", "übersprungen" or "fertig" as the phase goes on.
 When the output is not a terminal (file, pipe, cron), rich is not installed, or `NO_COLOR` / `MUSICCRAWLER_PLAIN`
 is set, the plain `time  LEVEL  message` lines with a progress line every few seconds are used as before.
+When started from a terminal but the output is plain, the first line says why (e.g. rich missing).
+A start script that passes the output through can set `MUSICCRAWLER_FANCY=1` (or `FORCE_COLOR=1`) to force colors and bars.
+
+With several workers each worker gets its own line under the bar (what it works on right now), and log lines from a
+worker start with its number (`[3] → Discogs: ...`). The plain output shows `· 4 Worker` and the running entries,
+and every phase ends with its speed (`fertig in 12:30 min · 85/min, 4 Worker`).
+
+![Parallel console output](docs/konsole-parallel.png)
 
 ### Tests
 

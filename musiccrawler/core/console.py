@@ -1,12 +1,13 @@
 """
 Moderne Konsolenausgabe mit rich: farbige Log-Meldungen und Fortschrittsbalken pro Phase.
 
-Wird nur benutzt, wenn
-  - rich installiert ist (requirements.txt),
+Wird benutzt, wenn
+  - rich installiert ist (pip install -r requirements.txt),
   - die Ausgabe in ein Terminal geht (nicht in eine Datei, eine Pipe oder einen Cron-Job) und
   - weder NO_COLOR noch MUSICCRAWLER_PLAIN gesetzt ist.
+MUSICCRAWLER_FANCY=1 (oder FORCE_COLOR=1) erzwingt sie, z. B. wenn ein Start-Skript die Ausgabe weiterreicht.
 
-Sonst bleibt alles bei der schlichten Ausgabe "Uhrzeit  LEVEL  Meldung".
+Sonst bleibt alles bei der schlichten Ausgabe "Uhrzeit  LEVEL  Meldung"; plain_reason() sagt, warum.
 """
 
 import os
@@ -16,7 +17,8 @@ from typing import Any, Optional
 try:
     from rich.console import Console
     from rich.table import Column
-    from rich.progress import BarColumn, MofNCompleteColumn, Progress, SpinnerColumn, TaskProgressColumn, TextColumn, TimeRemainingColumn
+    from rich.progress import BarColumn, MofNCompleteColumn, Progress, ProgressColumn, SpinnerColumn, TaskProgressColumn, TextColumn, TimeRemainingColumn
+    from rich.text import Text
     from rich.theme import Theme
 except ImportError:  # rich fehlt: schlichte Ausgabe
     Console = None
@@ -38,19 +40,45 @@ THEME = {
 _console: Optional[Any] = None
 
 
+def _forced() -> bool:
+    return bool(os.getenv("MUSICCRAWLER_FANCY") or os.getenv("FORCE_COLOR"))
+
+
+def plain_reason() -> str:
+    """Warum die schlichte Ausgabe benutzt wird ("" = moderne Ausgabe)."""
+    if os.getenv("NO_COLOR") or os.getenv("MUSICCRAWLER_PLAIN"):
+        return "NO_COLOR/MUSICCRAWLER_PLAIN ist gesetzt"
+    if Console is None:
+        return "rich ist nicht installiert (pip install -r requirements.txt)"
+    if not _forced() and not sys.stderr.isatty():
+        return "die Ausgabe geht nicht direkt in ein Terminal (MUSICCRAWLER_FANCY=1 erzwingt Farben und Balken)"
+    return ""
+
+
 def fancy_enabled() -> bool:
     """Soll die moderne Ausgabe benutzt werden?"""
-    if Console is None or os.getenv("NO_COLOR") or os.getenv("MUSICCRAWLER_PLAIN"):
-        return False
-    return sys.stderr.isatty()
+    return not plain_reason()
 
 
 def console() -> Any:
     """Die gemeinsame rich-Konsole (stderr, wie das Logging)."""
     global _console
     if _console is None:
-        _console = Console(stderr=True, theme=Theme(THEME), highlight=False)
+        _console = Console(stderr=True, theme=Theme(THEME), highlight=False, force_terminal=True if _forced() else None)
     return _console
+
+
+if Console is not None:
+
+    class MainOnly(ProgressColumn):
+        """Eine Spalte, die nur in der Zeile der Phase erscheint, nicht in den Zeilen der Worker."""
+
+        def __init__(self, column: Any):
+            self.column = column
+            super().__init__(table_column=column.get_table_column())
+
+        def render(self, task: Any) -> Any:
+            return Text("") if task.fields.get("worker") else self.column.render(task)
 
 
 class ProgressDisplay:
@@ -67,14 +95,15 @@ class ProgressDisplay:
         if self._progress is None:
             self._progress = Progress(
                 SpinnerColumn(style="cyan"),
-                TextColumn("[phase]{task.fields[name]}"),
-                BarColumn(bar_width=None, complete_style="green", finished_style="bold green"),
-                MofNCompleteColumn(),
-                TaskProgressColumn(),
-                TextColumn("[dim]noch[/]"),
-                TimeRemainingColumn(),
-                TextColumn("[label]{task.fields[label]}", table_column=Column(max_width=28, no_wrap=True, overflow="ellipsis")),
-                TextColumn("{task.fields[status]}", table_column=Column(no_wrap=True)),
+                TextColumn("{task.fields[name]}", table_column=Column(max_width=60, no_wrap=True, overflow="ellipsis")),
+                MainOnly(TextColumn("{task.fields[workers]}")),
+                MainOnly(BarColumn(bar_width=None, complete_style="green", finished_style="bold green")),
+                MainOnly(MofNCompleteColumn()),
+                MainOnly(TaskProgressColumn()),
+                MainOnly(TextColumn("[dim]noch[/]")),
+                MainOnly(TimeRemainingColumn()),
+                MainOnly(TextColumn("[label]{task.fields[label]}", table_column=Column(max_width=28, no_wrap=True, overflow="ellipsis"))),
+                MainOnly(TextColumn("{task.fields[status]}", table_column=Column(no_wrap=True))),
                 console=console(),
                 transient=False,
                 expand=True,

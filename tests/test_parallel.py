@@ -1,6 +1,7 @@
 """Worker-Pool und gemeinsame Rate-Limits über mehrere Threads."""
 
 import email.message
+import logging
 import io
 import threading
 import time
@@ -169,3 +170,35 @@ def test_set_workers_bounds():
         assert workers.set_workers(99) == workers.MAX_WORKERS
     finally:
         workers.set_workers(old)
+
+
+def test_worker_prefix_and_slots():
+    seen = []
+
+    class Grab(logging.Handler):
+        def emit(self, record):
+            seen.append(record.getMessage())
+
+    handler = Grab()
+    handler.addFilter(workers.WorkerPrefix())
+    logger = logging.getLogger("test.worker")
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    try:
+        with Phase("Test", total=4) as phase:
+            run_parallel(phase, range(4), lambda n: logger.info("arbeite %s", n), label=str, count=2)
+            assert phase.worker_count == 2
+        logger.info("außerhalb")
+    finally:
+        logger.removeHandler(handler)
+    assert all(m.startswith(("[1] ", "[2] ")) for m in seen[:-1]) and seen[-1] == "außerhalb"
+
+
+def test_plain_reason(monkeypatch):
+    from musiccrawler.core import console
+    monkeypatch.setenv("MUSICCRAWLER_PLAIN", "1")
+    assert "MUSICCRAWLER_PLAIN" in console.plain_reason()
+    monkeypatch.delenv("MUSICCRAWLER_PLAIN")
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("MUSICCRAWLER_FANCY", "1")
+    assert console.plain_reason() == ""  # rich ist installiert, erzwungen

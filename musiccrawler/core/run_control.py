@@ -33,7 +33,7 @@ import signal
 import sys
 import threading
 import time
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 from .console import console, fancy_enabled, progress_display
 
@@ -70,6 +70,9 @@ class Phase:
         self._progress: Any = None  # rich-Fortschrittsbalken, nur im Terminal
         self._task: Any = None
         self._keys = False
+        self.worker_count = 1
+        self._worker_labels: Dict[int, str] = {}
+        self._worker_tasks: Dict[int, Any] = {}
 
     # ── Status ────────────────────────────────────────────────────────────
 
@@ -78,21 +81,56 @@ class Phase:
         """True, sobald die Phase übersprungen oder der Lauf beendet werden soll."""
         return self.skip_requested or self.quit_requested
 
-    def step(self, label: str, display: Optional[str] = None) -> None:
-        """Meldet den nächsten Eintrag und zeigt den Fortschritt an (display: was gerade läuft, sonst label)."""
+    def step(self, label: str) -> None:
+        """Meldet den nächsten Eintrag und zeigt den Fortschritt an."""
         self.done += 1
-        self.show(display or label)
         if self._progress is not None:
+            shown = f"{len([w for w in self._worker_labels.values() if w]) + 1} laufen" if self.worker_count > 1 else label
+            self._progress.update(self._task, completed=self.done, label=shown)
             return
         now = time.monotonic()
         if self.done == self.total or now - self._last_progress >= self.progress_seconds:
             self._last_progress = now
-            log.info("[%s %d/%d%s] %s", self.name, self.done, self.total, self._eta(), label)
+            running = [w for w in self._worker_labels.values() if w]
+            if self.worker_count > 1 and running:
+                log.info("[%s %d/%d%s · %d Worker] %s", self.name, self.done, self.total, self._eta(), self.worker_count,
+                         " | ".join(running[: self.worker_count - 1] + [label]))
+            else:
+                log.info("[%s %d/%d%s] %s", self.name, self.done, self.total, self._eta(), label)
 
-    def show(self, label: str) -> None:
-        """Ändert nur die Anzeige des laufenden Eintrags."""
+    # ── Worker (core/workers.py) ──────────────────────────────────────────
+
+    def start_workers(self, count: int) -> None:
+        """Ab jetzt laufen `count` Einträge gleichzeitig; im Terminal bekommt jeder Worker eine eigene Zeile."""
+        self.worker_count = count
+        if self._progress is None:
+            log.info("   %s läuft mit %d Workern gleichzeitig.", self.name, count)
+            return
+        self._progress.update(self._task, workers=f"[dim]{count}×[/]")
+        for slot in range(count):
+            self._worker_tasks[slot] = self._progress.add_task("", total=None, name="", label="", status="", worker=True)
+
+    def worker(self, slot: int, label: str) -> None:
+        """Was Worker `slot` gerade bearbeitet ("" = frei)."""
+        self._worker_labels[slot] = label
+        task = self._worker_tasks.get(slot)
+        if task is not None and self._progress is not None:
+            text = f"[dim]  └ [{slot + 1}][/] {label}" if label else f"[dim]  └ [{slot + 1}]  frei[/]"
+            self._progress.update(task, name=text)
+
+    def stop_workers(self) -> None:
         if self._progress is not None:
-            self._progress.update(self._task, completed=self.done, label=label)
+            for task in self._worker_tasks.values():
+                self._progress.remove_task(task)
+        self._worker_tasks.clear()
+        self._worker_labels.clear()
+
+    def _rate(self) -> str:
+        minutes = (time.monotonic() - self._started) / 60
+        if self.done < 2 or minutes < 0.05:
+            return ""
+        workers = f", {self.worker_count} Worker" if self.worker_count > 1 else ""
+        return f" · {self.done / minutes:.0f}/min{workers}"
 
     def _eta(self) -> str:
         elapsed = time.monotonic() - self._started
@@ -121,6 +159,9 @@ class Phase:
         self._restore_sigint_handler()
         if self._progress is not None:
             self._close_progress()
+        elif not self.stopped:
+            minutes, seconds = divmod(int(time.monotonic() - self._started), 60)
+            log.info("── Phase %s fertig: %d Einträge in %d:%02d min%s", self.name, self.done, minutes, seconds, self._rate())
         elif self.quit_requested:
             log.info("── Phase %s abgebrochen nach %d/%d Einträgen.", self.name, self.done, self.total)
         elif self.skip_requested:
@@ -135,7 +176,7 @@ class Phase:
         out.rule(f"[phase]{self.name}[/] [dim]· {self.total} Einträge · [/]{keys}", style="cyan", align="left")
         self._progress = progress_display.open()
         status = KEYS_HINT if self._keys else ""
-        self._task = self._progress.add_task(self.name, total=self.total or None, name=self.name, label="", status=status)
+        self._task = self._progress.add_task(self.name, total=self.total or None, name=f"[phase]{self.name}[/]", label="", status=status, workers="")
 
     def _set_status(self, status: str) -> None:
         if self._progress is not None:
@@ -149,7 +190,7 @@ class Phase:
         elif self.skip_requested:
             status = f"[warn]⏭ übersprungen nach {self.done}/{self.total}[/]"
         else:
-            status = f"[ok]✓ fertig[/] [dim]in {took}[/]"
+            status = f"[ok]✓ fertig[/] [dim]in {took}{self._rate()}[/]"
         self._progress.update(self._task, status=status, label="")
         self._progress.stop_task(self._task)
         progress_display.close()

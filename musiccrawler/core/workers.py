@@ -13,6 +13,7 @@ Die Phase (core/run_control.py) bleibt für Anzeige und Tasten zuständig.
 """
 
 import logging
+import threading
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from typing import Any, Callable, Dict, Iterable, Optional, TypeVar
 
@@ -40,6 +41,23 @@ def workers() -> int:
 
 
 _END = object()
+_current = threading.local()
+
+
+def current_worker() -> int:
+    """Nummer des Workers (1, 2, ...), der gerade in diesem Thread arbeitet; 0 außerhalb von run_parallel."""
+    return getattr(_current, "slot", 0)
+
+
+class WorkerPrefix(logging.Filter):
+    """Setzt vor Log-Meldungen aus einem Worker dessen Nummer ("[2] → Discogs: ..."), passend zur Zeile im Balken."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        slot = current_worker()
+        if slot and not getattr(record, "worker_prefixed", False):
+            record.msg = f"[{slot}] {record.msg}"
+            record.worker_prefixed = True
+        return True
 
 
 def run_parallel(
@@ -69,37 +87,44 @@ def run_parallel(
 
     iterator = iter(items)
     running: Dict[Future, Any] = {}
+    slots: Dict[Future, int] = {}  # welcher Worker (0 .. count-1) den Eintrag bearbeitet, für die Anzeige
+    free = list(range(count))
+    phase.start_workers(count)
     pool = ThreadPoolExecutor(max_workers=count, thread_name_prefix="worker")
     try:
         while True:
-            while len(running) < count and not phase.stopped:
+            while free and not phase.stopped:
                 item = next(iterator, _END)
                 if item is _END:
                     break
-                running[pool.submit(_run_one, work, item, label)] = item
-                phase.step(label(item), _running_label(running, label))
+                slot = free.pop(0)
+                future = pool.submit(_run_one, work, item, label, slot + 1)
+                running[future], slots[future] = item, slot
+                phase.step(label(item))
+                phase.worker(slots[future], label(item))
             if not running:
                 break
             finished, _ = wait(list(running), timeout=0.5, return_when=FIRST_COMPLETED)
             for future in finished:
                 item = running.pop(future)
+                slot = slots.pop(future)
+                free.append(slot)
+                free.sort()
+                phase.worker(slot, "")
                 result = future.result()
                 if on_done and result is not _END:
                     on_done(item, result)
-            if finished and running:
-                phase.show(_running_label(running, label))
     finally:
+        phase.stop_workers()
         pool.shutdown(wait=not phase.quit_requested or not running, cancel_futures=True)
 
 
-def _run_one(work: Callable[[T], Any], item: T, label: Callable[[T], str]) -> Any:
+def _run_one(work: Callable[[T], Any], item: T, label: Callable[[T], str], slot: int = 0) -> Any:
+    _current.slot = slot
     try:
         return work(item)
     except Exception as exc:
         log.exception("Fehler bei %s: %s", label(item), exc)
         return _END
-
-
-def _running_label(running: Dict[Future, Any], label: Callable[[Any], str]) -> str:
-    names = [label(item) for item in running.values()]
-    return names[0] if len(names) == 1 else f"{names[0]} (+{len(names) - 1})"
+    finally:
+        _current.slot = 0
