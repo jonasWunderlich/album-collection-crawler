@@ -32,6 +32,7 @@ import datetime
 import json
 import logging
 import re
+import threading
 from collections import Counter
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -39,7 +40,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from ..core.entities import EntityStore
 from ..core.images import image_download_url, save_webp
-from ..core.run_control import Phase
+from ..core.run_control import Phase, run_parallel
 from ..sources import discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
 from .entity import set_images, set_links, set_texts
@@ -232,6 +233,7 @@ class TopicEnricher:
             "images": self._images,
         }
         self._mb_genres: Optional[Dict[str, str]] = None
+        self._mb_lock = threading.Lock()  # die Genreliste nur einmal laden, auch mit mehreren Workern
         self._country_qids: Dict[str, str] = {}
 
     # ── Ablauf ────────────────────────────────────────────────────────────
@@ -306,6 +308,10 @@ class TopicEnricher:
 
     def _musicbrainz_genres(self) -> Dict[str, str]:
         """Name (normalisiert) -> MBID aller MusicBrainz-Genres, zwischengespeichert für MB_GENRE_CACHE_DAYS."""
+        with self._mb_lock:
+            return self._load_musicbrainz_genres()
+
+    def _load_musicbrainz_genres(self) -> Dict[str, str]:
         if self._mb_genres is None:
             cache = self.store.base_dir / "_cache" / "musicbrainz_genres.json"
             genres = None
@@ -563,18 +569,18 @@ class TopicEnricher:
 
 def crawl_topics(refs: List[TopicRef], enricher: TopicEnricher) -> Phase:
     """Phase "Genres & Orte": reichert die Themen der Reihe nach an."""
-    written = 0
+    written = {"count": 0}
+
+    def done(ref, changed):
+        if changed:
+            written["count"] += 1
+            if written["count"] % SAVE_INDEX_EVERY == 0:
+                enricher.store.save_index()
+
     with Phase("Genres, Styles & Orte", total=len(refs), progress_seconds=10) as phase:
         try:
-            for ref in refs:
-                if phase.stopped:
-                    break
-                phase.step(f"{ref.type}: {ref.name}")
-                if enricher.enrich(ref):
-                    written += 1
-                    if written % SAVE_INDEX_EVERY == 0:
-                        enricher.store.save_index()
+            run_parallel(phase, refs, enricher.enrich, label=lambda ref: f"{ref.type}: {ref.name}", on_done=done)
         finally:
             enricher.store.save_index()
-    log.info("%d Genres, Styles, Länder und Städte aktualisiert.", written)
+    log.info("%d Genres, Styles, Länder und Städte aktualisiert.", written["count"])
     return phase

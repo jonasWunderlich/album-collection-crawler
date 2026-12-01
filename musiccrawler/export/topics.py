@@ -1,5 +1,5 @@
 """
-genre.json, style.json, country.json und city.json für die App.
+genres.json, styles.json, countries.json und cities.json für die App.
 
 Pro Eintrag kommt zusammen, was die Phase "Genres, Styles & Orte" (enrich/topic.py) gesammelt hat,
 und was die eigene Sammlung darüber verrät. Zahlen aus der Sammlung:
@@ -19,11 +19,11 @@ Von außen (Wikidata, Wikipedia, Last.fm, Discogs):
 
 Für Karten:
 
-    country.cities   alle Städte des Landes: {"name", "key" (= city.json key, für den Link), "lat", "lon", "albums", "share"}
+    country.cities   alle Städte des Landes: {"name", "key" (= cities.json key, für den Link), "lat", "lon", "albums", "share"}
     country.bounds   Kartenausschnitt um diese Städte, [[süd, west], [nord, ost]]
     city.venues      Konzertorte mit lat/lon, opened/closed, historic (geschlossen) – Quelle Wikidata und MusicBrainz
     city.bounds      Ausschnitt um Stadt und Konzertorte
-    city.share       Anteil der Stadt an der ganzen Sammlung (Weltkarte: city.json mit lat/lon/albums/share)
+    city.share       Anteil der Stadt an der ganzen Sammlung (Weltkarte: cities.json mit lat/lon/albums/share)
 
 "about" beginnt bei Orten mit dem Text zur Musikgeschichte ("Music of ...", "Musik in ..."), dann die
 Zusammenfassung des Hauptartikels. "scene" sind die bekanntesten Bands, Genres/Szenen, Labels und

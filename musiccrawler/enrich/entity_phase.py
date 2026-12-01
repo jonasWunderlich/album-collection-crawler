@@ -8,7 +8,7 @@ import logging
 from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.album_log import AlbumLogStore
-from ..core.run_control import Phase
+from ..core.run_control import Phase, run_parallel
 from .entity import EntityEnricher
 from .entity_ids import EntityRef, collect_entities
 
@@ -30,18 +30,18 @@ def entity_refs(
 
 def crawl_entities(refs: List[EntityRef], enricher: EntityEnricher) -> Phase:
     """Reichert die Entitäten der Reihe nach an. Gibt die Phase zurück (abgebrochen?)."""
-    written = 0
+    written = {"count": 0}
+
+    def done(ref, changed):
+        if changed:
+            written["count"] += 1
+            if written["count"] % SAVE_INDEX_EVERY == 0:
+                enricher.store.save_index()
+
     with Phase("Künstler & Labels", total=len(refs), progress_seconds=10) as phase:
         try:
-            for ref in refs:
-                if phase.stopped:
-                    break
-                phase.step(ref.name)
-                if enricher.enrich(ref):
-                    written += 1
-                    if written % SAVE_INDEX_EVERY == 0:
-                        enricher.store.save_index()
+            run_parallel(phase, refs, enricher.enrich, label=lambda ref: ref.name, on_done=done)
         finally:
             enricher.store.save_index()
-    log.info("%d Künstler/Labels aktualisiert.", written)
+    log.info("%d Künstler/Labels aktualisiert.", written["count"])
     return phase

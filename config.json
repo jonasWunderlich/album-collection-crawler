@@ -1,4 +1,5 @@
 {
+    "workers": 4,
     "library_path": "library.json",
     "website": {
         "enabled": false
@@ -49,7 +50,7 @@
         "album_texts": { "enabled": true, "out_dir": "export/album-texts", "url_prefix": "album-texts" },
         "album_artists": { "enabled": true, "file": "albumArtists.json" },
         "publishers": { "enabled": true, "file": "publisher.json" },
-        "topics": { "enabled": true, "files": { "genre": "genre.json", "style": "style.json", "country": "country.json", "city": "city.json" } },
+        "topics": { "enabled": true, "files": { "genre": "genres.json", "style": "styles.json", "country": "countries.json", "city": "cities.json" } },
         "entities": { "enabled": true, "out_dir": "export/entities", "url_prefix": "entities", "types": ["albumArtist", "publisher", "genre", "style", "country", "city"], "texts": "full", "images": true }
     },
     "naming": {

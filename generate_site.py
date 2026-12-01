@@ -35,6 +35,7 @@ from musiccrawler.core.config import load_config  # noqa: E402
 from musiccrawler.core.entities import EntityStore  # noqa: E402
 from musiccrawler.core.library import load_library  # noqa: E402
 from musiccrawler.core.logging_setup import setup_logging  # noqa: E402
+from musiccrawler.core.run_control import set_workers  # noqa: E402
 from musiccrawler.covers.download import download_missing_covers  # noqa: E402
 from musiccrawler.covers.finder import find_missing_covers  # noqa: E402
 from musiccrawler.enrich.album import AlbumCrawlSettings, AlbumEnricher  # noqa: E402
@@ -76,6 +77,8 @@ def parse_args() -> argparse.Namespace:
     # Ältere Aufrufe funktionieren weiter: Cover werden inzwischen immer gesucht, gefragt wird nicht mehr.
     parser.add_argument("--download-covers", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--no-input", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--workers", "-w", type=int, default=None, metavar="N",
+                        help="So viele Einträge gleichzeitig (Standard: config.json workers, 1 = nacheinander)")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
 
@@ -92,6 +95,7 @@ def main() -> None:
     setup_logging(args.verbose)
 
     config = load_config(args.config)
+    set_workers(args.workers or config.get("workers", 4))
     if args.retry_after is not None:
         config["retryAfterDays"] = args.retry_after
     pages_cfg = config.get("pages", {})

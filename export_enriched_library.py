@@ -8,7 +8,7 @@ Schreibt in den Ordner config.json -> export.resources_dir:
     releaseYears.json    alle Jahre und Jahrzehnte
     albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
     publisher.json       alle Labels mit Links, Texten, Ort, Gründung, Label-Code, Mutter-/Sublabels, Bewertung
-    genre.json, style.json, country.json, city.json
+    genres.json, styles.json, countries.json, cities.json
                          Beschreibung, Fakten, Musikgeschichte/Szene der Orte, Koordinaten, dazu
                          gewichtete Genres/Styles/Länder/Städte und Bewertungen aus der eigenen Sammlung
 
@@ -65,7 +65,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--entity-texts", choices=TEXT_MODES, default=None, help="Texte der Künstler/Labels: full, summary oder none")
     parser.add_argument("--no-album-artists", action="store_true", help="Keine albumArtists.json schreiben")
     parser.add_argument("--no-publishers", action="store_true", help="Keine publisher.json schreiben")
-    parser.add_argument("--no-topics", action="store_true", help="Keine genre.json, style.json, country.json, city.json schreiben")
+    parser.add_argument("--no-topics", action="store_true", help="Keine genres.json, styles.json, countries.json, cities.json schreiben")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -143,7 +143,7 @@ def main() -> None:
 
     topics_cfg = cfg.get("topics", {})
     if topics_cfg.get("enabled", True) and not args.no_topics:
-        files = {"genre": "genre.json", "style": "style.json", "country": "country.json", "city": "city.json", **topics_cfg.get("files", {})}
+        files = {"genre": "genres.json", "style": "styles.json", "country": "countries.json", "city": "cities.json", **topics_cfg.get("files", {})}
         topics = build_topics(albums, image_prefix=entities_prefix if images_exported else "", types=files)
         for topic_type, entries in topics.items():
             log.info("Speichere %d Einträge in '%s'...", len(entries), out_dir / files[topic_type])
