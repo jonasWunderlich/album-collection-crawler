@@ -36,6 +36,7 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
 Künstler ohne gesammelte Daten stehen trotzdem drin (Name, Bewertung, Genres/Styles der Alben).
 """
 
+import logging
 import re
 import urllib.parse
 from typing import Any, Dict, Iterable, List, Optional
@@ -43,6 +44,8 @@ from typing import Any, Dict, Iterable, List, Optional
 from ..core.entities import EntityStore
 from .library import make_match_key
 from .topic_places import CityPoints, collection_cities, home_city
+
+log = logging.getLogger(__name__)
 
 ENTITY_TYPE = "albumArtist"
 
@@ -62,9 +65,25 @@ PORTALS = {
 KNOWN_PORTALS = {"bandcamp", "facebook", "instagram", "twitter", "youtube", "soundcloud", "myspace", "spotify", "lastfm", "discogs", "wikipedia"}
 
 
+def _host(url: str) -> Optional[str]:
+    """Hostname einer URL, None wenn sie sich nicht parsen lässt (z. B. '[' im Host)."""
+    try:
+        return urllib.parse.urlsplit(url).netloc.lower().split(":")[0]
+    except ValueError:
+        return None
+
+
+def is_valid_url(url: str) -> bool:
+    """http(s)-URL mit Host, die urllib parsen kann."""
+    return url.startswith("http") and bool(_host(url))
+
+
 def portal_name(url: str) -> str:
-    """'https://en.wikipedia.org/wiki/Germs' -> 'wikipedia', 'https://germs.bandcamp.com' -> 'bandcamp'"""
-    host = urllib.parse.urlparse(url).netloc.lower().split(":")[0]
+    """'https://en.wikipedia.org/wiki/Germs' -> 'wikipedia', 'https://germs.bandcamp.com' -> 'bandcamp'
+
+    Kaputte URLs ergeben "" statt einer Exception.
+    """
+    host = _host(url) or ""
     host = host[4:] if host.startswith("www.") else host
     for domain, name in PORTALS.items():
         if host == domain or host.endswith("." + domain):
@@ -112,11 +131,16 @@ def _links(data: Dict[str, Any]) -> List[Dict[str, str]]:
     urls.append(ids.get("bandcamp", ""))
     urls += [link.get("url", "") for link in data.get("links", [])]
     homepages = {link.get("url") for link in data.get("links", []) if link.get("type") in ("official homepage", "website")}
-    return [
-        {"portal": "website" if url in homepages and portal_name(url) not in KNOWN_PORTALS else portal_name(url), "url": url}
-        for url in _unique(urls)
-        if url.startswith("http")
-    ]
+    result = []
+    for url in _unique(urls):
+        if not url.startswith("http"):
+            continue
+        if not is_valid_url(url):
+            log.warning("Ungültige URL übersprungen: %r", url)
+            continue
+        portal = portal_name(url)
+        result.append({"portal": "website" if url in homepages and portal not in KNOWN_PORTALS else portal, "url": url})
+    return result
 
 
 def _as_id(value: Any) -> Optional[int]:

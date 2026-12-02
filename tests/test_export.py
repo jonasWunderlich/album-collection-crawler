@@ -215,3 +215,19 @@ def test_popularity():
     logs = {"a___big": big, "b___small": small}
     assert add_popularity(albums, logs, texts_loader=lambda item: {}) == 2
     assert [a["popularity"] for a in albums] == [100, 0, None]
+
+
+def test_links_skip_invalid_urls(caplog):
+    """Kaputte URLs (z. B. '[' im Host) dürfen den Export nicht abbrechen."""
+    from musiccrawler.export.album_artists import _links, portal_name
+
+    broken = "http://[label.example/"
+    assert portal_name(broken) == ""
+    data = {"links": [
+        {"source": "musicbrainz", "type": "official homepage", "url": broken},
+        {"source": "discogs", "type": "discogs", "url": "https://www.discogs.com/label/123"},
+    ]}
+    with caplog.at_level("WARNING"):
+        links = _links(data)
+    assert links == [{"portal": "discogs", "url": "https://www.discogs.com/label/123"}]
+    assert "Ungültige URL" in caplog.text
