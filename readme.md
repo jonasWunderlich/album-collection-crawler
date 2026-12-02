@@ -795,7 +795,7 @@ for every genre, style, country and city of the albums. Cities are keyed `"<city
 
 | Step        | What                                                                                          | For          |
 |-------------|-----------------------------------------------------------------------------------------------|--------------|
-| `wikidata`  | Wikidata item (genres via the MusicBrainz genre list, countries via ISO code, cities via search + country check): description, coordinates, origin year/countries, parent genres, subgenres, region, image | all |
+| `wikidata`  | Wikidata item (genres via the MusicBrainz genre list, countries via ISO code, cities via search: exact name or alias with coordinates, the best known place wins (Wikipedia language versions), a place in the albums' country counts double, because the country in library.json is usually the artist's origin and the city where they live or recorded; cities matched by the older logic are re-matched once): description, coordinates, origin year/countries, parent genres, subgenres, region, image | all |
 | `wikipedia` | main article en + de, and for places the music history article ("Music of the United Kingdom", "Musik in Manchester") in full | all |
 | `scene`     | from Wikidata: best known bands founded there, genres, labels and venues of the place          | country, city |
 | `venues`    | concert venues with coordinates, open and closed ones (Wikidata, incl. districts, plus MusicBrainz places of the city's area), opening/closing year; hits more than 40 km away are dropped. Wikidata: venues located directly in the city (P131/P276); SPARQL queries run one at a time for all workers, a timeout is retried once after 10 s, then the step is marked `error` and the run continues | city |

@@ -75,6 +75,9 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.
 - **Genres, Styles, Länder und Städte:** eigene Phase „Genres, Styles & Orte“ mit den Schritten `wikidata`,
   `wikipedia`, `scene`, `venues`, `area`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
+  Städte: In library.json ist das Land meist das Herkunftsland, die Stadt der aktuelle Ort oder Aufnahmeort; beides muss
+  nicht zusammenpassen. Deshalb gewinnt der bekannteste Ort mit dem Namen (Sydney in Australien, nicht in Nova Scotia),
+  das Land der Alben zählt nur doppelt. Von der alten Logik zugeordnete Städte werden einmal neu zugeordnet.
   Falsch zugeordnete Namen lassen sich in `topic_overrides.json` korrigieren. Discogs-Seiten werden nicht gescrapt,
   nur Link und Releasezahl über die API. (#14)
 - **Parallel crawlen:** Alben, Künstler/Labels, Genres/Styles/Orte und Cover laufen mit mehreren Workern

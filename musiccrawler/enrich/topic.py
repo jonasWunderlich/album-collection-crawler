@@ -51,7 +51,7 @@ from ..core.entities import EntityStore
 from ..core.images import image_download_url, save_webp
 from ..sources import discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
-from . import topic_area, topic_places
+from . import topic_area, topic_city, topic_places
 from .entity import set_images, set_links, set_texts
 from .topic_ids import TOPIC_TYPES, TopicRef, iso_code
 from .step_status import StepSwitch, error_status, is_due, is_not_found_error, result_status, retry_after_days, status_map, step_record, today
@@ -169,13 +169,16 @@ class TopicEnricher:
         data = self.store.load(ref.type, ref.name)
         due = self.due_steps(ref, data)
         changed = data.get("raw") != ref.raw or data.get("album_count") != len(ref.albums) or data.get("country", "") != ref.country
-        if not due and not changed:
+        if not due and not changed and not (ref.type == "city" and topic_city.needs_recheck(data)):
             return False
 
         data.update({"name": ref.name, "type": ref.type, "raw": ref.raw, "album_count": len(ref.albums)})
         if ref.type == "city":
             data["country"] = ref.country
         data.setdefault("ids", {})
+        if self._recheck_city(ref, data):
+            changed = True
+            due = self.due_steps(ref, data)
         status = status_map(data)
         for name in STEPS:
             if name not in due:
@@ -261,18 +264,26 @@ class TopicEnricher:
         return "", ""
 
     def _resolve_city(self, ref: TopicRef) -> Tuple[str, str]:
-        name = ref.name.split(",")[0].strip()
+        """Bekanntester Ort mit dem Namen; das Land der Alben ist nur ein Hinweis (enrich/topic_city.py)."""
         country_qid = self._country_qid(ref.country) if ref.country else ""
-        candidates = [c["id"] for c in wikidata.search(name)]
-        entities = wikidata.fetch_entities(candidates, props="claims") if candidates else {}
-        for qid in candidates:
-            entity = entities.get(qid) or {}
-            if not wikidata.coordinates(entity):
-                continue
-            if country_qid and country_qid not in wikidata.claim_ids(entity, "P17"):
-                continue
-            return qid, "search"
-        return "", ""
+        return topic_city.choose(ref.name.split(",")[0].strip(), country_qid)
+
+    def _recheck_city(self, ref: TopicRef, data: Dict[str, Any]) -> bool:
+        """Städte, die die alte Logik zugeordnet hat, einmal neu zuordnen. True, wenn sich etwas geändert hat."""
+        if ref.type != "city" or not topic_city.needs_recheck(data) or self._override(ref) is not None:
+            return False
+        try:
+            qid, _ = self._resolve_city(ref)
+        except Exception as exc:
+            log.warning("  ✗ Stadt %s nicht neu geprüft: %s", ref.name, exc)
+            return False
+        old = data["ids"].get("wikidata", "")
+        if qid and qid != old:
+            log.info("  → %s war %s, ist jetzt %s: alle Schritte laufen neu", ref.name, old, qid)
+            topic_city.reset(data)
+        else:
+            data["wikidata"]["resolver"] = topic_city.RESOLVER_VERSION
+        return True
 
     def _resolve(self, ref: TopicRef, data: Dict[str, Any]) -> Tuple[str, str]:
         override = self._override(ref)
@@ -310,6 +321,8 @@ class TopicEnricher:
             "description": wikidata.descriptions(entity),
             "wikipedia": wikidata.sitelink_urls(entity, self.settings.languages),
         }
+        if ref.type == "city" and matched_by == "search":
+            facts["resolver"] = topic_city.RESOLVER_VERSION
         coords = wikidata.coordinates(entity)
         if coords:
             facts["lat"], facts["lon"] = coords
