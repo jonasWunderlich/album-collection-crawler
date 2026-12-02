@@ -864,10 +864,16 @@ After `s`, `q` or `Ctrl+C` no new entry starts; the running ones (at most `worke
 
 Every phase (album enrichment, cover download) shows its progress and can be controlled while it runs:
 
-- `s` finishes the current entry and skips the rest of the phase (e.g. go straight to rendering)
+- `s` skips the rest of the phase (e.g. go straight to rendering): waiting requests are cancelled right away,
+  the running entries are saved with what they found so far
 - `q` or `Ctrl+C` saves everything and ends the run, a second `Ctrl+C` aborts immediately
 
 Logs are saved regularly during the phase, so the next run continues where the last one stopped.
+
+A run never hangs on a source (`core/cancel.py`, `sources/breaker.py`):
+- each entry gets at most 10 minutes of requests (`ENTRY_DEADLINE_SECONDS` in `core/workers.py`), then its remaining steps are marked `error`
+- after 3 timeouts/server errors in a row, Wikidata SPARQL is not asked for 30 minutes (`BREAKER_HOSTS`); affected steps are marked `error`
+- steps marked `error` run again on the next run
 
 ![Console output](docs/konsole.png)
 

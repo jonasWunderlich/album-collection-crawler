@@ -65,7 +65,7 @@ def test_fetch_bytes_or_none_swallows_errors(monkeypatch):
 
 def test_timeout_is_retried_with_growing_wait(monkeypatch):
     waits = []
-    monkeypatch.setattr(http.time, "sleep", waits.append)
+    monkeypatch.setattr(http, "_wait", waits.append)
     answers = [TimeoutError("The read operation timed out"), TimeoutError("The read operation timed out"), Response(b'{"ok": true}')]
 
     def urlopen(req, timeout=None):

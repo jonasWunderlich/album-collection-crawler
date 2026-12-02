@@ -17,6 +17,7 @@ import threading
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from typing import Any, Callable, Dict, Iterable, Optional, TypeVar
 
+from . import cancel
 from .run_control import Phase
 
 log = logging.getLogger(__name__)
@@ -24,6 +25,9 @@ log = logging.getLogger(__name__)
 T = TypeVar("T")
 
 DEFAULT_WORKERS = 4
+# Höchstens so lange Anfragen pro Eintrag; danach bekommen die restlichen Schritte "error" (beim nächsten Lauf
+# nachgeholt) und der Worker ist frei. Eine schon laufende Anfrage endet spätestens mit ihrem Timeout.
+ENTRY_DEADLINE_SECONDS = 600
 MAX_WORKERS = 16
 _workers = DEFAULT_WORKERS
 
@@ -122,7 +126,11 @@ def run_parallel(
 def _run_one(work: Callable[[T], Any], item: T, label: Callable[[T], str], slot: int = 0) -> Any:
     _current.slot = slot
     try:
-        return work(item)
+        with cancel.entry_deadline(ENTRY_DEADLINE_SECONDS):
+            return work(item)
+    except cancel.Cancelled as exc:  # überspringen/beenden, Zeit abgelaufen oder Quelle pausiert: kurz melden
+        log.warning("  ✗ %s nicht fertig: %s", label(item), exc)
+        return _END
     except Exception as exc:
         log.exception("Fehler bei %s: %s", label(item), exc)
         return _END

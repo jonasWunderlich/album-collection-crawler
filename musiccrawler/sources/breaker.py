@@ -1,0 +1,74 @@
+"""
+Sicherung pro Host ("circuit breaker"): Liefert eine Quelle mehrmals hintereinander Timeouts oder Serverfehler,
+wird sie für eine Weile gar nicht mehr gefragt. Die betroffenen Schritte bekommen sofort "error" und werden
+beim nächsten Lauf nachgeholt, statt dass alle Worker an der Quelle hängen und die Quelle weiter belastet wird.
+
+    BREAKER_HOSTS   Host -> (Fehler in Folge bis zur Sperre, Sperre in Sekunden)
+    check(url)      wirft SourceUnavailable, solange der Host gesperrt ist
+    failure(url)    nach Timeout/Verbindungsfehler/5xx
+    success(url)    nach einer erfolgreichen Antwort (setzt den Zähler zurück)
+
+Benutzt von sources/http.py.
+"""
+
+import logging
+import threading
+import time
+import urllib.parse
+from typing import Dict, Tuple
+
+from ..core.cancel import Cancelled
+
+log = logging.getLogger(__name__)
+
+BREAKER_HOSTS: Dict[str, Tuple[int, float]] = {
+    "query.wikidata.org": (3, 30 * 60),  # SPARQL: nach 3 Fehlern in Folge 30 min Ruhe
+}
+
+_lock = threading.Lock()
+_failures: Dict[str, int] = {}
+_open_until: Dict[str, float] = {}
+
+
+class SourceUnavailable(Cancelled):
+    """Der Host ist nach wiederholten Fehlern vorübergehend gesperrt (Anfrage nicht ausgeführt)."""
+
+
+def _host(url: str) -> str:
+    return urllib.parse.urlparse(url).netloc.lower()
+
+
+def check(url: str) -> None:
+    host = _host(url)
+    with _lock:
+        until = _open_until.get(host, 0)
+    if until > time.monotonic():
+        raise SourceUnavailable(f"{host} nach wiederholten Fehlern pausiert (noch {(until - time.monotonic()) / 60:.0f} min)")
+
+
+def failure(url: str) -> None:
+    host = _host(url)
+    if host not in BREAKER_HOSTS:
+        return
+    limit, seconds = BREAKER_HOSTS[host]
+    with _lock:
+        _failures[host] = _failures.get(host, 0) + 1
+        if _failures[host] < limit:
+            return
+        _failures[host] = 0
+        _open_until[host] = time.monotonic() + seconds
+    log.warning("%s: %d Fehler in Folge, frage %d min lang nicht mehr an (Schritte werden beim nächsten Lauf nachgeholt)",
+                host, limit, seconds / 60)
+
+
+def success(url: str) -> None:
+    host = _host(url)
+    if host in BREAKER_HOSTS:
+        with _lock:
+            _failures[host] = 0
+
+
+def reset() -> None:
+    with _lock:
+        _failures.clear()
+        _open_until.clear()
