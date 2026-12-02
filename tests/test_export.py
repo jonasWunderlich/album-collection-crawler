@@ -190,7 +190,7 @@ def test_publishers(tmp_path):
     assert slash["discogsId"] == 10418 and slash["labelCode"] == "LC 00123" and slash["type"] == "Original Production"
     assert (slash["founded"], slash["dissolved"], slash["firstYear"], slash["lastYear"]) == ("1978", "2000", "1979", "1981")
     assert slash["parentLabel"] == "Warner Bros. Records" and slash["sublabels"] == ["Ruby Records"]
-    assert slash["genres"] == [] and slash["tags"] == ["punk"] and slash["styles"] == ["Punk"] and slash["aliases"] == ["Slash Records"]
+    assert slash["genres"] == [] and slash["tags"] == [] and slash["styles"] == ["Punk"] and slash["aliases"] == ["Slash Records"]
     assert slash["myRating"] == 8.0 and slash["myRatedAlbums"] == 2
     assert slash["image"] == "entities/publisher/" + EntityStore(tmp_path).index("publisher")["Slash"]["path"] + "/images/discogs-1.webp"
     assert "artists" not in slash and "albums" not in slash

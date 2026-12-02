@@ -1,6 +1,7 @@
 from musiccrawler.core.genres import DISCOGS_GENRES, fix_album_genres, main_genres, sort_genres, split_tags
 from musiccrawler.enrich.topic_ids import album_topics
 from musiccrawler.export.album_artists import genres_styles_tags
+from musiccrawler.export.entities import export_entity
 
 
 def test_fifteen_main_genres():
@@ -43,10 +44,16 @@ def test_topics_use_sorted_genres():
     assert [k for k, _ in topics["style"]] == ["Exotica", "Polynesian Music"]
 
 
-def test_musicbrainz_genres_go_to_tags():
+def test_musicbrainz_genres_become_styles():
     albums = [{"genre": ["Rock", "Indie"], "style": ["Punk"]}]
-    result = genres_styles_tags(albums, ["post-punk", "jazz"], ["seen live"])
-    assert result == {"genres": ["Rock", "Jazz"], "styles": ["Punk", "Indie"], "tags": ["seen live", "post-punk"]}
+    result = genres_styles_tags(albums, ["post-punk", "jazz", "punk"], ["seen live"])
+    assert result == {"genres": ["Rock", "Jazz"], "styles": ["Punk", "Indie", "post-punk"], "tags": ["seen live"]}
+
+
+def test_entity_export_sorts_musicbrainz_genres():
+    exported = export_entity({"musicbrainz": {"genres": ["rock", "post-punk", "hardcore punk"]}, "images": []}, "x", "full")
+    assert exported["musicbrainz"]["genres"] == ["Rock"]
+    assert exported["musicbrainz"]["styles"] == ["post-punk", "hardcore punk"]
 
 
 def test_split_tags():
