@@ -32,6 +32,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - `discogsId`: zuerst aus `discogs_artist_id` der library, dann aus den Künstlerdaten, Discogs-Links oder
     Album-Credits
   - `myRating`, dazu nur die Zusammenfassung `communityRating`/`communityVotes` (#5, #11)
+  - `city`: häufigste Stadt seiner Alben mit `key` (Link auf cities.json) und `lat`/`lon` für die Karte (#18)
 - **publisher.json:** ein Eintrag pro Label mit:
   - `discogsId`, Typ und Label-Code
   - Ort, Gründung und Auflösung
@@ -40,6 +41,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - Links, Texten und Bild
   - `firstYear`/`lastYear` der eigenen Alben
   - `myRating` und `communityRating`/`communityVotes`
+  - `city`: häufigste Stadt seiner Alben mit `key` und `lat`/`lon` (#18)
 
   Keine Künstlerliste und keine Albenzahl. (#11)
 - **genres.json, styles.json, countries.json, cities.json** (bis #15: genre/style/country/city.json): ein Eintrag pro Wert, nach Albenzahl sortiert.

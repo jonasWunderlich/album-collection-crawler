@@ -13,6 +13,8 @@ entities/publisher/ gesammelt hat, plus das, was library.json über die Alben de
       "labelCode": "LC 0123",
       "country": "US",
       "area": "Los Angeles",
+      "city": {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.05, "lon": -118.24},
+                                           häufigste Stadt seiner Alben (library.json), key wie in cities.json; sonst null
       "founded": "1978", "dissolved": "2000",
       "parentLabel": "Warner Bros. Records",   Discogs
       "sublabels": ["Ruby Records"],           Discogs
@@ -35,6 +37,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from ..core.entities import EntityStore
+from .topic_places import CityPoints, collection_cities, home_city
 from .album_artists import _as_id, _discogs_name, _links, _match_key, _split, _unique, _website, community_ratings
 
 ENTITY_TYPE = "publisher"
@@ -86,6 +89,7 @@ def build_publisher(
     albums: List[Dict[str, Any]],
     image_base: str = "",
     entries: Optional[List[Dict[str, Any]]] = None,
+    cities: Optional[CityPoints] = None,
 ) -> Dict[str, Any]:
     """Ein Eintrag der publisher.json aus entity.json (darf leer sein), den Alben des Labels und deren Log-Einträgen."""
     entries = entries or []
@@ -110,6 +114,7 @@ def build_publisher(
         "labelCode": _label_code(mb.get("label_code")),
         "country": mb.get("country", ""),
         "area": mb.get("area", ""),
+        "city": home_city(albums, cities) if cities else None,
         "founded": span.get("begin") or wd.get("inception") or "",
         "dissolved": span.get("end") or wd.get("dissolved") or "",
         "parentLabel": next((d["parent_label"] for d in discogs if d.get("parent_label")), ""),
@@ -150,11 +155,12 @@ def build_publishers(
         for name in _publishers(item):
             by_label.setdefault(name, []).append(item)
 
+    cities = collection_cities(albums, store)
     index = store.index(ENTITY_TYPE)
     result = []
     for name in sorted(by_label, key=str.lower):
         data = store.load(ENTITY_TYPE, name) if name in index else {}
         image_base = f"{image_prefix}/{ENTITY_TYPE}/{index[name]['path']}" if image_prefix and name in index else ""
         entries = [crawl_lookup.get(_match_key(item), {}) for item in by_label[name]]
-        result.append(build_publisher(name, data, by_label[name], image_base, entries))
+        result.append(build_publisher(name, data, by_label[name], image_base, entries, cities))
     return result

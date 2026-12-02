@@ -998,6 +998,7 @@ Albums without Discogs and MusicBrainz data get `null`. Discogs numbers are for 
     {
       "name": "Germs", "discogsId": 257157, "type": "Group", "realname": "", "members": ["Darby Crash", ...], "memberOf": [],
       "country": "US", "area": "Los Angeles", "foundedIn": "Los Angeles",
+      "city": {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437},
       "founded": "1977", "dissolved": "1980", "born": "", "died": "",
       "genres": [...], "styles": [...], "tags": [...], "aliases": [...],
       "website": "...", "bandcamp": "https://germs.bandcamp.com/",
@@ -1011,6 +1012,8 @@ Albums without Discogs and MusicBrainz data get `null`. Discogs numbers are for 
 
 `discogsId` is the Discogs artist ID: from `discogs_artist_id` in library.json, else from the crawled artist data or any Discogs link of the artist, else from the Discogs data of the artist's
 albums (credited artist with the same name); `null` if none was found.
+`city` is the most frequent city of the artist's albums (library.json) with its coordinates; `key` is the key in
+cities.json (for the link), `lat`/`lon` are `null` while the city is not crawled yet, `city` is `null` without any city.
 `myRating` is the average of your own album ratings (1-10, albums without a rating don't count).
 `communityRating` is the community average on the same 1-10 scale, weighted by votes, from the Discogs and
 MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rating of the artist
@@ -1024,6 +1027,7 @@ are still listed. Switch off with `--no-album-artists` or `export.album_artists.
       "name": "Slash", "discogsId": 10418, "type": "Original Production", "disambiguation": "",
       "description": {"en": "American record label"}, "labelCode": "LC 00123",
       "country": "US", "area": "Los Angeles", "founded": "1978", "dissolved": "2000",
+      "city": {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437},
       "parentLabel": "Warner Bros. Records", "sublabels": ["Ruby Records"],
       "genres": ["punk"], "styles": ["Punk"], "aliases": ["Slash Records"],
       "website": "", "bandcamp": "", "links": [...], "about": [...], "image": "entities/publisher/...", "imageUrl": "...",
@@ -1031,7 +1035,7 @@ are still listed. Switch off with `--no-album-artists` or `export.album_artists.
       "myRating": 8.0, "myRatedAlbums": 2, "communityRating": 8.0, "communityVotes": 50
     }
 
-`firstYear`/`lastYear` span your albums on the label. `discogsId` comes from the crawled label data, any Discogs
+`firstYear`/`lastYear` span your albums on the label. `city` as for artists: the most frequent city of the label's albums. `discogsId` comes from the crawled label data, any Discogs
 label link, or else the labels in the Discogs data of the albums. Switch off with `--no-publishers` or `export.publishers.enabled`.
 
 `genres.json`, `styles.json`, `countries.json` and `cities.json` (Quarkus folder, switch off with `--no-topics` or

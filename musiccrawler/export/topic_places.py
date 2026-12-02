@@ -9,6 +9,7 @@ Orte für Karten im Frontend: Städte mit Koordinaten und Gewichtung, Konzertort
     city.bounds      Ausdehnung der Stadt (OpenStreetMap, sonst Fläche aus Wikidata) plus Konzertorte,
                      ohne Daten dazu ±0,02° um Stadt und Konzertorte
     city.outline     Umriss der Stadt (OpenStreetMap) oder null
+    city             bei Künstlern (albumArtists.json) und Labels (publisher.json): häufigste Stadt ihrer Alben, mit Koordinaten
     boundsSource     woher bounds kommt: "naturalEarth", "openStreetMap", "wikidataArea" oder "collection"
 
 Die Ausdehnung sammelt der Schritt "area" (enrich/topic_area.py).
@@ -19,6 +20,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.entities import EntityStore
 from ..core.geo import bounds, union
+from ..enrich.topic_ids import album_topics
 from .topic_stats import TOP
 
 VENUE_FIELDS = ("name", "nameDe", "lat", "lon", "opened", "closed", "historic", "type", "wikidata", "musicbrainz")
@@ -34,12 +36,27 @@ class CityPoints:
             wd = (store.load("city", key) if key in index else {}).get("wikidata") or {}
             self._points[key] = {"name": city_names.get(key, key), "key": key, "lat": wd.get("lat"), "lon": wd.get("lon")}
 
+    def point(self, key: str) -> Dict[str, Any]:
+        return dict(self._points.get(key) or {"name": key, "key": key, "lat": None, "lon": None})
+
     def weighted(self, counter: Counter, total: int, limit: Optional[int] = TOP) -> List[Dict[str, Any]]:
         """Städte mit Gewichtung: [{"name", "key", "lat", "lon", "albums", "share"}]"""
         if not total:
             return []
         return [{**self._points.get(key, {"name": key, "key": key, "lat": None, "lon": None}), "albums": n, "share": round(n / total, 3)}
                 for key, n in counter.most_common(limit)]
+
+
+def collection_cities(albums: List[Dict[str, Any]], store: EntityStore) -> CityPoints:
+    """Koordinaten aller Städte der Alben, für home_city()."""
+    keys = {key for item in albums for key, _ in album_topics(item)["city"]}
+    return CityPoints(keys, {k: k.rsplit(", ", 1)[0] if ", " in k else k for k in keys}, store)
+
+
+def home_city(albums: List[Dict[str, Any]], cities: CityPoints) -> Optional[Dict[str, Any]]:
+    """Häufigste Stadt der Alben eines Künstlers oder Labels: {"name", "key", "lat", "lon"} oder None."""
+    counter = Counter(key for item in albums for key, _ in album_topics(item)["city"])
+    return cities.point(counter.most_common(1)[0][0]) if counter else None
 
 
 def _area(data: Dict[str, Any]) -> Dict[str, Any]:
