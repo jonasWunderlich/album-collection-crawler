@@ -29,6 +29,9 @@ HOST_MIN_INTERVAL: Dict[str, float] = {
     "lrclib.net": 0.3,
     "wikipedia.org": 0.2,
     "wikidata.org": 0.2,
+    # SPARQL-Endpunkt: pro IP max. 5 parallele Abfragen und 60 s Rechenzeit pro Minute; schwere Abfragen
+    # nacheinander, sonst brechen sie gegenseitig ab (Timeouts) und es droht eine Sperre
+    "query.wikidata.org": 1.0,
     "audioscrobbler.com": 0.25,  # Last.fm: max. 5 Anfragen pro Sekunde
     "wikimedia.org": 0.2,  # Bilder von upload.wikimedia.org / Commons
     "coverartarchive.org": 0.2,
@@ -40,6 +43,7 @@ HOST_MAX_PARALLEL: Dict[str, int] = {
     "musicbrainz.org": 1,
     "api.discogs.com": 1,
     "bandcamp.com": 1,
+    "query.wikidata.org": 1,
 }
 DEFAULT_MAX_PARALLEL = 4
 
@@ -60,7 +64,9 @@ def _host(url: str) -> str:
 
 
 def _setting(host: str, table: Dict[str, Any], default: Any) -> Any:
-    return next((value for name, value in table.items() if host == name or host.endswith("." + name)), default)
+    """Eintrag für den Host; der genaueste gewinnt (query.wikidata.org vor wikidata.org)."""
+    matches = [name for name in table if host == name or host.endswith("." + name)]
+    return table[max(matches, key=len)] if matches else default
 
 
 def _semaphore(host: str) -> threading.BoundedSemaphore:
