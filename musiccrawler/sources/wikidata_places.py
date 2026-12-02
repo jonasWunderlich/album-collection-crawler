@@ -8,19 +8,22 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .wikidata import qid, sparql
 
-# Was einen Ort musikalisch ausmacht. {place} wird durch die QID ersetzt, Ergebnis nach Bekanntheit (Sitelinks)
+# Was einen Ort musikalisch ausmacht. {place} wird durch die QID ersetzt, Ergebnis nach Bekanntheit (Sitelinks).
+# Die Reihenfolge ist fest (optimizer "None", siehe scene()): zuerst die kleinere Menge. Bei Städten sind das die
+# Einträge des Orts, bei Ländern die Klasse und ihre Unterklassen; die Klasse prüft dann nur noch ihre Einträge.
+# Sonst geht der Server z. B. alle Einträge mit Herkunftsland USA durch (Millionen, Filme usw.) und läuft in den Timeout.
 SCENE_QUERIES = {
     # Bands und Musiker, die hier gegründet wurden bzw. herkommen
     "artists_city": "?item wdt:P740 wd:{place} . ?item wdt:P31/wdt:P279* wd:Q215380 .",
-    "artists_country": "?item wdt:P495 wd:{place} . ?item wdt:P31/wdt:P279* wd:Q215380 .",
+    "artists_country": "?type wdt:P279* wd:Q215380 . ?item wdt:P31 ?type . ?item wdt:P495 wd:{place} .",
     # Genres und Szenen, die hier entstanden sind
-    "genres_city": "?item wdt:P31/wdt:P279* wd:Q188451 . { ?item wdt:P276 wd:{place} } UNION { ?item wdt:P131 wd:{place} } UNION { ?item wdt:P495 wd:{place} }",
-    "genres_country": "?item wdt:P31/wdt:P279* wd:Q188451 . ?item wdt:P495 wd:{place} .",
+    "genres_city": "?type wdt:P279* wd:Q188451 . ?item wdt:P31 ?type . { ?item wdt:P276 wd:{place} } UNION { ?item wdt:P131 wd:{place} } UNION { ?item wdt:P495 wd:{place} }",
+    "genres_country": "?type wdt:P279* wd:Q188451 . ?item wdt:P31 ?type . ?item wdt:P495 wd:{place} .",
     # Plattenlabels mit Sitz hier
-    "labels_city": "?item wdt:P31/wdt:P279* wd:Q18127 . ?item wdt:P159 wd:{place} .",
-    "labels_country": "?item wdt:P31/wdt:P279* wd:Q18127 . ?item wdt:P17 wd:{place} .",
+    "labels_city": "?item wdt:P159 wd:{place} . ?item wdt:P31/wdt:P279* wd:Q18127 .",
+    "labels_country": "?type wdt:P279* wd:Q18127 . ?item wdt:P31 ?type . ?item wdt:P17 wd:{place} .",
     # Konzertorte und Clubs
-    "venues_city": "?item wdt:P31/wdt:P279* wd:Q8719053 . ?item wdt:P131 wd:{place} .",
+    "venues_city": "?type wdt:P279* wd:Q8719053 . ?item wdt:P31 ?type . ?item wdt:P131 wd:{place} .",
 }
 
 # Konzertorte: Musikspielstätte, Nachtclub, Konzerthalle, Opernhaus, Arena
@@ -33,42 +36,33 @@ def _point(wkt: str) -> Optional[Tuple[float, float]]:
     return (round(float(match.group(2)), 5), round(float(match.group(1)), 5)) if match else None
 
 
-def _venue_filter(place_qid: str, center: Optional[Tuple[float, float]], radius_km: float) -> str:
+def _venue_filter(place_qid: str) -> str:
     """
-    Welche Einträge Konzertorte des Orts sind. Die Reihenfolge ist fest vorgegeben (optimizer "None"):
-    erst die Konzertort-Klassen und ihre Unterklassen, dann deren Einträge (weltweit einige zehntausend),
-    zuletzt der Ort. So bleibt die Abfrage für jede Stadt gleich günstig. Früher begann der Server
-    teils beim Ort und ging alle Einträge durch, die (über Stadtteile) darin liegen: bei Großstädten
-    hunderttausende, was in Timeouts endete.
+    Welche Einträge Konzertorte des Orts sind, in fester Reihenfolge (optimizer "None"): erst die Konzertort-Klassen
+    und ihre Unterklassen, dann deren Einträge, zuletzt der Ort (direkt, P131 oder P276); gemessen ~3 s für LA/Berlin.
+    Die Umkreissuche (geof:distance über alle Konzertorte weltweit) und P131+ über alle Stadtteile liefen in den Timeout.
+    Konzertorte in Stadtteilen ergänzen die MusicBrainz-Places (enrich/topic_places.py).
     """
     classes = " ".join(f"wd:{c}" for c in VENUE_CLASSES)
-    head = f"""      hint:Query hint:optimizer "None" .
+    return f"""      hint:Query hint:optimizer "None" .
       VALUES ?class {{ {classes} }}
       ?type wdt:P279* ?class .
-      ?item wdt:P31 ?type ."""
-    if center and None not in center:
-        lat, lon = center
-        return f"""{head}
-      ?item wdt:P625 ?where .
-      FILTER(geof:distance(?where, "Point({lon} {lat})"^^geo:wktLiteral) <= {radius_km})"""
-    return f"""{head}
-      {{ ?item wdt:P131+ wd:{place_qid} }} UNION {{ ?item wdt:P276 wd:{place_qid} }}"""
+      ?item wdt:P31 ?type .
+      {{ ?item wdt:P131 wd:{place_qid} }} UNION {{ ?item wdt:P276 wd:{place_qid} }}"""
 
 
-def venues(place_qid: str, center: Optional[Tuple[float, float]] = None, radius_km: float = 40,
-           limit: int = 80) -> List[Dict[str, Any]]:
+def venues(place_qid: str, limit: int = 80) -> List[Dict[str, Any]]:
     """
     Konzertorte in einem Ort, nur mit Koordinaten, nach Bekanntheit:
     [{'id', 'label': {'en', 'de'}, 'lat', 'lon', 'opened': '1978', 'closed': '1997', 'sitelinks'}]
     "closed" ist leer, solange der Ort besteht.
 
-    Mit center (lat, lon): alle Konzertorte im Umkreis von radius_km. Ohne: alle, die (auch über
-    Stadtteile) im Ort liegen (P131) oder dort stehen (P276).
+    Nur Einträge, die direkt im Ort liegen (P131) oder dort stehen (P276), siehe _venue_filter().
     """
     query = f"""
 SELECT ?item ?en ?de ?coord ?opened ?closed ?links WHERE {{
   {{ SELECT DISTINCT ?item ?links WHERE {{
-{_venue_filter(place_qid, center, radius_km)}
+{_venue_filter(place_qid)}
       ?item wikibase:sitelinks ?links .
   }} ORDER BY DESC(?links) LIMIT {limit} }}
   ?item wdt:P625 ?coord .
@@ -100,7 +94,11 @@ def scene(place_qid: str, query_name: str, limit: int = 15) -> List[Dict[str, An
     where = SCENE_QUERIES[query_name].replace("{place}", place_qid)
     query = f"""
 SELECT ?item ?en ?de ?links WHERE {{
-  {{ SELECT DISTINCT ?item ?links WHERE {{ {where} ?item wikibase:sitelinks ?links . }} ORDER BY DESC(?links) LIMIT {limit} }}
+  {{ SELECT DISTINCT ?item ?links WHERE {{
+      hint:Query hint:optimizer "None" .
+      {where}
+      ?item wikibase:sitelinks ?links .
+  }} ORDER BY DESC(?links) LIMIT {limit} }}
   OPTIONAL {{ ?item rdfs:label ?en FILTER(LANG(?en) = "en") }}
   OPTIONAL {{ ?item rdfs:label ?de FILTER(LANG(?de) = "de") }}
 }} ORDER BY DESC(?links)"""

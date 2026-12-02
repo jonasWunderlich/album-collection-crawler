@@ -63,7 +63,7 @@ def sources(monkeypatch):
     monkeypatch.setattr(module.wikidata, "subclasses", lambda qid, limit=50: ["Q9"])
     monkeypatch.setattr(topic_places.wikidata_places, "scene", lambda qid, name, limit=15: calls.append(name) or ([{"id": "Q5", "label": {"en": "Joy Division"}, "sitelinks": 60}] if name.startswith("artists") else []))
 
-    monkeypatch.setattr(topic_places.wikidata_places, "venues", lambda qid, center=None, radius_km=40, limit=80: [
+    monkeypatch.setattr(topic_places.wikidata_places, "venues", lambda qid, limit=80: [
         {"id": "Q1033", "label": {"en": "The Haçienda"}, "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "1997", "sitelinks": 20},
         {"id": "Q7", "label": {"en": "Manchester Academy", "de": "Manchester Academy"}, "lat": 53.4645, "lon": -2.2319, "opened": "1990", "closed": "", "sitelinks": 5},
         {"id": "Q8", "label": {"en": "Far Away Hall"}, "lat": 51.5, "lon": -0.12, "opened": "", "closed": "", "sitelinks": 9},

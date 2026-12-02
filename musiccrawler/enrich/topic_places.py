@@ -38,7 +38,7 @@ def venues(qid: str, area: Optional[str], center: Tuple[Optional[float], Optiona
     """
     merged: Dict[str, Dict[str, Any]] = {}
     by_name: Dict[str, str] = {}
-    for v in wikidata_places.venues(qid, center, VENUE_MAX_KM):
+    for v in wikidata_places.venues(qid):
         merged[v["id"]] = {"name": v["label"].get("en") or v["label"].get("de"), "nameDe": v["label"].get("de", ""),
                            "lat": v["lat"], "lon": v["lon"], "opened": v["opened"], "closed": v["closed"],
                            "type": "", "wikidata": v["id"], "musicbrainz": "", "sitelinks": v["sitelinks"], "sources": ["wikidata"]}

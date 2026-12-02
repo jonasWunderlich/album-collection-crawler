@@ -7,22 +7,13 @@ def capture_query(monkeypatch):
     return queries
 
 
-def test_venues_with_center_search_by_distance(monkeypatch):
+def test_venues_query_starts_with_classes(monkeypatch):
     queries = capture_query(monkeypatch)
-    wikidata_places.venues("Q64", (52.52, 13.405), 40)
+    wikidata_places.venues("Q64")
     query = queries[0]
     assert 'hint:Query hint:optimizer "None"' in query
-    assert 'geof:distance(?where, "Point(13.405 52.52)"^^geo:wktLiteral) <= 40' in query
-    assert "P131+" not in query
-    # feste Reihenfolge: Klassen -> Einträge -> Ort
-    assert query.index("VALUES ?class") < query.index("?item wdt:P31 ?type") < query.index("geof:distance")
-
-
-def test_venues_without_center_use_admin_territory(monkeypatch):
-    queries = capture_query(monkeypatch)
-    wikidata_places.venues("Q64", (None, None))
-    assert "?item wdt:P131+ wd:Q64" in queries[0] and "geof:distance" not in queries[0]
-    assert queries[0].index("?item wdt:P31 ?type") < queries[0].index("P131+")
+    assert "geof:distance" not in query and "P131+" not in query  # beides lief in den Timeout
+    assert query.index("VALUES ?class") < query.index("?item wdt:P31 ?type") < query.index("?item wdt:P131 wd:Q64")
 
 
 def test_sparql_endpoint_runs_one_query_at_a_time():
@@ -32,8 +23,19 @@ def test_sparql_endpoint_runs_one_query_at_a_time():
     assert rate_limit._setting("www.wikidata.org", rate_limit.HOST_MIN_INTERVAL, 0) == 0.2
 
 
-def test_sparql_retries_timeouts_and_waits_longer_than_server_limit():
+def test_sparql_retries_once_and_waits_longer_than_server_limit():
     assert wikidata.SPARQL_TIMEOUT > 60
-    assert wikidata.SPARQL_RETRY.attempts == 3
-    assert [wikidata.SPARQL_RETRY.wait_after_error(a) for a in (0, 1)] == [20, 60]
+    assert wikidata.SPARQL_RETRY.attempts == 2  # höchstens ~2,5 min pro Abfrage, dann läuft der Lauf weiter
+    assert wikidata.SPARQL_RETRY.wait_after_error(0) == 10
     assert wikidata.SPARQL_RETRY.retry_status(500) and not wikidata.SPARQL_RETRY.retry_status(400)
+
+
+def test_scene_queries_have_fixed_order(monkeypatch):
+    queries = capture_query(monkeypatch)
+    wikidata_places.scene("Q30", "artists_country")
+    query = queries[0]
+    assert 'hint:Query hint:optimizer "None"' in query
+    # Länder: erst die Klasse, dann das Land (nicht alle Einträge mit Herkunftsland USA)
+    assert query.index("wdt:P279* wd:Q215380") < query.index("?item wdt:P495 wd:Q30")
+    wikidata_places.scene("Q65", "artists_city")
+    assert queries[1].index("?item wdt:P740 wd:Q65") < queries[1].index("wd:Q215380")
