@@ -17,7 +17,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 ### Export (`export_enriched_library.py`)
 
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
-  `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`. Album-Texte und Künstler/Labels liegen
+  `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)
 - **library.json:** Versteckte Alben (`hidden: true`) werden entfernt. Jedes Album bekommt `urlCover`,
   `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo` und `urlTexts`.
@@ -64,6 +64,12 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
       und `outline` als Stadtumriss.
     - Weltkarte (Complete-Seite): cities.json mit `lat`/`lon`, `albums` und `share` (Anteil an der ganzen Sammlung).
     - Länder: `iso` ist der ISO-3166-Code („GB“), `code` bleibt wie in library.json.
+
+- **world.json** für die Weltansicht (Globus): kompakter Überblick über die ganze Sammlung, ohne Texte, Bilder und
+  Umrisse, weil der Endpunkt die Datei komplett ausliefert. Enthält Kennzahlen (`totals`), alle Länder mit Gewichtung
+  (`albums`, `share`, `iso`, `lat`/`lon`, `bounds`), Städte zum Einzeichnen (`key`, `lat`/`lon`, `albums`, `share`),
+  alle Genres sowie die häufigsten Styles, Labels und Künstler. Die Zahl der Städte begrenzt `export.world.max_cities`
+  (nach Albenzahl, 0 = alle). Die Schlüssel verweisen auf countries.json, cities.json usw.
 
 ### Crawler
 

@@ -710,7 +710,8 @@ The script tracks enrichment states and override settings inside a persistent JS
                   step_status.py (found / not_found / error and when to retry)
       covers/     find, download and store cover art (originals + webp thumbnails)
       export/     what the Quarkus app gets (only reads, never crawls): library.py, album_texts.py, entities.py,
-                  topics.py (genres/styles/countries/cities.json), topic_stats.py (numbers from the collection), topic_places.py (map data)
+                  topics.py (genres/styles/countries/cities.json), topic_stats.py (numbers from the collection), topic_places.py (map data),
+                  world.py (world.json, compact overview for the globe)
       website/    builds the HTML pages from library + logs, never touches the network
                   page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
     tests/        unit tests + snapshot test (fixed data, simulated network)
@@ -1065,6 +1066,24 @@ A city has `countryIso`, `share` (part of the whole collection, for the world ma
 widened to include its venues) and `outline` (city boundary from OpenStreetMap, or `null`).
 `boundsSource` says where `bounds` comes from: `naturalEarth`, `openStreetMap`, `wikidataArea` or `collection`
 (no data from the `area` step yet: as before, around the cities of the country, or ±0.02° around city and venues).
+
+`world.json` (Quarkus folder, switch off with `--no-world` or `export.world.enabled`) is the compact overview for the
+world view / globe, written without indentation because the endpoint delivers it in one piece (about 125 bytes per city,
+so 2000 cities are roughly 250 KB, 40-50 KB gzipped). No texts, images, outlines or venues; the keys link to the other files:
+
+    {
+      "totals":    {"albums": 2140, "artists": 1310, "labels": 640, "countries": 38, "cities": 210,
+                    "firstYear": "1956", "lastYear": "2026", "myRating": 7.9, "popularity": 50, "decades": {"1970s": 120}},
+      "countries": [{"code": "UK", "iso": "GB", "name": {"en": "United Kingdom"}, "lat": 54.0, "lon": -2.0,
+                     "bounds": [[50.0, -8.2], [58.6, 1.8]], "albums": 512, "share": 0.239, "artists": 300, "cities": 25}],
+      "cities":    [{"key": "Manchester, UK", "name": "Manchester", "country": "UK", "lat": 53.48, "lon": -2.24, "albums": 61, "share": 0.0285}],
+      "genres":    [{"name": "Rock", "albums": 900, "share": 0.42}],
+      "styles":    [...], "labels": [...], "artists": [...]
+    }
+
+`share` is always the part of the whole collection. All countries and genres are included; cities (only those with
+coordinates, sorted by album count), styles, labels and artists are limited by `export.world.max_cities` (default 2000),
+`max_styles` (50), `max_labels` (25) and `max_artists` (25); `0` means all. `--max-cities N` overrides the city limit.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images

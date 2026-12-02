@@ -189,6 +189,42 @@ def test_build_topics(tmp_path, sources):
     assert rock["albums"] == 5 and rock["styles"][0]["name"] == "Post-Punk" and "relatedStyles" not in rock
 
 
+def test_build_world(tmp_path, sources):
+    from musiccrawler.export.world import WorldSettings, build_world
+
+    store = EntityStore(tmp_path)
+    enricher = TopicEnricher(TopicSettings.from_config({}), store, overrides={})
+    for ref in collect_topics(ALBUMS):
+        enricher.enrich(ref)
+    store.save_index()
+    topics = build_topics(ALBUMS, EntityStore(tmp_path), types=("country", "city"))
+    world = build_world(ALBUMS, topics)
+
+    assert world["totals"] == {"albums": 5, "artists": 5, "labels": 3, "countries": 2, "cities": 2, "firstYear": "1979",
+                               "lastYear": "1990", "myRating": 8.5, "popularity": 70, "decades": {"1970s": 1, "1980s": 3, "1990s": 1}}
+    uk = world["countries"][0]
+    assert uk["code"] == "UK" and uk["iso"] == "GB" and uk["albums"] == 3 and uk["share"] == 0.6 and uk["cities"] == 1
+    assert uk["bounds"] == [[50.0, -8.2], [58.6, 1.8]] and "outline" not in uk and "about" not in uk
+    assert world["cities"][0] == {"key": "Manchester, UK", "name": "Manchester", "country": "UK", "lat": 53.48, "lon": -2.24, "albums": 3, "share": 0.6}
+    assert [c["key"] for c in world["cities"]] == ["Manchester, UK", "Los Angeles, US"]
+    assert world["genres"] == [{"name": "Rock", "albums": 5, "share": 1.0}, {"name": "Electronic", "albums": 1, "share": 0.2}]
+    assert world["styles"][0] == {"name": "Post-Punk", "albums": 3, "share": 0.6}
+    assert world["labels"][:2] == [{"name": "Factory", "albums": 2, "share": 0.4}, {"name": "Slash", "albums": 2, "share": 0.4}]
+    assert len(build_world(ALBUMS, topics, WorldSettings(max_styles=2))["styles"]) == 2
+    assert WorldSettings.from_config({"max_cities": 0}).max_cities == 0
+
+
+def test_build_world_limits_cities():
+    from musiccrawler.export.world import WorldSettings, build_world
+
+    cities = [{"key": f"C{i}", "name": f"C{i}", "country": "DE", "lat": 50.123 + i, "lon": 8.456, "albums": 10 - i} for i in range(5)]
+    cities.insert(1, {"key": "Ohne", "name": "Ohne", "country": "DE", "lat": None, "lon": None, "albums": 9})  # ohne Koordinaten nicht einzeichnen
+    world = build_world(ALBUMS, {"country": [], "city": cities}, WorldSettings(max_cities=3))
+    assert [c["key"] for c in world["cities"]] == ["C0", "C1", "C2"] and world["cities"][0]["lat"] == 50.12
+    assert world["totals"]["cities"] == 6
+    assert len(build_world(ALBUMS, {"city": cities}, WorldSettings(max_cities=0))["cities"]) == 5
+
+
 def _place(label, country, sitelinks, aliases=()):
     return {"labels": {"en": {"value": label}}, "aliases": {"en": [{"value": a} for a in aliases]},
             "sitelinks": {f"wiki{i}": {} for i in range(sitelinks)},
