@@ -4,7 +4,7 @@ import logging
 import urllib.parse
 from typing import Any, Dict, List, Optional, Tuple
 
-from .http import fetch_json
+from .http import RetryPolicy, fetch_json
 
 log = logging.getLogger(__name__)
 
@@ -105,6 +105,16 @@ def facts(entity: Dict[str, Any]) -> Dict[str, Any]:
 
 SPARQL = "https://query.wikidata.org/sparql"
 
+# Der Server bricht Abfragen nach 60 s ab (HTTP 500); wir warten etwas länger, damit seine Antwort ankommt.
+# Timeouts und Serverfehler: zwei weitere Versuche nach 20 s und 60 s. 429 regelt rate_limit.py (Retry-After).
+SPARQL_TIMEOUT = 65
+SPARQL_RETRY = RetryPolicy(
+    attempts=3,
+    retry_status=lambda status: status in (500, 502, 503, 504),
+    status_wait=lambda status, attempt: 20 * 3**attempt,
+    error_wait=lambda attempt: 20 * 3**attempt,
+)
+
 
 def search(name: str, lang: str = "en", limit: int = 7) -> List[Dict[str, str]]:
     """Kandidaten für einen Namen: [{'id': 'Q...', 'label': ..., 'description': ...}]"""
@@ -177,14 +187,16 @@ def commons_url(entity: Dict[str, Any], prop: str = "P18") -> str:
 
 def subclasses(entity_id: str, limit: int = 50) -> List[str]:
     """Einträge, die 'Unterklasse von' (P279) diesem sind, z. B. Untergenres."""
-    query = f"SELECT ?item WHERE {{ ?item wdt:P279 wd:{entity_id} . }} LIMIT {limit}"
-    params = urllib.parse.urlencode({"query": query, "format": "json"})
-    data = fetch_json(f"{SPARQL}?{params}", headers={"Accept": "application/sparql-results+json"}, timeout=20)
-    return [qid(b["item"]["value"]) for b in data.get("results", {}).get("bindings", []) if b.get("item", {}).get("value")]
+    rows = sparql(f"SELECT ?item WHERE {{ ?item wdt:P279 wd:{entity_id} . }} LIMIT {limit}")
+    return [qid(row["item"]) for row in rows if row.get("item")]
 
 
 def sparql(query: str) -> List[Dict[str, str]]:
-    """Führt eine SPARQL-Abfrage aus: eine Zeile pro Ergebnis, {variable: wert}."""
+    """
+    Führt eine SPARQL-Abfrage aus: eine Zeile pro Ergebnis, {variable: wert}.
+    Alle Worker teilen sich den Endpunkt (eine Abfrage zur Zeit, siehe rate_limit.py).
+    """
     params = urllib.parse.urlencode({"query": query, "format": "json"})
-    data = fetch_json(f"{SPARQL}?{params}", headers={"Accept": "application/sparql-results+json"}, timeout=30)
+    data = fetch_json(f"{SPARQL}?{params}", headers={"Accept": "application/sparql-results+json"},
+                      timeout=SPARQL_TIMEOUT, retry=SPARQL_RETRY)
     return [{k: v.get("value", "") for k, v in row.items()} for row in data.get("results", {}).get("bindings", [])]

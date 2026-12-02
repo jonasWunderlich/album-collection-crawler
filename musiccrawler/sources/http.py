@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Union
 
 from . import rate_limit
 
@@ -42,13 +42,17 @@ class RetryPolicy:
     attempts:      Anzahl Versuche insgesamt
     retry_status:  welche HTTP-Statuscodes erneut versucht werden
     status_wait:   Wartezeit vor dem nächsten Versuch nach HTTP-Fehler (status, versuch) -> Sekunden
-    error_wait:    Wartezeit nach Netzwerkfehlern (Timeout, Verbindungsabbruch, ...)
+    error_wait:    Wartezeit nach Netzwerkfehlern (Timeout, Verbindungsabbruch, ...): Sekunden oder
+                   versuch -> Sekunden (für wachsende Wartezeiten, z. B. bei schweren SPARQL-Abfragen)
     """
 
     attempts: int = 1
     retry_status: Callable[[int], bool] = field(default=lambda status: False)
     status_wait: Callable[[int, int], float] = field(default=lambda status, attempt: 0.0)
-    error_wait: float = 2.0
+    error_wait: Union[float, Callable[[int], float]] = 2.0
+
+    def wait_after_error(self, attempt: int) -> float:
+        return float(self.error_wait(attempt) if callable(self.error_wait) else self.error_wait)
 
 
 NO_RETRY = RetryPolicy()
@@ -97,10 +101,12 @@ def fetch(
             wait = retry.status_wait(err.code, attempt)
             log.info(" -> HTTP %s bei %s (Versuch %d/%d). Warte %ss...", err.code, _short(url), attempt + 1, retry.attempts, wait)
             time.sleep(wait)
-        except Exception:
+        except Exception as exc:
             if is_last:
                 raise
-            time.sleep(retry.error_wait)
+            wait = retry.wait_after_error(attempt)
+            log.info(" -> %s bei %s (Versuch %d/%d). Warte %.0fs...", exc, _short(url), attempt + 1, retry.attempts, wait)
+            time.sleep(wait)
         attempt += 1
 
     raise RuntimeError("unreachable")  # pragma: no cover

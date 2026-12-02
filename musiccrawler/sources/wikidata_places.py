@@ -33,19 +33,42 @@ def _point(wkt: str) -> Optional[Tuple[float, float]]:
     return (round(float(match.group(2)), 5), round(float(match.group(1)), 5)) if match else None
 
 
-def venues(place_qid: str, limit: int = 80) -> List[Dict[str, Any]]:
+def _venue_filter(place_qid: str, center: Optional[Tuple[float, float]], radius_km: float) -> str:
     """
-    Konzertorte in einem Ort (auch in Stadtteilen), nur mit Koordinaten, nach Bekanntheit:
-    [{'id', 'label': {'en', 'de'}, 'lat', 'lon', 'opened': '1978', 'closed': '1997', 'sitelinks'}]
-    "closed" ist leer, solange der Ort besteht.
+    Welche Einträge Konzertorte des Orts sind. Die Reihenfolge ist fest vorgegeben (optimizer "None"):
+    erst die Konzertort-Klassen und ihre Unterklassen, dann deren Einträge (weltweit einige zehntausend),
+    zuletzt der Ort. So bleibt die Abfrage für jede Stadt gleich günstig. Früher begann der Server
+    teils beim Ort und ging alle Einträge durch, die (über Stadtteile) darin liegen: bei Großstädten
+    hunderttausende, was in Timeouts endete.
     """
     classes = " ".join(f"wd:{c}" for c in VENUE_CLASSES)
+    head = f"""      hint:Query hint:optimizer "None" .
+      VALUES ?class {{ {classes} }}
+      ?type wdt:P279* ?class .
+      ?item wdt:P31 ?type ."""
+    if center and None not in center:
+        lat, lon = center
+        return f"""{head}
+      ?item wdt:P625 ?where .
+      FILTER(geof:distance(?where, "Point({lon} {lat})"^^geo:wktLiteral) <= {radius_km})"""
+    return f"""{head}
+      {{ ?item wdt:P131+ wd:{place_qid} }} UNION {{ ?item wdt:P276 wd:{place_qid} }}"""
+
+
+def venues(place_qid: str, center: Optional[Tuple[float, float]] = None, radius_km: float = 40,
+           limit: int = 80) -> List[Dict[str, Any]]:
+    """
+    Konzertorte in einem Ort, nur mit Koordinaten, nach Bekanntheit:
+    [{'id', 'label': {'en', 'de'}, 'lat', 'lon', 'opened': '1978', 'closed': '1997', 'sitelinks'}]
+    "closed" ist leer, solange der Ort besteht.
+
+    Mit center (lat, lon): alle Konzertorte im Umkreis von radius_km. Ohne: alle, die (auch über
+    Stadtteile) im Ort liegen (P131) oder dort stehen (P276).
+    """
     query = f"""
 SELECT ?item ?en ?de ?coord ?opened ?closed ?links WHERE {{
   {{ SELECT DISTINCT ?item ?links WHERE {{
-      VALUES ?class {{ {classes} }}
-      ?item wdt:P31/wdt:P279* ?class .
-      {{ ?item wdt:P131+ wd:{place_qid} }} UNION {{ ?item wdt:P276 wd:{place_qid} }}
+{_venue_filter(place_qid, center, radius_km)}
       ?item wikibase:sitelinks ?links .
   }} ORDER BY DESC(?links) LIMIT {limit} }}
   ?item wdt:P625 ?coord .
