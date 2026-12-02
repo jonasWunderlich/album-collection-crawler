@@ -17,7 +17,7 @@ Von außen (Wikidata, Wikipedia, Last.fm, Discogs):
     country       code (wie in library.json), iso, flag, name, lat/lon, description, about, scene, links, image
     city          name, country, countryIso, region, lat/lon, description, about, scene, links, image
 
-Für Karten (country.cities, country.bounds, city.venues, city.bounds, city.share): siehe export/topic_places.py.
+Für Karten (country.cities, bounds, outline, boundsSource, city.venues, city.share): siehe export/topic_places.py.
 Die Zahlen aus der Sammlung kommen aus export/topic_stats.py.
 
 "about" beginnt bei Orten mit dem Text zur Musikgeschichte ("Music of ...", "Musik in ..."), dann die
@@ -135,7 +135,7 @@ def _country_entry(key, wd, data, common, own, lists, related, stats, ctx) -> Di
         **own,
         **lists,
         "cities": cities,
-        "bounds": places.country_map(cities),
+        **places.country_map(cities, data),
     }
 
 
@@ -155,7 +155,7 @@ def _city_entry(key, wd, data, common, own, lists, stats, ctx) -> Dict[str, Any]
         **common,
         "scene": places.scene(data),
         "venues": venues,
-        "bounds": places.city_map(wd.get("lat"), wd.get("lon"), venues),
+        **places.city_map(wd.get("lat"), wd.get("lon"), venues, data),
         **own,
         **lists,
     }

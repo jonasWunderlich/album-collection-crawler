@@ -2,7 +2,7 @@ import pytest
 
 from musiccrawler.core.entities import EntityStore
 from musiccrawler.enrich import topic as module
-from musiccrawler.enrich import topic_places
+from musiccrawler.enrich import topic_area, topic_places
 from musiccrawler.enrich.topic import TopicEnricher, TopicSettings
 from musiccrawler.enrich.topic_ids import collect_topics, flag, iso_code
 from musiccrawler.export.topics import build_topics
@@ -84,6 +84,18 @@ def sources(monkeypatch):
     monkeypatch.setattr(module.lastfm, "api_key", lambda: "")
     monkeypatch.setattr(module.discogs, "count_releases", lambda kind, name: 12345)
     monkeypatch.setattr(module, "fetch_bytes_or_none", lambda url, timeout=15: None)
+
+    # Großbritannien: Hauptinsel, Nordirland (nah) und ein weit entferntes Überseegebiet
+    gb = {"type": "MultiPolygon", "coordinates": [
+        [[[-5.7, 50.0], [1.8, 51.0], [-1.8, 58.6], [-5.0, 58.6], [-5.7, 50.0]]],
+        [[[-8.2, 54.0], [-5.4, 54.0], [-5.4, 55.3], [-8.2, 55.3], [-8.2, 54.0]]],
+        [[[-61.0, -51.0], [-58.0, -51.0], [-58.0, -52.0], [-61.0, -52.0], [-61.0, -51.0]]],
+    ]}
+    monkeypatch.setattr(topic_area.natural_earth, "country", lambda iso, cache_dir: {"name": "UK", "wikidata": "Q145", "geometry": gb} if iso == "GB" else None)
+    manchester = {"type": "Polygon", "coordinates": [[[-2.32, 53.40], [-2.15, 53.40], [-2.15, 53.54], [-2.32, 53.54], [-2.32, 53.40]]]}
+    monkeypatch.setattr(topic_area.nominatim, "lookup", lambda relation: None)
+    monkeypatch.setattr(topic_area.nominatim, "search", lambda name, iso="", qid="": calls.append(("nominatim", name, iso, qid)) or (
+        {"bounds": [[53.40, -2.32], [53.54, -2.15]], "geometry": manchester, "osm": "R146656"} if qid == "Q18125" else None))
     return calls
 
 
@@ -114,6 +126,9 @@ def test_enrich_style_and_city(tmp_path, sources):
     assert venues["The Haçienda"]["historic"] and venues["The Haçienda"]["musicbrainz"] == "mb-hac" and venues["The Haçienda"]["type"] == "Club"
     assert not venues["Manchester Academy"]["historic"]
     assert venues["Russell Club"]["historic"] and venues["Russell Club"]["closed"] == "?" and venues["Russell Club"]["sources"] == ["musicbrainz"]
+
+    assert city["area"]["source"] == "openStreetMap" and city["area"]["osm"] == "R146656"
+    assert ("nominatim", "Manchester", "GB", "Q18125") in sources
 
     assert not enricher.enrich(refs[("city", "Manchester, UK")])  # alles erledigt
 
@@ -147,7 +162,8 @@ def test_build_topics(tmp_path, sources):
     hacienda = next(v for v in manchester["venues"] if v["name"] == "The Haçienda")
     assert hacienda == {"name": "The Haçienda", "nameDe": "", "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "1997",
                         "historic": True, "type": "Club", "wikidata": "Q1033", "musicbrainz": "mb-hac"}
-    assert manchester["bounds"] == [[53.4445, -2.27], [53.5, -2.2119]]
+    assert manchester["bounds"] == [[53.4, -2.32], [53.54, -2.15]] and manchester["boundsSource"] == "openStreetMap"
+    assert manchester["outline"]["type"] == "MultiPolygon"
     assert manchester["decades"] == {"1980s": 2, "1990s": 1} and manchester["popularity"] == 70
 
     la = next(c for c in topics["city"] if c["name"] == "Los Angeles")
@@ -155,7 +171,11 @@ def test_build_topics(tmp_path, sources):
 
     uk = next(c for c in topics["country"] if c["code"] == "UK")
     assert uk["iso"] == "GB" and uk["flag"] == "🇬🇧" and uk["cities"] == [{"name": "Manchester", "key": "Manchester, UK", "lat": 53.48, "lon": -2.24, "albums": 3, "share": 1.0}]
-    assert uk["bounds"] == [[53.48, -2.24], [53.48, -2.24]]
+    assert uk["bounds"] == [[50.0, -8.2], [58.6, 1.8]] and uk["boundsSource"] == "naturalEarth"  # ohne die Falklandinseln
+    assert len(uk["outline"]["coordinates"]) == 3  # der Umriss ist vollständig
+
+    us = next(c for c in topics["country"] if c["code"] == "US")
+    assert us["boundsSource"] == "collection" and us["outline"] is None  # ohne Natural-Earth-Eintrag wie bisher
     assert uk["typicalStyles"] == [{"name": "Post-Punk", "albums": 3, "lift": 1.7}]
 
     post_punk = next(s for s in topics["style"] if s["name"] == "Post-Punk")

@@ -172,6 +172,21 @@ def coordinates(entity: Dict[str, Any]) -> Optional[Tuple[float, float]]:
     return None
 
 
+# Flächeneinheiten in Wikidata -> Faktor zu km²
+AREA_UNITS = {"Q712226": 1.0, "Q35852": 0.01, "Q25343": 1e-6, "Q232291": 2.589988, "Q81292": 0.004047}
+
+
+def area_km2(entity: Dict[str, Any]) -> Optional[float]:
+    """Fläche aus P2046 in km², None wenn unbekannt oder in einer unbekannten Einheit."""
+    for claim in entity.get("claims", {}).get("P2046", []):
+        value = ((claim.get("mainsnak") or {}).get("datavalue") or {}).get("value")
+        if isinstance(value, dict) and "amount" in value:
+            factor = AREA_UNITS.get(str(value.get("unit", "")).rsplit("/", 1)[-1])
+            if factor:
+                return round(float(value["amount"]) * factor, 2)
+    return None
+
+
 def labels(entity: Dict[str, Any]) -> Dict[str, str]:
     return {lang: v.get("value", "") for lang, v in entity.get("labels", {}).items() if v.get("value")}
 

@@ -2,16 +2,23 @@
 Orte für Karten im Frontend: Städte mit Koordinaten und Gewichtung, Konzertorte, Szene, Kartenausschnitte.
 
     country.cities   alle Städte des Landes: {"name", "key" (= cities.json key, für den Link), "lat", "lon", "albums", "share"}
-    country.bounds   Kartenausschnitt um diese Städte, [[süd, west], [nord, ost]]
+    country.bounds   Kartenausschnitt [[süd, west], [nord, ost]]: das Kerngebiet des Landes (Natural Earth),
+                     ohne Daten dazu der Ausschnitt um die Städte
+    country.outline  Umriss als GeoJSON-MultiPolygon ([länge, breite]) zum Einfärben, oder null
     city.venues      Konzertorte mit lat/lon, opened/closed, historic (geschlossen), aus Wikidata und MusicBrainz
-    city.bounds      Ausschnitt um Stadt und Konzertorte
+    city.bounds      Ausdehnung der Stadt (OpenStreetMap, sonst Fläche aus Wikidata) plus Konzertorte,
+                     ohne Daten dazu ±0,02° um Stadt und Konzertorte
+    city.outline     Umriss der Stadt (OpenStreetMap) oder null
+    boundsSource     woher bounds kommt: "naturalEarth", "openStreetMap", "wikidataArea" oder "collection"
+
+Die Ausdehnung sammelt der Schritt "area" (enrich/topic_area.py).
 """
 
 from collections import Counter
 from typing import Any, Dict, List, Optional
 
 from ..core.entities import EntityStore
-from ..core.geo import bounds
+from ..core.geo import bounds, union
 from .topic_stats import TOP
 
 VENUE_FIELDS = ("name", "nameDe", "lat", "lon", "opened", "closed", "historic", "type", "wikidata", "musicbrainz")
@@ -35,8 +42,17 @@ class CityPoints:
                 for key, n in counter.most_common(limit)]
 
 
-def country_map(cities: List[Dict[str, Any]]) -> Optional[List[List[float]]]:
-    return bounds((c["lat"], c["lon"]) for c in cities)
+def _area(data: Dict[str, Any]) -> Dict[str, Any]:
+    area = data.get("area") or {}
+    return area if area.get("bounds") else {}
+
+
+def country_map(cities: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str, Any]:
+    """{"bounds", "outline", "boundsSource"} für die Länderkarte."""
+    area = _area(data)
+    if area:
+        return {"bounds": area["bounds"], "outline": area.get("outline"), "boundsSource": area["source"]}
+    return {"bounds": bounds((c["lat"], c["lon"]) for c in cities), "outline": None, "boundsSource": "collection"}
 
 
 def venues(data: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -44,8 +60,13 @@ def venues(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [{f: v.get(f, "") for f in VENUE_FIELDS} for v in data.get("venues", []) if v.get("lat") is not None]
 
 
-def city_map(lat: Optional[float], lon: Optional[float], city_venues: List[Dict[str, Any]]) -> Optional[List[List[float]]]:
-    return bounds([(lat, lon)] + [(v["lat"], v["lon"]) for v in city_venues], pad=0.02)
+def city_map(lat: Optional[float], lon: Optional[float], city_venues: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str, Any]:
+    """{"bounds", "outline", "boundsSource"} für die Stadtkarte; Konzertorte am Stadtrand bleiben im Ausschnitt."""
+    area = _area(data)
+    if area:
+        return {"bounds": union(area["bounds"], bounds((v["lat"], v["lon"]) for v in city_venues)),
+                "outline": area.get("outline"), "boundsSource": area["source"]}
+    return {"bounds": bounds([(lat, lon)] + [(v["lat"], v["lon"]) for v in city_venues], pad=0.02), "outline": None, "boundsSource": "collection"}
 
 
 def scene(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:

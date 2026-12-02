@@ -17,6 +17,9 @@ Schritte in dieser Reihenfolge, jeder nutzt die Ergebnisse der vorherigen:
                Bands, die hier gegründet wurden, Genres/Szenen von hier, Labels mit Sitz hier, Konzertorte
     venues     nur Städte: Konzertorte mit Koordinaten, bestehende und geschlossene, für die Karte
                (Wikidata und MusicBrainz-Places der Area, zusammengeführt)
+    area       nur Länder und Städte: echte Ausdehnung und Umriss für die Karte
+                 country  Natural Earth (einmal geladen, dann aus dem Cache)
+                 city     OpenStreetMap/Nominatim (max. 1 Anfrage pro Sekunde), sonst Fläche aus Wikidata
     lastfm     Reichweite und Beschreibung des Tags (nur genre/style, braucht API-Key)
     discogs    Anzahl der Releases mit diesem Genre/Style (nur genre/style, braucht DISCOGS_TOKEN)
     images     ein Bild herunterladen (webp)
@@ -25,6 +28,7 @@ Aufteilung:
     topic_ids.py     welche Themen es gibt (Schlüssel, Ländercodes, Städte mit Land)
     topic.py         Einstellungen und die Schritte pro Thema (diese Datei)
     topic_places.py  Szene und Konzertorte eines Orts
+    topic_area.py    Ausdehnung und Umriss eines Orts
     topic_phase.py   die Phase mit Workern und Fortschrittsbalken
 
 Namen, die sich nicht eindeutig zuordnen lassen, stehen in topic_overrides.json:
@@ -47,16 +51,16 @@ from ..core.entities import EntityStore
 from ..core.images import image_download_url, save_webp
 from ..sources import discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
-from . import topic_places
+from . import topic_area, topic_places
 from .entity import set_images, set_links, set_texts
 from .topic_ids import TOPIC_TYPES, TopicRef, iso_code
 from .step_status import StepSwitch, error_status, is_due, is_not_found_error, result_status, retry_after_days, status_map, step_record, today
 
 log = logging.getLogger(__name__)
 
-STEPS = ("wikidata", "wikipedia", "scene", "venues", "lastfm", "discogs", "images")
+STEPS = ("wikidata", "wikipedia", "scene", "venues", "area", "lastfm", "discogs", "images")
 GENRE_ONLY_STEPS = {"lastfm", "discogs"}
-PLACE_ONLY_STEPS = {"scene"}
+PLACE_ONLY_STEPS = {"scene", "area"}
 CITY_ONLY_STEPS = {"venues"}
 
 # Woran man in der Wikidata-Suche einen Musikstil erkennt (Kurzbeschreibung)
@@ -138,6 +142,7 @@ class TopicEnricher:
             "wikipedia": self._wikipedia,
             "scene": self._scene,
             "venues": self._venues,
+            "area": self._area,
             "lastfm": self._lastfm,
             "discogs": self._discogs,
             "images": self._images,
@@ -191,7 +196,7 @@ class TopicEnricher:
                 changed = True
             if name == "wikidata" and found:
                 # neuer Wikidata-Eintrag: Schritte, die mangels Grundlage nichts fanden, gleich erneut versuchen
-                for later in ("wikipedia", "scene", "venues", "images"):
+                for later in ("wikipedia", "scene", "venues", "area", "images"):
                     if (step_record(status.get(later)) or {}).get("status") == "not_found":
                         del status[later]
                 due = list(dict.fromkeys(due + self.due_steps(ref, data)))
@@ -393,6 +398,23 @@ class TopicEnricher:
         data["venues"] = topic_places.venues(qid, data["ids"].get("musicbrainzArea"), (facts.get("lat"), facts.get("lon")))
         log.info("  → Konzertorte %s: %d (%d geschlossen)", ref.name, len(data["venues"]), sum(v["historic"] for v in data["venues"]))
         return bool(data["venues"])
+
+    def _area(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+        facts = data.get("wikidata") or {}
+        if ref.type == "country":
+            area = topic_area.country_area(facts.get("iso") or iso_code(ref.name), self.store.base_dir / "_cache")
+        else:
+            qid = data["ids"].get("wikidata")
+            if not qid:
+                return self._checked(data, "wikidata")
+            area = topic_area.city_area(qid, ref.name.split(",")[0].strip(), facts.get("countryIso") or iso_code(ref.country),
+                                        (facts.get("lat"), facts.get("lon")))
+        if not area:
+            data.pop("area", None)
+            return False
+        data["area"] = area
+        log.info("  → Ausdehnung %s: %s (%s)", ref.name, area["bounds"], area["source"])
+        return True
 
     # ── Last.fm ───────────────────────────────────────────────────────────
 
