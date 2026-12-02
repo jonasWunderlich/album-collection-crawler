@@ -106,13 +106,15 @@ def facts(entity: Dict[str, Any]) -> Dict[str, Any]:
 SPARQL = "https://query.wikidata.org/sparql"
 
 # Der Server bricht Abfragen nach 60 s ab (HTTP 500); wir warten etwas länger, damit seine Antwort ankommt.
-# Timeouts und Serverfehler: zwei weitere Versuche nach 20 s und 60 s. 429 regelt rate_limit.py (Retry-After).
+# Nur ein weiterer Versuch nach 10 s: eine Abfrage, die in den Timeout läuft, tut das meist wieder, und solange
+# wartet jeder Worker (eine SPARQL-Abfrage zur Zeit). Der Schritt bekommt dann "error" und läuft beim nächsten Mal wieder.
+# 429 regelt rate_limit.py (Retry-After).
 SPARQL_TIMEOUT = 65
 SPARQL_RETRY = RetryPolicy(
-    attempts=3,
+    attempts=2,
     retry_status=lambda status: status in (500, 502, 503, 504),
-    status_wait=lambda status, attempt: 20 * 3**attempt,
-    error_wait=lambda attempt: 20 * 3**attempt,
+    status_wait=lambda status, attempt: 10,
+    error_wait=10,
 )
 
 
