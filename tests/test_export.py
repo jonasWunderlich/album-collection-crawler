@@ -143,7 +143,7 @@ def test_album_artists_json(tmp_path):
     assert germs["city"] == {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437}
     assert darby["city"] is None  # keine Stadt bei seinen Alben
     assert germs["members"] == ["Darby Crash"] and germs["aliases"] == ["The Germs", "Germs"]
-    assert germs["genres"] == ["punk", "Rock"] and germs["styles"] == ["Punk", "Hardcore"]
+    assert germs["genres"] == ["Rock"] and "punk" in germs["tags"] and germs["styles"] == ["Punk", "Hardcore"]
     assert germs["tags"] == ["hardcore", "punk", "la punk"]
     assert germs["website"] == "http://germs.example" and germs["bandcamp"] == "https://germs.bandcamp.com/"
     assert [link["portal"] for link in germs["links"]] == ["musicbrainz", "discogs", "wikidata", "wikipedia", "bandcamp", "website"]
@@ -190,7 +190,7 @@ def test_publishers(tmp_path):
     assert slash["discogsId"] == 10418 and slash["labelCode"] == "LC 00123" and slash["type"] == "Original Production"
     assert (slash["founded"], slash["dissolved"], slash["firstYear"], slash["lastYear"]) == ("1978", "2000", "1979", "1981")
     assert slash["parentLabel"] == "Warner Bros. Records" and slash["sublabels"] == ["Ruby Records"]
-    assert slash["genres"] == ["punk"] and slash["styles"] == ["Punk"] and slash["aliases"] == ["Slash Records"]
+    assert slash["genres"] == [] and slash["tags"] == ["punk"] and slash["styles"] == ["Punk"] and slash["aliases"] == ["Slash Records"]
     assert slash["myRating"] == 8.0 and slash["myRatedAlbums"] == 2
     assert slash["image"] == "entities/publisher/" + EntityStore(tmp_path).index("publisher")["Slash"]["path"] + "/images/discogs-1.webp"
     assert "artists" not in slash and "albums" not in slash

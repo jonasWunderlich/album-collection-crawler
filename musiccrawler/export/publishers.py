@@ -18,7 +18,9 @@ entities/publisher/ gesammelt hat, plus das, was library.json über die Alben de
       "founded": "1978", "dissolved": "2000",
       "parentLabel": "Warner Bros. Records",   Discogs
       "sublabels": ["Ruby Records"],           Discogs
-      "genres": [...], "styles": [...], "aliases": [...],
+      "genres": [...], "styles": [...],   genres: nur die 15 Discogs-Hauptgenres
+      "tags": [...],                     übrige Genres/Tags von MusicBrainz
+      "aliases": [...],
       "website": "http://...",
       "bandcamp": "",
       "links": [{"portal": "discogs", "url": "..."}, ...],
@@ -38,7 +40,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.entities import EntityStore
 from .topic_places import CityPoints, collection_cities, home_city
-from .album_artists import _as_id, _discogs_name, _links, _match_key, _split, _unique, _website, community_ratings
+from .album_artists import _as_id, _discogs_name, _links, _match_key, _split, _unique, _website, community_ratings, genres_styles_tags
 
 ENTITY_TYPE = "publisher"
 
@@ -119,8 +121,7 @@ def build_publisher(
         "dissolved": span.get("end") or wd.get("dissolved") or "",
         "parentLabel": next((d["parent_label"] for d in discogs if d.get("parent_label")), ""),
         "sublabels": _unique(s for d in discogs for s in d.get("sublabels", [])),
-        "genres": _unique(mb.get("genres", []) + [g for item in albums for g in _split(item.get("genre"))]),
-        "styles": _unique(s for item in albums for s in _split(item.get("style"))),
+        **genres_styles_tags(albums, mb.get("genres", []), mb.get("tags", [])),
         "aliases": _unique(mb.get("aliases", []) + [a for d in discogs for a in d.get("aliases", []) + d.get("namevariations", [])]),
         "website": _website(data),
         "bandcamp": data.get("ids", {}).get("bandcamp", ""),

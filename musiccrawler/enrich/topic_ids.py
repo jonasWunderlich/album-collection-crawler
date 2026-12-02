@@ -14,6 +14,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from ..core.genres import sort_genres
+
 TOPIC_TYPES = ("genre", "style", "country", "city")
 
 # Länder-Codes aus library.json, die kein ISO-3166-Code sind
@@ -62,9 +64,10 @@ def album_topics(album: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
     country = countries[0] if countries else ""
     cities = raw.get("city")
     cities = [c for c in cities if c] if isinstance(cities, list) else ([cities] if cities else [])
+    genres, styles = sort_genres(raw.get("genre"), raw.get("style"))  # nur Discogs-Hauptgenres sind Genres
     return {
-        "genre": [(g, g) for g in split_values(raw.get("genre"))],
-        "style": [(s, s) for s in split_values(raw.get("style"))],
+        "genre": [(g, g) for g in genres],
+        "style": [(s, s) for s in styles],
         "country": [(c, c) for c in countries],
         "city": [(city_key(str(c).strip(), country)[0], str(c).strip()) for c in cities if str(c).strip()],
     }

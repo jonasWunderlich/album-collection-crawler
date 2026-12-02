@@ -19,7 +19,9 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
                                            lat/lon null, solange die Stadt nicht gecrawlt ist; ohne Stadt null
       "founded": "1977", "dissolved": "1980",   bei Gruppen
       "born": "", "died": "",              bei Personen
-      "genres": [...], "styles": [...], "tags": [...], "aliases": [...],
+      "genres": [...],                     nur die 15 Discogs-Hauptgenres
+      "styles": [...], "tags": [...],      tags: Last.fm/MusicBrainz-Tags und die übrigen MusicBrainz-Genres
+      "aliases": [...],
       "website": "http://...",
       "bandcamp": "https://germs.bandcamp.com/",
       "links": [{"portal": "discogs", "url": "..."}, ...],
@@ -42,6 +44,7 @@ import urllib.parse
 from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.entities import EntityStore
+from ..core.genres import sort_genres, split_tags
 from .library import make_match_key
 from .topic_places import CityPoints, collection_cities, home_city
 
@@ -106,6 +109,26 @@ def _split(value: Any) -> List[str]:
     if isinstance(value, list):
         return [str(v).strip() for v in value if v]
     return [v.strip() for v in str(value or "").split(",") if v.strip()]
+
+
+def genres_styles_tags(albums: List[Dict[str, Any]], source_genres: Iterable[str], tags: Iterable[str]) -> Dict[str, List[str]]:
+    """
+    genres, styles und tags eines Künstlers oder Labels. Genres sind nur die 15 Discogs-Hauptgenres:
+    aus den Alben (umsortiert wie in core/genres.py) und den Hauptgenres der Quelle (MusicBrainz).
+    Die übrigen Genres der Quelle ("post-punk", ...) landen bei den Tags.
+    """
+    genres: List[str] = []
+    styles: List[str] = []
+    for item in albums:
+        album_genres, album_styles = sort_genres(item.get("genre"), item.get("style"))
+        genres += album_genres
+        styles += album_styles
+    source_main, source_rest = split_tags(source_genres)
+    return {
+        "genres": _unique(genres + source_main),
+        "styles": _unique(styles),
+        "tags": _unique(list(tags) + source_rest),
+    }
 
 
 def _artists(item: Dict[str, Any]) -> List[str]:
@@ -281,9 +304,7 @@ def build_artist(
         "foundedIn": mb.get("begin_area", ""),
         "city": home_city(albums, cities) if cities else None,
         **_life_span(mb, wd, is_person),
-        "genres": _unique(mb.get("genres", []) + [g for item in albums for g in _split(item.get("genre"))]),
-        "styles": _unique(s for item in albums for s in _split(item.get("style"))),
-        "tags": _unique(mb.get("tags", []) + lastfm.get("tags", [])),
+        **genres_styles_tags(albums, mb.get("genres", []), mb.get("tags", []) + lastfm.get("tags", [])),
         "aliases": _unique(mb.get("aliases", []) + [a for d in discogs for a in d.get("aliases", []) + d.get("namevariations", [])]),
         "website": _website(data),
         "bandcamp": data.get("ids", {}).get("bandcamp", ""),

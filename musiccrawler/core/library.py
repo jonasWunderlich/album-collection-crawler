@@ -10,6 +10,8 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List
 
+from .genres import sort_genres
+
 log = logging.getLogger(__name__)
 
 
@@ -49,11 +51,10 @@ def normalize_album(raw: Dict[str, Any]) -> Dict[str, Any]:
         publisher_list = []
 
     # Genre & Style
-    genres = raw.get("genre")
-    genre = ", ".join(str(g).strip() for g in genres if g) if isinstance(genres, list) else str(genres or "").strip()
-
-    styles = raw.get("style")
-    style = ", ".join(str(s).strip() for s in styles if s) if isinstance(styles, list) else str(styles or "").strip()
+    # Genre & Style: nur die 15 Discogs-Hauptgenres sind Genres, der Rest wandert zu den Styles
+    genres, styles = sort_genres(raw.get("genre"), raw.get("style"))
+    genre = ", ".join(genres)
+    style = ", ".join(styles)
 
     country = str(raw.get("country") or "").strip()
     city = str(raw.get("city") or "").strip()
