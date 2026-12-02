@@ -20,7 +20,8 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
       "founded": "1977", "dissolved": "1980",   bei Gruppen
       "born": "", "died": "",              bei Personen
       "genres": [...],                     nur die 15 Discogs-Hauptgenres
-      "styles": [...], "tags": [...],      tags: Last.fm/MusicBrainz-Tags und die übrigen MusicBrainz-Genres
+      "styles": [...],                     Styles der Alben, dazu MusicBrainz-Genres, die kein Hauptgenre sind
+      "tags": [...],                       Last.fm/MusicBrainz-Tags
       "aliases": [...],
       "website": "http://...",
       "bandcamp": "https://germs.bandcamp.com/",
@@ -115,7 +116,7 @@ def genres_styles_tags(albums: List[Dict[str, Any]], source_genres: Iterable[str
     """
     genres, styles und tags eines Künstlers oder Labels. Genres sind nur die 15 Discogs-Hauptgenres:
     aus den Alben (umsortiert wie in core/genres.py) und den Hauptgenres der Quelle (MusicBrainz).
-    Die übrigen Genres der Quelle ("post-punk", ...) landen bei den Tags.
+    Die übrigen Genres der Quelle ("post-punk", ...) sind Styles und kommen hinter die Styles der Alben.
     """
     genres: List[str] = []
     styles: List[str] = []
@@ -126,8 +127,8 @@ def genres_styles_tags(albums: List[Dict[str, Any]], source_genres: Iterable[str
     source_main, source_rest = split_tags(source_genres)
     return {
         "genres": _unique(genres + source_main),
-        "styles": _unique(styles),
-        "tags": _unique(list(tags) + source_rest),
+        "styles": _unique(styles + source_rest),
+        "tags": _unique(tags),
     }
 
 

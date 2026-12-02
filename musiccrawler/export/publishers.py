@@ -18,8 +18,8 @@ entities/publisher/ gesammelt hat, plus das, was library.json über die Alben de
       "founded": "1978", "dissolved": "2000",
       "parentLabel": "Warner Bros. Records",   Discogs
       "sublabels": ["Ruby Records"],           Discogs
-      "genres": [...], "styles": [...],   genres: nur die 15 Discogs-Hauptgenres
-      "tags": [...],                     übrige Genres/Tags von MusicBrainz
+      "genres": [...], "styles": [...],   genres: nur die 15 Discogs-Hauptgenres, der Rest unter styles
+      "tags": [...],                     Tags von MusicBrainz
       "aliases": [...],
       "website": "http://...",
       "bandcamp": "",

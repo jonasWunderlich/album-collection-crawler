@@ -47,7 +47,8 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 - **Genre vs. Style:** Genre sind nur die 15 Discogs-Hauptgenres (Blues, Brass & Military, Children's, Classical,
   Electronic, Folk, World, & Country, Funk / Soul, Hip Hop, Jazz, Latin, Non-Music, Pop, Reggae, Rock, Stage & Screen).
   Alles andere im Genre-Feld wird beim Laden, Crawlen und Export zum Style; Schreibweisen werden vereinheitlicht.
-  MusicBrainz-Genres von Künstlern/Labels landen unter `tags`, außer sie sind ein Hauptgenre. (`musiccrawler/core/genres.py`)
+  MusicBrainz-Genres von Künstlern/Labels, die kein Hauptgenre sind, werden zu Styles (albumArtists.json,
+  publisher.json und musicbrainz.styles in export/entities). (`musiccrawler/core/genres.py`)
 - **genres.json, styles.json, countries.json, cities.json** (bis #15: genre/style/country/city.json): ein Eintrag pro Wert, nach Albenzahl sortiert.
   - Aus der Sammlung: Albenzahl, Künstlerzahl, erstes/letztes Jahr, Jahrzehnte, `myRating`, `popularity`
     (Durchschnitt), Top-Künstler und -Labels, gewichtete Genres/Styles/Länder/Städte (`albums`, `share`) und

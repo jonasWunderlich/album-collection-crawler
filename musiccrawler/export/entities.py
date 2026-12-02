@@ -14,7 +14,8 @@ Index-Eintrag (reicht für Listen und Filterseiten):
               "description": {"en": "American punk rock band"}, "sources": ["discogs", "wikipedia"]}
 
 Exportiert werden nur Entitäten, die auf einem exportierten (nicht versteckten) Album vorkommen.
-Interne Felder wie "status" bleiben weg, Bilder bekommen zusätzlich "src" (Pfad für die App).
+Interne Felder wie "status" bleiben weg, musicbrainz.genres enthält nur Discogs-Hauptgenres
+(der Rest steht unter musicbrainz.styles), Bilder bekommen zusätzlich "src" (Pfad für die App).
 """
 
 import logging
@@ -22,7 +23,9 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Set
 
 from ..core.entities import EntityStore
+from ..core.genres import split_tags
 from ..enrich.topic_ids import TOPIC_TYPES, album_topics
+from .album_artists import _unique
 from .files import copy_file, write_json
 
 log = logging.getLogger(__name__)
@@ -53,9 +56,19 @@ def _short(text: Dict[str, Any]) -> Dict[str, Any]:
     return {**{k: v for k, v in text.items() if k not in ("text", "summary")}, "text": summary}
 
 
+def _sorted_source_genres(source: Any) -> Any:
+    """MusicBrainz-Daten mit genres nur aus Discogs-Hauptgenres; der Rest wandert nach styles."""
+    if not isinstance(source, dict) or not source.get("genres"):
+        return source
+    genres, rest = split_tags(source["genres"])
+    return {**source, "genres": genres, "styles": _unique(list(source.get("styles") or []) + rest)}
+
+
 def export_entity(data: Dict[str, Any], url_base: str, text_mode: str) -> Dict[str, Any]:
     """Die App-Fassung eines entity.json."""
     result = {k: v for k, v in data.items() if k != "status"}
+    if "musicbrainz" in result:
+        result["musicbrainz"] = _sorted_source_genres(result["musicbrainz"])
     if text_mode == "none":
         result["texts"] = []
     elif text_mode == "summary":
