@@ -52,6 +52,7 @@
         "album_artists": { "enabled": true, "file": "albumArtists.json" },
         "publishers": { "enabled": true, "file": "publisher.json" },
         "topics": { "enabled": true, "files": { "genre": "genres.json", "style": "styles.json", "country": "countries.json", "city": "cities.json" } },
+        "world": { "enabled": true, "file": "world.json", "max_cities": 2000, "max_styles": 50, "max_labels": 25, "max_artists": 25 },
         "entities": { "enabled": true, "out_dir": "export/entities", "url_prefix": "entities", "types": ["albumArtist", "publisher", "genre", "style", "country", "city"], "texts": "full", "images": true }
     },
     "naming": {

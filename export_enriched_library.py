@@ -11,6 +11,8 @@ Schreibt in den Ordner config.json -> export.resources_dir:
     genres.json, styles.json, countries.json, cities.json
                          Beschreibung, Fakten, Musikgeschichte/Szene der Orte, Koordinaten, dazu
                          gewichtete Genres/Styles/Länder/Städte und Bewertungen aus der eigenen Sammlung
+    world.json           kompakter Überblick für die Weltansicht: Kennzahlen, Länder mit Gewichtung, Städte
+                         zum Einzeichnen (höchstens export.world.max_cities), Genres, Styles, Labels, Künstler
 
 Nicht in das Quarkus-Projekt, sondern in eigene Ordner (relativ zum Crawler-Ordner) kommen:
 
@@ -41,6 +43,7 @@ from musiccrawler.export.album_artists import build_album_artists
 from musiccrawler.export.popularity import add_popularity
 from musiccrawler.export.publishers import build_publishers
 from musiccrawler.export.topics import build_topics
+from musiccrawler.export.world import WorldSettings, build_world
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
 from musiccrawler.export.files import write_json
@@ -66,6 +69,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-album-artists", action="store_true", help="Keine albumArtists.json schreiben")
     parser.add_argument("--no-publishers", action="store_true", help="Keine publisher.json schreiben")
     parser.add_argument("--no-topics", action="store_true", help="Keine genres.json, styles.json, countries.json, cities.json schreiben")
+    parser.add_argument("--no-world", action="store_true", help="Keine world.json schreiben")
+    parser.add_argument("--max-cities", type=int, default=None, help="Höchstens so viele Städte in world.json (0 = alle, statt export.world.max_cities)")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -142,12 +147,26 @@ def main() -> None:
         write_json(publishers_file, publishers)
 
     topics_cfg = cfg.get("topics", {})
+    topics = {}
     if topics_cfg.get("enabled", True) and not args.no_topics:
         files = {"genre": "genres.json", "style": "styles.json", "country": "countries.json", "city": "cities.json", **topics_cfg.get("files", {})}
         topics = build_topics(albums, image_prefix=entities_prefix if images_exported else "", types=files)
         for topic_type, entries in topics.items():
             log.info("Speichere %d Einträge in '%s'...", len(entries), out_dir / files[topic_type])
             write_json(out_dir / files[topic_type], entries)
+
+    world_cfg = cfg.get("world", {})
+    if world_cfg.get("enabled", True) and not args.no_world:
+        if not {"country", "city"} <= topics.keys():
+            topics = {**build_topics(albums, types=("country", "city")), **topics}
+        settings = WorldSettings.from_config(world_cfg)
+        if args.max_cities is not None:
+            settings.max_cities = args.max_cities
+        world = build_world(albums, topics, settings)
+        world_file = out_dir / world_cfg.get("file", "world.json")
+        log.info("Speichere Weltansicht (%d Länder, %d von %d Städten) in '%s'...",
+                 len(world["countries"]), len(world["cities"]), world["totals"]["cities"], world_file)
+        write_json(world_file, world, indent=None)
 
     years_file = out_dir / cfg.get("years_file", "releaseYears.json")
     log.info("Speichere Jahre & Jahrzehnte in '%s'...", years_file)
