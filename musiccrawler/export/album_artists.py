@@ -14,6 +14,9 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
       "country": "US",
       "area": "Los Angeles",               Region/Stadt laut MusicBrainz
       "foundedIn": "Los Angeles",          Gründungs- bzw. Geburtsort
+      "city": {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.05, "lon": -118.24},
+                                           häufigste Stadt seiner Alben (library.json), key wie in cities.json;
+                                           lat/lon null, solange die Stadt nicht gecrawlt ist; ohne Stadt null
       "founded": "1977", "dissolved": "1980",   bei Gruppen
       "born": "", "died": "",              bei Personen
       "genres": [...], "styles": [...], "tags": [...], "aliases": [...],
@@ -39,6 +42,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.entities import EntityStore
 from .library import make_match_key
+from .topic_places import CityPoints, collection_cities, home_city
 
 ENTITY_TYPE = "albumArtist"
 
@@ -213,6 +217,7 @@ def build_artist(
     albums: List[Dict[str, Any]],
     image_base: str = "",
     entries: Optional[List[Dict[str, Any]]] = None,
+    cities: Optional[CityPoints] = None,
 ) -> Dict[str, Any]:
     """
     Ein Eintrag der albumArtists.json aus entity.json (darf leer sein), den Alben des Künstlers
@@ -250,6 +255,7 @@ def build_artist(
         "country": mb.get("country", ""),
         "area": mb.get("area", ""),
         "foundedIn": mb.get("begin_area", ""),
+        "city": home_city(albums, cities) if cities else None,
         **_life_span(mb, wd, is_person),
         "genres": _unique(mb.get("genres", []) + [g for item in albums for g in _split(item.get("genre"))]),
         "styles": _unique(s for item in albums for s in _split(item.get("style"))),
@@ -292,11 +298,12 @@ def build_album_artists(
         for name in _artists(item):
             by_artist.setdefault(name, []).append(item)
 
+    cities = collection_cities(albums, store)
     index = store.index(ENTITY_TYPE)
     result = []
     for name in sorted(by_artist, key=str.lower):
         data = store.load(ENTITY_TYPE, name) if name in index else {}
         image_base = f"{image_prefix}/{ENTITY_TYPE}/{index[name]['path']}" if image_prefix and name in index else ""
         entries = [crawl_lookup.get(_match_key(item), {}) for item in by_artist[name]]
-        result.append(build_artist(name, data, by_artist[name], image_base, entries))
+        result.append(build_artist(name, data, by_artist[name], image_base, entries, cities))
     return result

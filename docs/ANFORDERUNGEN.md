@@ -32,6 +32,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - `discogsId`: zuerst aus `discogs_artist_id` der library, dann aus den Künstlerdaten, Discogs-Links oder
     Album-Credits
   - `myRating`, dazu nur die Zusammenfassung `communityRating`/`communityVotes` (#5, #11)
+  - `city`: häufigste Stadt seiner Alben mit `key` (Link auf cities.json) und `lat`/`lon` für die Karte (#18)
 - **publisher.json:** ein Eintrag pro Label mit:
   - `discogsId`, Typ und Label-Code
   - Ort, Gründung und Auflösung
@@ -40,6 +41,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - Links, Texten und Bild
   - `firstYear`/`lastYear` der eigenen Alben
   - `myRating` und `communityRating`/`communityVotes`
+  - `city`: häufigste Stadt seiner Alben mit `key` und `lat`/`lon` (#18)
 
   Keine Künstlerliste und keine Albenzahl. (#11)
 - **genres.json, styles.json, countries.json, cities.json** (bis #15: genre/style/country/city.json): ein Eintrag pro Wert, nach Albenzahl sortiert.
@@ -53,9 +55,13 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - city: Name, Land, Region, Koordinaten, Szene (bekannte Bands, Genres, Labels, Konzertorte laut Wikidata). (#14)
   - Für Karten im Frontend (#14):
     - Länderkarte: `country.cities` enthält alle Städte des Landes mit `key` (Link auf cities.json), `lat`/`lon`,
-      `albums` und `share` (Gewichtung). Dazu `bounds` als Kartenausschnitt.
+      `albums` und `share` (Gewichtung). Dazu `bounds` als Kartenausschnitt: das Kerngebiet des Landes aus
+      Natural Earth (ohne Überseegebiete), nicht mehr das Rechteck um die Städte der Sammlung, und `outline`
+      als vereinfachter GeoJSON-Umriss zum Einfärben. `boundsSource` sagt, woher `bounds` kommt.
     - Stadtkarte: `city.venues` mit Koordinaten, Eröffnungs- und Schließjahr und `historic` (geschlossen), aus
-      Wikidata und MusicBrainz. Dazu `bounds` um Stadt und Konzertorte.
+      Wikidata und MusicBrainz. Dazu `bounds` als echte Ausdehnung der Stadt aus OpenStreetMap (Nominatim, über die
+      OSM-Relation aus Wikidata; ohne Treffer ein Quadrat mit der Wikidata-Fläche), erweitert um die Konzertorte,
+      und `outline` als Stadtumriss.
     - Weltkarte (Complete-Seite): cities.json mit `lat`/`lon`, `albums` und `share` (Anteil an der ganzen Sammlung).
     - Länder: `iso` ist der ISO-3166-Code („GB“), `code` bleibt wie in library.json.
 
@@ -68,7 +74,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Anzahl, Prozent, Restzeit und den aktuellen Eintrag, dazu die Tasten `s` (überspringen) und `q` (beenden).
   Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.
 - **Genres, Styles, Länder und Städte:** eigene Phase „Genres, Styles & Orte“ mit den Schritten `wikidata`,
-  `wikipedia`, `scene`, `venues`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
+  `wikipedia`, `scene`, `venues`, `area`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
   Falsch zugeordnete Namen lassen sich in `topic_overrides.json` korrigieren. Discogs-Seiten werden nicht gescrapt,
   nur Link und Releasezahl über die API. (#14)
 - **Parallel crawlen:** Alben, Künstler/Labels, Genres/Styles/Orte und Cover laufen mit mehreren Workern

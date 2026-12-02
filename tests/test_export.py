@@ -108,9 +108,10 @@ def test_album_artists_json(tmp_path):
         "texts": [{"source": "wikipedia", "lang": "en", "title": "Germs", "url": "u", "text": "LA punk band.", "license": "CC BY-SA 4.0"}],
         "images": [{"source": "wikipedia", "url": "https://img/1.jpg", "file": "images/wikipedia-1.webp"}],
     })
+    store.save("city", "Los Angeles, US", {"wikidata": {"lat": 34.0522, "lon": -118.2437}})
     store.save_index()
     albums = [
-        {"albumArtist": ["Germs"], "title": "(GI)", "rating": "9", "genre": ["Rock"], "style": ["Punk"]},
+        {"albumArtist": ["Germs"], "title": "(GI)", "rating": "9", "genre": ["Rock"], "style": ["Punk"], "country": "US", "city": "Los Angeles, CA"},
         {"albumArtist": ["Germs", "Darby Crash"], "title": "Live", "rating": "8", "style": ["Hardcore"]},
         {"albumArtist": ["Germs"], "title": "Demo", "rating": "?"},
     ]
@@ -139,6 +140,8 @@ def test_album_artists_json(tmp_path):
     assert germs["communityRating"] == 7.5 and germs["communityVotes"] == 406
     assert (germs["type"], germs["founded"], germs["dissolved"], germs["born"]) == ("Group", "1977", "1980", "")
     assert (germs["country"], germs["area"], germs["foundedIn"]) == ("US", "Los Angeles", "Los Angeles")
+    assert germs["city"] == {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437}
+    assert darby["city"] is None  # keine Stadt bei seinen Alben
     assert germs["members"] == ["Darby Crash"] and germs["aliases"] == ["The Germs", "Germs"]
     assert germs["genres"] == ["punk", "Rock"] and germs["styles"] == ["Punk", "Hardcore"]
     assert germs["tags"] == ["hardcore", "punk", "la punk"]
@@ -172,9 +175,10 @@ def test_publishers(tmp_path):
                      "sublabels": ["Ruby Records"], "aliases": [], "namevariations": ["Slash Records"]}],
         "images": [{"source": "discogs", "url": "https://img/logo.jpg", "file": "images/discogs-1.webp"}],
     })
+    store.save("city", "Los Angeles, US", {"wikidata": {"lat": 34.0522, "lon": -118.2437}})
     store.save_index()
     albums = [
-        {"albumArtist": ["Germs"], "title": "(GI)", "publisher": ["Slash"], "releaseYear": "1979", "rating": "9", "style": ["Punk"]},
+        {"albumArtist": ["Germs"], "title": "(GI)", "publisher": ["Slash"], "releaseYear": "1979", "rating": "9", "style": ["Punk"], "country": "US", "city": "Los Angeles"},
         {"albumArtist": ["X"], "title": "Wild Gift", "publisher": ["Slash", "Ruby Records"], "releaseYear": "1981", "rating": "7"},
     ]
     logs = {"x___wildgift": {"discogs": {"raw_data": {"community": {"rating": {"average": 4.0, "count": 50}},
@@ -190,6 +194,7 @@ def test_publishers(tmp_path):
     assert slash["myRating"] == 8.0 and slash["myRatedAlbums"] == 2
     assert slash["image"] == "entities/publisher/" + EntityStore(tmp_path).index("publisher")["Slash"]["path"] + "/images/discogs-1.webp"
     assert "artists" not in slash and "albums" not in slash
+    assert slash["city"] == {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437} and ruby["city"] is None
 
 
 def test_popularity():

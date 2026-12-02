@@ -695,18 +695,18 @@ The script tracks enrichment states and override settings inside a persistent JS
       core/       shared basics, no network and no HTML
                   config.py, library.py (load + normalize library.json), album_log.py (log/<year>.json),
                   album_texts.py (album_texts/...), entities.py (entities/...), images.py, naming.py (slugs, cover file names), run_control.py (skippable phases, keys, progress bar),
-                  workers.py (run_parallel: several entries at once, results saved in the main thread), geo.py (distances, map bounds),
+                  workers.py (run_parallel: several entries at once, results saved in the main thread), geo.py (distances, map bounds, simplified outlines),
                   console.py, logging_setup.py
       sources/    one module per external source, only "fetch and parse"
                   http.py (shared client: user agent, retries), rate_limit.py (limits per host for all workers, 429/Retry-After pauses),
-                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene and venues of a place), wikipedia.py, lrclib.py, reviews.py,
+                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene and venues of a place), natural_earth.py (country borders), nominatim.py (city outlines, OpenStreetMap), wikipedia.py, lrclib.py, reviews.py,
                   coverart.py, lastfm.py, itunes.py
       enrich/     uses the sources to fill the logs
                   album.py (one method per step), album_texts.py (Wikipedia, Bandcamp details, lyrics, reviews),
                   album_phase.py (runs all albums, saves regularly),
                   entity_ids.py (which artists/labels, known IDs), entity.py (one method per step), entity_phase.py,
                   topic_ids.py (which genres/styles/countries/cities, keys and country codes), topic.py (one method per step),
-                  topic_places.py (scene and venues of a place), topic_phase.py,
+                  topic_places.py (scene and venues of a place), topic_area.py (real extent and outline of a place), topic_phase.py,
                   step_status.py (found / not_found / error and when to retry)
       covers/     find, download and store cover art (originals + webp thumbnails)
       export/     what the Quarkus app gets (only reads, never crawls): library.py, album_texts.py, entities.py,
@@ -799,6 +799,7 @@ for every genre, style, country and city of the albums. Cities are keyed `"<city
 | `wikipedia` | main article en + de, and for places the music history article ("Music of the United Kingdom", "Musik in Manchester") in full | all |
 | `scene`     | from Wikidata: best known bands founded there, genres, labels and venues of the place          | country, city |
 | `venues`    | concert venues with coordinates, open and closed ones (Wikidata, incl. districts, plus MusicBrainz places of the city's area), opening/closing year; hits more than 40 km away are dropped. Wikidata is searched within 40 km of the city centre (without coordinates: by administrative area); SPARQL queries run one at a time for all workers, timeouts are retried after 20 s and 60 s | city |
+| `area`      | real extent and outline for maps. Countries: Natural Earth 1:50m borders (downloaded once, ~3 MB, cached in `entities/_cache/` for a year), keyed by ISO code. Cities: OpenStreetMap via Nominatim, by the OSM relation from Wikidata (P402), else a name + country search that only accepts a hit with the same Wikidata ID; without a hit a square with the Wikidata area (P2046). Nominatim gets at most 1 request per second for all workers | country, city |
 | `lastfm`    | tag description (en + de) and reach                                                           | genre, style |
 | `discogs`   | link to the Discogs genre/style page and the number of releases (API, needs `DISCOGS_TOKEN`)  | genre, style |
 | `images`    | downloads `max_images` image(s) as webp                                                       | all |
@@ -997,6 +998,7 @@ Albums without Discogs and MusicBrainz data get `null`. Discogs numbers are for 
     {
       "name": "Germs", "discogsId": 257157, "type": "Group", "realname": "", "members": ["Darby Crash", ...], "memberOf": [],
       "country": "US", "area": "Los Angeles", "foundedIn": "Los Angeles",
+      "city": {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437},
       "founded": "1977", "dissolved": "1980", "born": "", "died": "",
       "genres": [...], "styles": [...], "tags": [...], "aliases": [...],
       "website": "...", "bandcamp": "https://germs.bandcamp.com/",
@@ -1010,6 +1012,8 @@ Albums without Discogs and MusicBrainz data get `null`. Discogs numbers are for 
 
 `discogsId` is the Discogs artist ID: from `discogs_artist_id` in library.json, else from the crawled artist data or any Discogs link of the artist, else from the Discogs data of the artist's
 albums (credited artist with the same name); `null` if none was found.
+`city` is the most frequent city of the artist's albums (library.json) with its coordinates; `key` is the key in
+cities.json (for the link), `lat`/`lon` are `null` while the city is not crawled yet, `city` is `null` without any city.
 `myRating` is the average of your own album ratings (1-10, albums without a rating don't count).
 `communityRating` is the community average on the same 1-10 scale, weighted by votes, from the Discogs and
 MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rating of the artist
@@ -1023,6 +1027,7 @@ are still listed. Switch off with `--no-album-artists` or `export.album_artists.
       "name": "Slash", "discogsId": 10418, "type": "Original Production", "disambiguation": "",
       "description": {"en": "American record label"}, "labelCode": "LC 00123",
       "country": "US", "area": "Los Angeles", "founded": "1978", "dissolved": "2000",
+      "city": {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437},
       "parentLabel": "Warner Bros. Records", "sublabels": ["Ruby Records"],
       "genres": ["punk"], "styles": ["Punk"], "aliases": ["Slash Records"],
       "website": "", "bandcamp": "", "links": [...], "about": [...], "image": "entities/publisher/...", "imageUrl": "...",
@@ -1030,7 +1035,7 @@ are still listed. Switch off with `--no-album-artists` or `export.album_artists.
       "myRating": 8.0, "myRatedAlbums": 2, "communityRating": 8.0, "communityVotes": 50
     }
 
-`firstYear`/`lastYear` span your albums on the label. `discogsId` comes from the crawled label data, any Discogs
+`firstYear`/`lastYear` span your albums on the label. `city` as for artists: the most frequent city of the label's albums. `discogsId` comes from the crawled label data, any Discogs
 label link, or else the labels in the Discogs data of the albums. Switch off with `--no-publishers` or `export.publishers.enabled`.
 
 `genres.json`, `styles.json`, `countries.json` and `cities.json` (Quarkus folder, switch off with `--no-topics` or
@@ -1045,9 +1050,15 @@ library.json, e.g. "UK"), `iso` ("GB"), `flag`, `name`, `lat`/`lon`, `scene`; ci
 
 Prepared for maps: every city reference (`country.cities`, `genre.cities`, ...) has `name`, `key` (= `key` in
 cities.json, for the link), `lat`, `lon`, `albums` and `share`. `country.cities` lists all cities of the country and
-`country.bounds` is the map section around them (`[[south, west], [north, east]]`, e.g. Leaflet `fitBounds`).
+`country.bounds` is the map section (`[[south, west], [north, east]]`, e.g. Leaflet `fitBounds`): the country's core
+area from Natural Earth (Germany `[[47.28, 5.86], [55.06, 15.02]]`; far away parts like French Guiana or Alaska are left
+out). `country.outline` is the full outline as a simplified GeoJSON `MultiPolygon` (`[lon, lat]`, e.g. Leaflet
+`L.geoJSON`) to colour the country, about 2-8 KB per country.
 A city has `countryIso`, `share` (part of the whole collection, for the world map), `venues` (`name`, `lat`, `lon`,
-`opened`, `closed`, `historic`, `type`, `wikidata`, `musicbrainz`) and `bounds` around the city and its venues.
+`opened`, `closed`, `historic`, `type`, `wikidata`, `musicbrainz`), `bounds` (the city's extent from OpenStreetMap,
+widened to include its venues) and `outline` (city boundary from OpenStreetMap, or `null`).
+`boundsSource` says where `bounds` comes from: `naturalEarth`, `openStreetMap`, `wikidataArea` or `collection`
+(no data from the `area` step yet: as before, around the cities of the country, or ±0.02° around city and venues).
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images

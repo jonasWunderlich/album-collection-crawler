@@ -36,6 +36,8 @@ HOST_MIN_INTERVAL: Dict[str, float] = {
     "wikimedia.org": 0.2,  # Bilder von upload.wikimedia.org / Commons
     "coverartarchive.org": 0.2,
     "archive.org": 0.2,  # Cover Art Archive leitet dorthin weiter
+    "nominatim.openstreetmap.org": 1.1,  # OpenStreetMap-Regel: höchstens 1 Anfrage pro Sekunde
+    "githubusercontent.com": 1.0,  # Natural-Earth-Datei, wird nur einmal geladen
 }
 
 # Höchstens so viele gleichzeitige Anfragen an einen Host (Rest: DEFAULT_MAX_PARALLEL)
@@ -44,6 +46,7 @@ HOST_MAX_PARALLEL: Dict[str, int] = {
     "api.discogs.com": 1,
     "bandcamp.com": 1,
     "query.wikidata.org": 1,
+    "nominatim.openstreetmap.org": 1,
 }
 DEFAULT_MAX_PARALLEL = 4
 
