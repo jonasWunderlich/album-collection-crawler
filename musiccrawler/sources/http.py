@@ -6,6 +6,9 @@ Kümmert sich an einer Stelle um:
   - Rate-Limits pro Host für alle Worker gemeinsam (rate_limit.py); bei HTTP 429 wird nach der
     Pause erneut versucht, ohne dass das als Versuch der RetryPolicy zählt
   - Wiederholungen bei vorübergehenden Fehlern mit Wartezeit (RetryPolicy)
+  - Sicherung pro Host (breaker.py): nach mehreren Fehlern in Folge wird ein Host eine Weile nicht gefragt
+  - Abbruch (core/cancel.py): nach s/q oder wenn die Zeit für einen Eintrag abgelaufen ist, startet keine
+    Anfrage mehr und Wartezeiten enden sofort
 
 Die Quellen-Module rufen nur noch fetch() / fetch_json() auf.
 """
@@ -20,7 +23,8 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, Optional, Union
 
-from . import rate_limit
+from ..core import cancel
+from . import breaker, rate_limit
 
 try:
     from dotenv import load_dotenv
@@ -80,7 +84,8 @@ def fetch(
     Führt einen HTTP-Request aus und gibt Body und Header zurück.
 
     Wirft urllib.error.HTTPError bzw. den Netzwerkfehler weiter, wenn alle
-    Versuche fehlgeschlagen sind oder der Status nicht wiederholt werden soll.
+    Versuche fehlgeschlagen sind oder der Status nicht wiederholt werden soll;
+    breaker.SourceUnavailable, wenn der Host gesperrt ist; cancel.Cancelled bei Abbruch.
     """
     all_headers = {"User-Agent": USER_AGENT, **(headers or {})}
     throttled = 0
@@ -88,9 +93,17 @@ def fetch(
     attempt = 0
     while attempt < retry.attempts:
         is_last = attempt == retry.attempts - 1
+        cancel.check()
+        breaker.check(url)
         try:
-            return _request(url, data, all_headers, method, timeout)
+            result = _request(url, data, all_headers, method, timeout)
+            breaker.success(url)
+            return result
+        except cancel.Cancelled:  # auch breaker.SourceUnavailable: keine Anfrage, kein Fehler der Quelle
+            raise
         except urllib.error.HTTPError as err:
+            if err.code >= 500:
+                breaker.failure(url)
             if rate_limit.is_throttled(url, err) and throttled < rate_limit.THROTTLE_ATTEMPTS:
                 # zu viele Anfragen: der ganze Host pausiert, dann nochmal (zählt nicht als Versuch)
                 rate_limit.pause_host(url, rate_limit.retry_after(err, throttled), f"HTTP {err.code}")
@@ -100,16 +113,21 @@ def fetch(
                 raise
             wait = retry.status_wait(err.code, attempt)
             log.info(" -> HTTP %s bei %s (Versuch %d/%d). Warte %ss...", err.code, _short(url), attempt + 1, retry.attempts, wait)
-            time.sleep(wait)
+            _wait(wait)
         except Exception as exc:
+            breaker.failure(url)
             if is_last:
                 raise
             wait = retry.wait_after_error(attempt)
             log.info(" -> %s bei %s (Versuch %d/%d). Warte %.0fs...", exc, _short(url), attempt + 1, retry.attempts, wait)
-            time.sleep(wait)
+            _wait(wait)
         attempt += 1
 
     raise RuntimeError("unreachable")  # pragma: no cover
+
+
+def _wait(seconds: float) -> None:
+    cancel.sleep(seconds)
 
 
 def _request(url: str, data: Optional[bytes], headers: Dict[str, str], method: Optional[str], timeout: float) -> HttpResponse:

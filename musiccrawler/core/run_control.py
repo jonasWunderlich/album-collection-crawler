@@ -3,7 +3,8 @@ Laufsteuerung für lange Crawling-Phasen.
 
 Eine Phase (z. B. "Alben anreichern") kann während des Laufs gesteuert werden:
 
-    s          aktuelle Phase nach dem laufenden Eintrag beenden, mit der nächsten weitermachen
+    s          aktuelle Phase beenden, mit der nächsten weitermachen; laufende Anfragen werden abgebrochen
+               (core/cancel.py), die laufenden Einträge mit dem bisher Gefundenen gespeichert
     q          alles speichern und den ganzen Lauf beenden
     Strg+C     wie q; ein zweites Strg+C bricht sofort ab
 
@@ -35,6 +36,7 @@ import threading
 import time
 from typing import Any, Dict, Optional
 
+from . import cancel
 from .console import console, fancy_enabled, progress_display
 
 log = logging.getLogger(__name__)
@@ -145,6 +147,7 @@ class Phase:
 
     def __enter__(self) -> "Phase":
         self._started = time.monotonic()
+        cancel.reset()
         self._keys = self._start_key_listener()
         if fancy_enabled():
             self._open_progress()
@@ -214,6 +217,7 @@ class Phase:
         if self._interrupts > 1:
             raise KeyboardInterrupt
         self.quit_requested = True
+        cancel.request_stop()
         self._set_status("[warn]■ beende nach den laufenden Einträgen …[/]")
         log.warning("Beende nach dem aktuellen Eintrag und speichere. Nochmal Strg+C bricht sofort ab.")
 
@@ -249,9 +253,11 @@ class Phase:
             key = sys.stdin.read(1).lower()
             if key == "s" and not self.skip_requested:
                 self.skip_requested = True
+                cancel.request_stop()
                 self._set_status("[warn]⏭ überspringe nach den laufenden Einträgen …[/]")
                 log.warning("Überspringe Phase %s nach dem aktuellen Eintrag ...", self.name)
             elif key == "q" and not self.quit_requested:
                 self.quit_requested = True
+                cancel.request_stop()
                 self._set_status("[warn]■ beende nach den laufenden Einträgen …[/]")
                 log.warning("Beende den Lauf nach dem aktuellen Eintrag und speichere ...")

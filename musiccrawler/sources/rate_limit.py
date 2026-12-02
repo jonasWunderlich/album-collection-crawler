@@ -19,6 +19,8 @@ import urllib.parse
 from contextlib import contextmanager
 from typing import Any, Dict, Iterator
 
+from ..core import cancel
+
 log = logging.getLogger(__name__)
 
 # Mindestabstand in Sekunden zwischen zwei Anfragen an denselben Host
@@ -91,7 +93,7 @@ def _wait_for_host(url: str) -> None:
         slot = max(now, _next_slot.get(host, now), _paused_until.get(host, now))
         _next_slot[host] = slot + interval
     if slot > now:
-        time.sleep(slot - now)
+        cancel.sleep(slot - now)
 
 
 def pause_host(url_or_host: str, seconds: float, reason: str = "") -> None:
@@ -143,6 +145,12 @@ def check_quota(url: str, headers: Any) -> None:
 @contextmanager
 def slot(url: str) -> Iterator[None]:
     """Um eine Anfrage: wartet auf einen freien Platz beim Host und hält den Mindestabstand ein."""
-    with _semaphore(_host(url)):
+    semaphore = _semaphore(_host(url))
+    while not semaphore.acquire(timeout=0.5):  # in kleinen Schritten, damit s/q und die Zeit pro Eintrag sofort wirken
+        cancel.check()
+    try:
+        cancel.check()
         _wait_for_host(url)
         yield
+    finally:
+        semaphore.release()
