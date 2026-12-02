@@ -12,12 +12,15 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   der konkreten Pressung. Dann wirken bekannte Alben in seltenen Reissue-Pressungen nicht unpopulär. Das kostet
   eine zusätzliche Discogs-Abfrage pro Album.
 
+- **KI-Texte auf Englisch (optional):** `export.periods.texts.languages` um `"en"` erweitern, sobald das Frontend
+  zweisprachig ist (kostet einen zweiten Text pro Zeitraum).
+
 ## Umgesetzt
 
 ### Export (`export_enriched_library.py`)
 
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
-  `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`. Album-Texte und Künstler/Labels liegen
+  `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`, `year.json`, `decade.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)
 - **library.json:** Versteckte Alben (`hidden: true`) werden entfernt. Jedes Album bekommt `urlCover`,
   `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo` und `urlTexts`.
@@ -75,6 +78,15 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   (`albums`, `share`, `iso`, `lat`/`lon`, `bounds`), Städte zum Einzeichnen (`key`, `lat`/`lon`, `albums`, `share`),
   alle Genres sowie die häufigsten Styles, Labels und Künstler. Die Zahl der Städte begrenzt `export.world.max_cities`
   (nach Albenzahl, 0 = alle). Die Schlüssel verweisen auf countries.json, cities.json usw.
+- **year.json und decade.json:** eine Zusammenfassung pro Erscheinungsjahr bzw. Jahrzehnt der Sammlung, analog zu
+  world.json und ohne Einrückung. Enthält Kennzahlen (`totals`: Alben, Anteil an der Sammlung, Künstler, Labels,
+  Länder, Städte, `myRating`, `popularity`), alle Genres, die häufigsten Styles, `typicalStyles`, Länder (`code`),
+  Städte (`key`), Labels, Künstler und `highlights` (wichtigste Alben nach eigener Bewertung und `popularity`).
+  Jahrzehnte haben dazu die Alben pro Jahr. Dazu `text`: ein KI-generierter Text (Claude API, `claude-opus-5-5`) zur
+  Bedeutung des Jahres/Jahrzehnts in der Musikgeschichte, mit Bezug auf die Alben der Sammlung, und `textSource`
+  (`type: "ai"`, Modell, Datum). Die Texte liegen als Cache in `export/period-texts` und werden nur neu erzeugt, wenn
+  sich die Datenlage hinter dem Prompt ändert. API-Key über `ANTHROPIC_API_KEY` (`.env`), Einstellungen unter
+  `export.periods`.
 
 ### Crawler
 

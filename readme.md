@@ -700,7 +700,7 @@ The script tracks enrichment states and override settings inside a persistent JS
       sources/    one module per external source, only "fetch and parse"
                   http.py (shared client: user agent, retries), rate_limit.py (limits per host for all workers, 429/Retry-After pauses),
                   musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene and venues of a place), natural_earth.py (country borders), nominatim.py (city outlines, OpenStreetMap), wikipedia.py, lrclib.py, reviews.py,
-                  coverart.py, lastfm.py, itunes.py
+                  coverart.py, lastfm.py, itunes.py, claude.py (Claude API, only for the AI texts of the export)
       enrich/     uses the sources to fill the logs
                   album.py (one method per step), album_texts.py (Wikipedia, Bandcamp details, lyrics, reviews),
                   album_phase.py (runs all albums, saves regularly),
@@ -711,7 +711,8 @@ The script tracks enrichment states and override settings inside a persistent JS
       covers/     find, download and store cover art (originals + webp thumbnails)
       export/     what the Quarkus app gets (only reads, never crawls): library.py, album_texts.py, entities.py,
                   topics.py (genres/styles/countries/cities.json), topic_stats.py (numbers from the collection), topic_places.py (map data),
-                  world.py (world.json, compact overview for the globe)
+                  world.py (world.json, compact overview for the globe),
+                  periods.py (year.json/decade.json), period_texts.py (AI texts per year/decade, prompt + cache)
       website/    builds the HTML pages from library + logs, never touches the network
                   page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
     tests/        unit tests + snapshot test (fixed data, simulated network)
@@ -1084,6 +1085,34 @@ so 2000 cities are roughly 250 KB, 40-50 KB gzipped). No texts, images, outlines
 `share` is always the part of the whole collection. All countries and genres are included; cities (only those with
 coordinates, sorted by album count), styles, labels and artists are limited by `export.world.max_cities` (default 2000),
 `max_styles` (50), `max_labels` (25) and `max_artists` (25); `0` means all. `--max-cities N` overrides the city limit.
+
+`year.json` and `decade.json` (Quarkus folder, switch off with `--no-periods` or `export.periods.enabled`) hold one
+summary per release year / decade of the collection, sorted ascending, written without indentation:
+
+    [{"year": 1979, "decade": 1970,
+      "totals":   {"albums": 34, "share": 0.016, "artists": 31, "labels": 25, "countries": 6, "cities": 14,
+                   "myRating": 8.1, "popularity": 58},
+      "genres":   [{"name": "Rock", "albums": 30, "share": 0.882}], "styles": [...], "typicalStyles": [{"name": "Post-Punk", "albums": 9, "lift": 3.2}],
+      "countries": [{"code": "UK", "albums": 15, "share": 0.441}], "cities": [{"key": "Manchester, UK", "albums": 4, "share": 0.118}],
+      "labels": [...], "artists": [...],
+      "highlights": [{"artist": "Joy Division", "title": "Unknown Pleasures", "releaseYear": 1979, "myRating": 10, "popularity": 92}],
+      "text": {"de": "1979 ..."}, "textSource": {"type": "ai", "model": "claude-opus-5-5", "generatedAt": "2026-12-02"}}]
+
+A decade also has `totals.firstYear`/`lastYear` and `years` (`year`, `albums`, `share` of the decade). `share` in
+`totals` is the part of the whole collection, in the lists the part of the year/decade. `highlights` are the albums with
+the best own rating and popularity. Limits: `export.periods.max_styles` (15), `max_countries`, `max_cities`,
+`max_labels`, `max_artists`, `max_highlights` (10 each), `0` means all.
+
+`text` is written by an AI model (Claude API), not crawled: what the year or decade means in music history, with
+references to albums of the collection. Set `ANTHROPIC_API_KEY` in `.env` (the variable name is
+`export.periods.texts.api_key_env`) and `pip install anthropic`. Settings in `export.periods.texts`: `model`
+(default `claude-opus-5-5`), `effort`, `languages` (`["de"]`, add `"en"` for English), `min_albums` (3, fewer albums get
+no text), `max_per_run` (0 = all). Texts are cached in the crawler folder (`cache_dir`, default `export/period-texts`,
+one file per period and language) and only written again when the data behind the prompt changes (which albums,
+artists, genres, styles, countries; album counts do not count), or the model or prompt changes. Without a key, or when the
+API fails, the cached texts are used. Requests run one after another, the SDK retries 429/5xx with backoff, and a
+lasting rate limit stops new texts for this run. `--no-period-texts` uses the cache only, `--max-period-texts N`
+limits new texts.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images
