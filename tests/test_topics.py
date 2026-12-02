@@ -53,12 +53,15 @@ def sources(monkeypatch):
                               "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q145"}}}}],
                               "P982": [{"mainsnak": {"datavalue": {"value": "mb-area-manchester"}}}]},
                    "sitelinks": {"enwiki": {"url": "https://en.wikipedia.org/wiki/Manchester"}}},
+        "Q65": {"labels": {"en": {"value": "Los Angeles"}}, "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 34.05, "longitude": -118.24}}}}],
+                                                                        "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q30"}}}}]}},
         "Q99": {"labels": {"en": {"value": "Manchester"}}, "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 42.9, "longitude": -71.4}}}}],
                                                                        "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q30"}}}}]}},
     }
     monkeypatch.setattr(module.musicbrainz, "all_genres", lambda: [{"id": "mb-pp", "name": "post-punk"}])
     monkeypatch.setattr(module.wikidata, "find_by_property", lambda prop, value: {("P8052", "mb-pp"): "Q1", ("P297", "GB"): "Q145"}.get((prop, value), ""))
-    monkeypatch.setattr(module.wikidata, "search", lambda name, lang="en", limit=7: [{"id": "Q99", "label": name, "description": ""}, {"id": "Q18125", "label": name, "description": ""}])
+    monkeypatch.setattr(module.wikidata, "search", lambda name, lang="en", limit=7: [{"id": q, "label": name, "description": ""}
+                                                                               for q in (["Q65"] if name == "Los Angeles" else ["Q99", "Q18125"])])
     monkeypatch.setattr(module.wikidata, "fetch_entities", lambda ids, props="": {i: entities[i] for i in ids if i in entities})
     monkeypatch.setattr(module.wikidata, "subclasses", lambda qid, limit=50: ["Q9"])
     monkeypatch.setattr(topic_places.wikidata_places, "scene", lambda qid, name, limit=15: calls.append(name) or ([{"id": "Q5", "label": {"en": "Joy Division"}, "sitelinks": 60}] if name.startswith("artists") else []))
