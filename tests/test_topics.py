@@ -53,12 +53,15 @@ def sources(monkeypatch):
                               "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q145"}}}}],
                               "P982": [{"mainsnak": {"datavalue": {"value": "mb-area-manchester"}}}]},
                    "sitelinks": {"enwiki": {"url": "https://en.wikipedia.org/wiki/Manchester"}}},
+        "Q65": {"labels": {"en": {"value": "Los Angeles"}}, "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 34.05, "longitude": -118.24}}}}],
+                                                                        "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q30"}}}}]}},
         "Q99": {"labels": {"en": {"value": "Manchester"}}, "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 42.9, "longitude": -71.4}}}}],
                                                                        "P17": [{"mainsnak": {"datavalue": {"value": {"id": "Q30"}}}}]}},
     }
     monkeypatch.setattr(module.musicbrainz, "all_genres", lambda: [{"id": "mb-pp", "name": "post-punk"}])
     monkeypatch.setattr(module.wikidata, "find_by_property", lambda prop, value: {("P8052", "mb-pp"): "Q1", ("P297", "GB"): "Q145"}.get((prop, value), ""))
-    monkeypatch.setattr(module.wikidata, "search", lambda name, lang="en", limit=7: [{"id": "Q99", "label": name, "description": ""}, {"id": "Q18125", "label": name, "description": ""}])
+    monkeypatch.setattr(module.wikidata, "search", lambda name, lang="en", limit=7: [{"id": q, "label": name, "description": ""}
+                                                                               for q in (["Q65"] if name == "Los Angeles" else ["Q99", "Q18125"])])
     monkeypatch.setattr(module.wikidata, "fetch_entities", lambda ids, props="": {i: entities[i] for i in ids if i in entities})
     monkeypatch.setattr(module.wikidata, "subclasses", lambda qid, limit=50: ["Q9"])
     monkeypatch.setattr(topic_places.wikidata_places, "scene", lambda qid, name, limit=15: calls.append(name) or ([{"id": "Q5", "label": {"en": "Joy Division"}, "sitelinks": 60}] if name.startswith("artists") else []))
@@ -223,3 +226,54 @@ def test_build_world_limits_cities():
     assert [c["key"] for c in world["cities"]] == ["C0", "C1", "C2"] and world["cities"][0]["lat"] == 50.12
     assert world["totals"]["cities"] == 6
     assert len(build_world(ALBUMS, {"city": cities}, WorldSettings(max_cities=0))["cities"]) == 5
+
+
+def _place(label, country, sitelinks, aliases=()):
+    return {"labels": {"en": {"value": label}}, "aliases": {"en": [{"value": a} for a in aliases]},
+            "sitelinks": {f"wiki{i}": {} for i in range(sitelinks)},
+            "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 1.0, "longitude": 2.0}}}}],
+                       "P17": [{"mainsnak": {"datavalue": {"value": {"id": country}}}}]}}
+
+
+PLACES = {
+    "Q3130": _place("Sydney", "Q408", 200),                       # Australien
+    "Q1": _place("Sydney", "Q16", 30),                            # Nova Scotia, Kanada
+    "Q2": _place("Sydney Opera House", "Q408", 150),             # Name passt nicht
+    "Q220": _place("Rome", "Q38", 250, aliases=["Roma"]),        # Italien
+    "Q3": _place("Roma", "Q218", 20),                             # Gemeinde in Rumänien
+    "Q18125": _place("Manchester", "Q145", 150),
+    "Q99": _place("Manchester", "Q30", 80),
+}
+
+
+@pytest.fixture
+def places(monkeypatch):
+    from musiccrawler.enrich import topic_city
+    hits = {"Sydney": ["Q1", "Q2", "Q3130"], "Roma": ["Q3", "Q220"], "Manchester": ["Q99", "Q18125"]}
+    monkeypatch.setattr(topic_city.wikidata, "search", lambda name, lang="en", limit=7: [{"id": q, "label": name, "description": ""} for q in hits.get(name, [])])
+    monkeypatch.setattr(topic_city.wikidata, "fetch_entities", lambda ids, props="": {i: PLACES[i] for i in ids if i in PLACES})
+    return topic_city
+
+
+def test_city_prefers_known_place_country_only_a_hint(places):
+    assert places.choose("Sydney", "Q16") == ("Q3130", "search")   # kanadische Band nimmt in Sydney auf
+    assert places.choose("Roma", "Q218") == ("Q220", "search")     # rumänische Band in Rom
+    assert places.choose("Manchester", "Q145") == ("Q18125", "search")
+    assert places.choose("Manchester", "Q30")[0] == "Q99"         # gleich bekannt genug: Land entscheidet
+    assert places.choose("Atlantis", "") == ("", "")
+
+
+def test_old_city_match_is_redone_once(tmp_path, places, monkeypatch):
+    store = EntityStore(tmp_path)
+    store.save("city", "Sydney, CA", {"name": "Sydney, CA", "type": "city", "raw": ["Sydney"], "album_count": 1, "country": "CA",
+                                       "ids": {"wikidata": "Q1"}, "wikidata": {"id": "Q1", "matched_by": "search", "lat": 46.1, "lon": -60.2},
+                                       "venues": [{"name": "Falsch"}], "status": {"wikidata": {"status": "found", "date": "2026-12-01"}}})
+    store.save_index()
+    enricher = TopicEnricher(TopicSettings.from_config({}).adjusted(only_steps=["wikidata"]), store, overrides={})
+    monkeypatch.setattr(enricher, "_country_qid", lambda code: "Q16")
+    monkeypatch.setattr(module.wikidata, "fetch_entities", lambda ids, props="": {i: PLACES[i] for i in ids if i in PLACES})
+    ref = next(r for r in collect_topics([{"country": "CA", "city": "Sydney", "log_key": "a"}], ["city"]))
+    assert enricher.enrich(ref)
+    city = store.load("city", "Sydney, CA")
+    assert city["ids"]["wikidata"] == "Q3130" and city["wikidata"]["resolver"] == 2 and "venues" not in city
+    assert not enricher.enrich(ref)  # nur einmal
