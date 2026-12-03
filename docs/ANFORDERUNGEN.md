@@ -103,14 +103,14 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 - **Konsolenausgabe:** Im Terminal gibt es farbige Log-Level und pro Phase einen Fortschrittsbalken. Er zeigt
   Anzahl, Prozent, Restzeit und den aktuellen Eintrag, dazu die Tasten `s` (überspringen) und `q` (beenden).
   Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.
-- **Genres, Styles, Länder und Städte:** eigene Phase „Genres, Styles & Orte“ mit den Schritten `wikidata`,
+- **Genres, Styles, Länder und Städte:** zwei eigene Phasen „Genres & Styles“ und „Länder & Städte“ (jede einzeln mit [s] überspringbar) mit den Schritten `wikidata`,
   `wikipedia`, `scene`, `area`, `venues`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
   Städte: In library.json ist das Land meist das Herkunftsland, die Stadt der aktuelle Ort oder Aufnahmeort; beides muss
   nicht zusammenpassen. Deshalb gewinnt der bekannteste Ort mit dem Namen (Sydney in Australien, nicht in Nova Scotia),
   das Land der Alben zählt nur doppelt. Von der alten Logik zugeordnete Städte werden einmal neu zugeordnet.
   Falsch zugeordnete Namen lassen sich in `topic_overrides.json` korrigieren. Discogs-Seiten werden nicht gescrapt,
   nur Link und Releasezahl über die API. (#14)
-- **Parallel crawlen:** Alben, Künstler/Labels, Genres/Styles/Orte und Cover laufen mit mehreren Workern
+- **Parallel crawlen:** Alben, Künstler/Labels, Genres/Styles, Länder/Städte und Cover laufen mit mehreren Workern
   (`"workers": 4` in config.json, `--workers N`, 1 = nacheinander). Die Limits pro Quelle gelten für alle Worker
   gemeinsam, MusicBrainz, Discogs und Bandcamp nur mit einer Anfrage gleichzeitig. Bei HTTP 429 pausiert die
   Quelle für alle Worker, so lange wie `Retry-After` verlangt. Das Discogs-Restkontingent wird beachtet. (#15)

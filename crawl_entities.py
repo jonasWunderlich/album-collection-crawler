@@ -13,7 +13,7 @@ Beispiele:
     python crawl_entities.py --name "Germs" --name "Slash" --force
     python crawl_entities.py --step wikipedia --step images --older-than 180
     python crawl_entities.py --dry-run --limit 20              # nur anzeigen, was dran wäre
-    python crawl_entities.py --type city --type country        # nur Orte
+    python crawl_entities.py --type city --type country        # nur Länder & Städte
     python crawl_entities.py --type style --name "Post-Punk" --force
 """
 
@@ -37,7 +37,7 @@ from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa
 from musiccrawler.enrich.topic import STEPS as TOPIC_STEPS  # noqa: E402
 from musiccrawler.enrich.topic import TopicEnricher, TopicSettings  # noqa: E402
 from musiccrawler.enrich.topic_ids import TOPIC_TYPES, collect_topics  # noqa: E402
-from musiccrawler.enrich.topic_phase import crawl_topics  # noqa: E402
+from musiccrawler.enrich.topic_phase import crawl_topics, split_topic_phases  # noqa: E402
 
 log = logging.getLogger("crawl_entities")
 
@@ -92,16 +92,17 @@ def main() -> None:
         if not run_phase("Künstler/Labels", refs, enricher, store, args, lambda ref: crawl_entities(ref, enricher)):
             return
 
-    # 2. Genres, Styles, Länder, Städte
+    # 2. Genres & Styles, 3. Länder & Städte (getrennte Phasen, einzeln mit [s] überspringbar)
     topic_steps = [s for s in (args.step or TOPIC_STEPS) if s in TOPIC_STEPS and not (args.no_images and s == "images")]
     topic_settings = TopicSettings.from_config(config).adjusted(
         only_steps=topic_steps, full=args.force, refresh_after_days=args.older_than, retry_not_found=args.retry_not_found
     )
     topic_types = [t for t in topic_types if t in topic_settings.types or args.type]
     if topic_steps and topic_types and topic_settings.any_enabled:
-        refs = collect_topics(albums, topic_types, args.name)
         enricher = TopicEnricher(topic_settings, store)
-        run_phase("Genres/Styles/Orte", refs, enricher, store, args, lambda ref: crawl_topics(ref, enricher))
+        for name, refs in split_topic_phases(collect_topics(albums, topic_types, args.name)):
+            if not run_phase(name, refs, enricher, store, args, lambda phase_refs, name=name: crawl_topics(phase_refs, enricher, name)):
+                return
     log.info("Fertig!")
 
 

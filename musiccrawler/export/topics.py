@@ -1,7 +1,7 @@
 """
 genres.json, styles.json, countries.json und cities.json für die App.
 
-Pro Eintrag kommt zusammen, was die Phase "Genres, Styles & Orte" (enrich/topic.py) gesammelt hat,
+Pro Eintrag kommt zusammen, was die Phasen "Genres & Styles" und "Länder & Städte" (enrich/topic.py) gesammelt hat,
 und was die eigene Sammlung darüber verrät. Zahlen aus der Sammlung:
 
     albums, artists, firstYear, lastYear, myRating, popularity (Durchschnitt der Alben), decades

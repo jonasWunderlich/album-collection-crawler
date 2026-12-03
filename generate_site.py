@@ -9,8 +9,9 @@ Ablauf (jede Phase lässt sich während des Laufs mit [s] überspringen, [q] bee
     4. Seiten rendern     HTML nach export/ (nur wenn config.json -> website.enabled oder --website)
     5. Künstler & Labels  MusicBrainz, Discogs, Wikidata, Wikipedia, Last.fm, Bandcamp -> entities/
                           (aus mit --no-entities; gezielte Läufe mit crawl_entities.py)
-    6. Genres, Styles & Orte  Wikidata, Wikipedia, Musikszene der Orte, Last.fm, Discogs -> entities/
-                          (ebenfalls aus mit --no-entities)
+    6. Genres & Styles    Wikidata, Wikipedia, Last.fm, Discogs -> entities/
+    7. Länder & Städte    Wikidata, Wikipedia, Musikszene, Kartenausschnitt, Konzertorte -> entities/
+                          (6 und 7 ebenfalls aus mit --no-entities)
 
 Beispiele:
     python generate_site.py
@@ -45,7 +46,7 @@ from musiccrawler.enrich.entity import EntityEnricher, EntitySettings  # noqa: E
 from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa: E402
 from musiccrawler.enrich.topic import TopicEnricher, TopicSettings  # noqa: E402
 from musiccrawler.enrich.topic_ids import collect_topics  # noqa: E402
-from musiccrawler.enrich.topic_phase import crawl_topics  # noqa: E402
+from musiccrawler.enrich.topic_phase import crawl_topic_phases  # noqa: E402
 from musiccrawler.enrich.step_status import retry_after_days  # noqa: E402
 from musiccrawler.website.page import render_page  # noqa: E402
 from musiccrawler.website.page_plan import (  # noqa: E402
@@ -152,11 +153,13 @@ def main() -> None:
             log.info("Lauf beendet.")
             return
 
-    # 6. Genres, Styles, Länder, Städte
+    # 6. Genres & Styles, 7. Länder & Städte
     topic_settings = TopicSettings.from_config(config, crawl and not args.no_entities)
     if topic_settings.any_enabled:
         topic_refs = collect_topics([album for album, _ in to_enrich], topic_settings.types)
-        crawl_topics(topic_refs, TopicEnricher(topic_settings, EntityStore()))
+        if not crawl_topic_phases(topic_refs, TopicEnricher(topic_settings, EntityStore())):
+            log.info("Lauf beendet.")
+            return
     log.info("Fertig!")
 
 

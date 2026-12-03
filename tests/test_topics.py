@@ -298,3 +298,13 @@ def test_old_wikidata_venues_are_fetched_again_once(tmp_path):
     assert "venues" in enricher.due_steps(ref, fresh)  # Konzertorte noch aus Wikidata
     assert "venues" not in enricher.due_steps(ref, {**fresh, "venuesVersion": topic_places.VERSION})
     assert "venues" not in TopicEnricher(TopicSettings.from_config({}).adjusted(only_steps=["area"]), store, overrides={}).due_steps(ref, fresh)
+
+
+def test_topic_phases_split_genres_from_places():
+    from musiccrawler.enrich.topic_ids import TopicRef
+    from musiccrawler.enrich.topic_phase import split_topic_phases
+
+    refs = [TopicRef(type=t, name=n) for t, n in (("city", "Manchester, UK"), ("genre", "Rock"), ("style", "Post-Punk"), ("country", "UK"))]
+    phases = [(name, [ref.type for ref in phase_refs]) for name, phase_refs in split_topic_phases(refs)]
+    assert phases == [("Genres & Styles", ["genre", "style"]), ("Länder & Städte", ["city", "country"])]
+    assert [name for name, _ in split_topic_phases(refs[:1])] == ["Länder & Städte"]
