@@ -790,7 +790,7 @@ and `links`, and `status` per step (same retry rules as the album texts, see `re
 
 ### Genres, styles, countries and cities (topics)
 
-After artists and labels, `generate_site.py` (phase "Genres, Styles & Orte") and `crawl_entities.py` collect information
+After artists and labels, `generate_site.py` (two phases: "Genres & Styles", then "Länder & Städte", each skippable with [s]) and `crawl_entities.py` collect information
 for every genre, style, country and city of the albums. Cities are keyed `"<city>, <country code>"`
 (`"Manchester, UK"`), so Manchester UK and Manchester NH stay apart; spellings like "Los Angeles, CA" are merged.
 

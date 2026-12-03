@@ -277,3 +277,13 @@ def test_old_city_match_is_redone_once(tmp_path, places, monkeypatch):
     city = store.load("city", "Sydney, CA")
     assert city["ids"]["wikidata"] == "Q3130" and city["wikidata"]["resolver"] == 2 and "venues" not in city
     assert not enricher.enrich(ref)  # nur einmal
+
+
+def test_topic_phases_split_genres_from_places():
+    from musiccrawler.enrich.topic_ids import TopicRef
+    from musiccrawler.enrich.topic_phase import split_topic_phases
+
+    refs = [TopicRef(type=t, name=n) for t, n in (("city", "Manchester, UK"), ("genre", "Rock"), ("style", "Post-Punk"), ("country", "UK"))]
+    phases = [(name, [ref.type for ref in phase_refs]) for name, phase_refs in split_topic_phases(refs)]
+    assert phases == [("Genres & Styles", ["genre", "style"]), ("Länder & Städte", ["city", "country"])]
+    assert [name for name, _ in split_topic_phases(refs[:1])] == ["Länder & Städte"]
