@@ -1117,7 +1117,8 @@ no text), `max_per_run` (0 = all). Texts are cached in the crawler folder (`cach
 one file per period and language). A cached text is never written again on its own (every text costs money), not even
 when the data behind it, the model or the lists in year.json/decade.json change; only missing texts are requested.
 The export log says how many cached texts are based on older data. To write texts again on purpose:
-`--refresh-period-texts` (all) or `--refresh-period-texts 1979 1980s` (single years / decades). Without a key, or when the
+`--refresh-period-texts` (all) or `--refresh-period-texts 1979 1980s` (single years / decades). To touch up cached texts for free (no API calls), `python clean_period_texts.py` shows and
+`--apply` writes: sentences claiming something is missing from the collection are removed, "Nebenweg" becomes "Sonderweg". Without a key, or when the
 API fails, the cached texts are used and the export goes on. Requests run one after another, 429 pauses the host
 (Retry-After), 5xx is retried with backoff; a lasting rate limit or 3 errors in a row stop new texts for this run. While new texts are written, a progress bar shows the phase like in the crawler: `s` skips the remaining texts
 (the text being written is finished first, cached texts stay in the files), `q` ends it as well. `--no-period-texts` uses the cache only, `--max-period-texts N`
