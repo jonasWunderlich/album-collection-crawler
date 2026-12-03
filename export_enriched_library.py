@@ -5,7 +5,8 @@ export_enriched_library.py - Export für die Quarkus-App.
 Schreibt in den Ordner config.json -> export.resources_dir:
 
     library.json         alle nicht versteckten Alben mit urlCover, Links aus den Logs und urlTexts;
-                         genre enthält nur die 15 Discogs-Hauptgenres, alles andere wandert nach style
+                         genre enthält nur die 15 Discogs-Hauptgenres, alles andere wandert nach style;
+                         city ohne Kürzel ("Chicago, IL" -> city "Chicago", state "IL")
     releaseYears.json    alle Jahre und Jahrzehnte
     albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
     publisher.json       alle Labels mit Links, Texten, Ort, Gründung, Label-Code, Mutter-/Sublabels, Bewertung
@@ -14,11 +15,16 @@ Schreibt in den Ordner config.json -> export.resources_dir:
                          gewichtete Genres/Styles/Länder/Städte und Bewertungen aus der eigenen Sammlung
     world.json           kompakter Überblick für die Weltansicht: Kennzahlen, Länder mit Gewichtung, Städte
                          zum Einzeichnen (höchstens export.world.max_cities), Genres, Styles, Labels, Künstler
+    year.json, decade.json
+                         pro Jahr bzw. Jahrzehnt: Kennzahlen, Genres, Styles, Länder, Städte, Labels, Künstler,
+                         wichtigste Alben und ein KI-Text zur Musikgeschichte (Claude API, ANTHROPIC_API_KEY)
 
 Nicht in das Quarkus-Projekt, sondern in eigene Ordner (relativ zum Crawler-Ordner) kommen:
 
     album-texts/...      Wikipedia, Bandcamp, Kritiken pro Album (aus album_texts/)
                          -> config.json -> export.album_texts.out_dir (Standard: export/album-texts)
+    period-texts/...     Cache der KI-Texte zu Jahren/Jahrzehnten; neu nur bei geänderter Datenlage
+                         -> config.json -> export.periods.texts.cache_dir (Standard: export/period-texts)
     entities/...         Künstler und Labels: index.json pro Attribut + eine Datei pro Eintrag, Bilder
                          -> config.json -> export.entities.out_dir (Standard: export/entities)
 
@@ -36,16 +42,23 @@ import argparse
 import json
 import logging
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
+from musiccrawler.core import cancel
 from musiccrawler.core.config import load_config
+from musiccrawler.core.cities import fix_library_cities
 from musiccrawler.core.genres import fix_library_genres
 from musiccrawler.core.logging_setup import setup_logging
+from musiccrawler.core.run_control import Phase
 from musiccrawler.export.album_artists import build_album_artists
 from musiccrawler.export.popularity import add_popularity
 from musiccrawler.export.publishers import build_publishers
 from musiccrawler.export.topics import build_topics
 from musiccrawler.export.world import WorldSettings, build_world
+from musiccrawler.export.periods import PeriodSettings, build_periods
+from musiccrawler.export.period_texts import TextCache, TextSettings, add_period_texts
+from musiccrawler.sources.claude import ClaudeSettings, ClaudeWriter
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
 from musiccrawler.export.files import write_json
@@ -73,6 +86,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-topics", action="store_true", help="Keine genres.json, styles.json, countries.json, cities.json schreiben")
     parser.add_argument("--no-world", action="store_true", help="Keine world.json schreiben")
     parser.add_argument("--max-cities", type=int, default=None, help="Höchstens so viele Städte in world.json (0 = alle, statt export.world.max_cities)")
+    parser.add_argument("--no-periods", action="store_true", help="Keine year.json und decade.json schreiben")
+    parser.add_argument("--no-period-texts", action="store_true", help="Keine neuen KI-Texte erzeugen, nur den Cache nutzen")
+    parser.add_argument("--max-period-texts", type=int, default=None, help="Höchstens so viele neue KI-Texte (statt export.periods.texts.max_per_run)")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -97,6 +113,8 @@ def main() -> None:
 
     moved = fix_library_genres(albums)
     log.info("-> Genre/Style bei %d Alben umsortiert (Genres nur die 15 Discogs-Hauptgenres).", moved)
+    fixed = fix_library_cities(albums)
+    log.info("-> Stadt bei %d Alben bereinigt (\"Chicago, IL\" -> city \"Chicago\", state \"IL\").", fixed)
 
     crawl_lookup = load_crawled_year_data(Path("log"))
     counts = enrich_library(albums, crawl_lookup, cfg.get("cover_base_dir", "cover"))
@@ -173,10 +191,50 @@ def main() -> None:
                  len(world["countries"]), len(world["cities"]), world["totals"]["cities"], world_file)
         write_json(world_file, world, indent=None)
 
+    periods_cfg = cfg.get("periods", {})
+    if periods_cfg.get("enabled", True) and not args.no_periods:
+        export_periods(albums, out_dir, periods_cfg, args)
+
     years_file = out_dir / cfg.get("years_file", "releaseYears.json")
     log.info("Speichere Jahre & Jahrzehnte in '%s'...", years_file)
     write_json(years_file, years_and_decades(albums))
     log.info("Fertig!")
+
+
+def export_periods(albums, out_dir: Path, periods_cfg: dict, args: argparse.Namespace) -> None:
+    """year.json und decade.json, mit KI-Texten aus dem Cache bzw. neu über die Claude API."""
+    years, decades, items = build_periods(albums, PeriodSettings.from_config(periods_cfg))
+    texts_cfg = periods_cfg.get("texts", {})
+    text_settings = TextSettings.from_config(texts_cfg)
+    if text_settings.enabled:
+        writer = None
+        if not args.no_period_texts:
+            claude_settings = ClaudeSettings(**{k: texts_cfg[k] for k in ClaudeSettings.__dataclass_fields__ if k in texts_cfg})
+            writer = ClaudeWriter(claude_settings)
+            if not writer.available():
+                log.info("-> Kein API-Key in %s: KI-Texte nur aus dem Cache.", claude_settings.api_key_env)
+                writer = None
+        limit = args.max_period_texts if args.max_period_texts is not None else int(text_settings.max_per_run or 0)
+        budget = [limit if limit > 0 else -1]
+        cache = TextCache(Path(text_settings.cache_dir))
+        min_albums = int(text_settings.min_albums or 0)
+        total = sum(1 for entries in (decades, years) for e in entries if e["totals"]["albums"] >= min_albums)
+        # wie die Crawler-Phasen: Fortschritt, s überspringt die Texte (Cache-Texte bleiben), q beendet sie
+        phase = Phase("KI-Texte Jahre & Jahrzehnte", total=total) if writer else nullcontext(None)
+        with phase as running:
+            for kind, entries in (("decade", decades), ("year", years)):
+                try:
+                    counts = add_period_texts(kind, entries, items[kind], writer, text_settings, cache, budget, running)
+                except Exception as exc:  # die Übersichten sollen auch ohne Texte geschrieben werden
+                    log.warning("-> KI-Texte %s übersprungen: %s", kind, exc)
+                    continue
+                log.info("-> KI-Texte %s: %d neu, %d aus dem Cache, %d veraltet, %d fehlen.",
+                         kind, counts["generated"], counts["cached"], counts["stale"], counts["missing"])
+        cancel.reset()  # die folgenden Schritte sollen nicht als abgebrochen gelten
+    for name, default, entries in (("year_file", "year.json", years), ("decade_file", "decade.json", decades)):
+        path = out_dir / periods_cfg.get(name, default)
+        log.info("Speichere %d Einträge in '%s'...", len(entries), path)
+        write_json(path, entries, indent=None)
 
 
 if __name__ == "__main__":

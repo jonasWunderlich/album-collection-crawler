@@ -15,7 +15,7 @@ Von außen (Wikidata, Wikipedia, Last.fm, Discogs):
     genre/style   description, about, origin (Jahr, Länder), parentGenres, subgenres,
                   lastfmReach, discogsReleases, links, image
     country       code (wie in library.json), iso, flag, name, lat/lon, description, about, scene, links, image
-    city          name, country, countryIso, region, lat/lon, description, about, scene, links, image
+    city          name, country, countryIso, state ("IL", Kürzel aus library.json), region, lat/lon, description, about, scene, links, image
 
 Für Karten (country.cities, bounds, outline, boundsSource, city.venues, city.share): siehe export/topic_places.py.
 Die Zahlen aus der Sammlung kommen aus export/topic_stats.py.
@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.entities import EntityStore
-from ..enrich.topic_ids import TOPIC_TYPES, album_topics, flag, iso_code
+from ..enrich.topic_ids import TOPIC_TYPES, album_state, album_topics, city_parts, flag, iso_code
 from . import topic_places as places
 from .topic_stats import Stats, typical, weighted
 
@@ -75,6 +75,7 @@ class _Context:
     overall: Dict[str, Counter]
     city_names: Dict[str, str]
     cities: places.CityPoints
+    city_states: Dict[str, Counter]
 
 
 def _entry(topic_type: str, key: str, stats: Stats, data: Dict[str, Any], image_base: str, ctx: _Context) -> Dict[str, Any]:
@@ -139,8 +140,12 @@ def _country_entry(key, wd, data, common, own, lists, related, stats, ctx) -> Di
     }
 
 
+def _most_common(counter: Optional[Counter]) -> str:
+    return counter.most_common(1)[0][0] if counter else ""
+
+
 def _city_entry(key, wd, data, common, own, lists, stats, ctx) -> Dict[str, Any]:
-    country = data.get("country") or (key.rsplit(", ", 1)[1] if ", " in key else "")
+    country = data.get("country") or city_parts(key)[1]
     venues = places.venues(data)
     return {
         "name": ctx.city_names.get(key, key),
@@ -148,6 +153,7 @@ def _city_entry(key, wd, data, common, own, lists, stats, ctx) -> Dict[str, Any]
         "raw": stats.raw,
         "country": country,
         "countryIso": wd.get("countryIso") or iso_code(country),
+        "state": _most_common(ctx.city_states.get(key)) or data.get("state", ""),
         "region": wd.get("region") or {},
         "lat": wd.get("lat"),
         "lon": wd.get("lon"),
@@ -173,10 +179,15 @@ def build_topics(
     stats: Dict[str, Dict[str, Stats]] = {t: defaultdict(Stats) for t in TOPIC_TYPES}
     overall: Dict[str, Counter] = defaultdict(Counter)
     city_names: Dict[str, str] = {}
+    city_states: Dict[str, Counter] = defaultdict(Counter)
     for item in albums:
         topics = album_topics(item)
-        for key, _ in topics["city"]:
-            city_names.setdefault(key, key.rsplit(", ", 1)[0] if ", " in key else key)
+        country = (topics["country"] or [("", "")])[0][0]
+        for key, raw in topics["city"]:
+            city_names.setdefault(key, city_parts(key)[0])
+            state = album_state(item, raw, country)
+            if state:
+                city_states[key][state] += 1
         for topic_type, values in topics.items():
             for key, raw in values:
                 overall[topic_type][key] += 1
@@ -184,7 +195,7 @@ def build_topics(
                 entry.add(item, topics)
                 if raw not in entry.raw:
                     entry.raw.append(raw)
-    ctx = _Context(len(albums), overall, city_names, places.CityPoints(stats["city"], city_names, store))
+    ctx = _Context(len(albums), overall, city_names, places.CityPoints(stats["city"], city_names, store), city_states)
 
     result: Dict[str, List[Dict[str, Any]]] = {}
     for topic_type in types:

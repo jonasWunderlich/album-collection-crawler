@@ -37,8 +37,8 @@
         "wikidata": { "enabled": true, "full": false },
         "wikipedia": { "enabled": true, "full": false },
         "scene": { "enabled": true, "full": false },
-        "venues": { "enabled": true, "full": false },
         "area": { "enabled": true, "full": false },
+        "venues": { "enabled": true, "full": false },
         "lastfm": { "enabled": true, "full": false },
         "discogs": { "enabled": true, "full": false },
         "images": { "enabled": true, "full": false }
@@ -53,6 +53,15 @@
         "publishers": { "enabled": true, "file": "publisher.json" },
         "topics": { "enabled": true, "files": { "genre": "genres.json", "style": "styles.json", "country": "countries.json", "city": "cities.json" } },
         "world": { "enabled": true, "file": "world.json", "max_cities": 2000, "max_styles": 50, "max_labels": 25, "max_artists": 25 },
+        "periods": {
+            "enabled": true, "year_file": "year.json", "decade_file": "decade.json",
+            "max_styles": 15, "max_countries": 10, "max_cities": 10, "max_labels": 10, "max_artists": 10, "max_highlights": 10,
+            "texts": {
+                "enabled": true, "cache_dir": "export/period-texts", "languages": ["de"],
+                "model": "claude-opus-5-5", "effort": "medium", "api_key_env": "ANTHROPIC_API_KEY",
+                "min_albums": 3, "max_per_run": 0, "prompt_albums_year": 25, "prompt_albums_decade": 40
+            }
+        },
         "entities": { "enabled": true, "out_dir": "export/entities", "url_prefix": "entities", "types": ["albumArtist", "publisher", "genre", "style", "country", "city"], "texts": "full", "images": true }
     },
     "naming": {

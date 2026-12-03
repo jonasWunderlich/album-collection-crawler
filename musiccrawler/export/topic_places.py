@@ -5,7 +5,8 @@ Orte für Karten im Frontend: Städte mit Koordinaten und Gewichtung, Konzertort
     country.bounds   Kartenausschnitt [[süd, west], [nord, ost]]: das Kerngebiet des Landes (Natural Earth),
                      ohne Daten dazu der Ausschnitt um die Städte
     country.outline  Umriss als GeoJSON-MultiPolygon ([länge, breite]) zum Einfärben, oder null
-    city.venues      Konzertorte mit lat/lon, opened/closed, historic (geschlossen), aus Wikidata und MusicBrainz
+    city.venues      Konzertorte mit lat/lon, opened/closed, historic (geschlossen), type, osm (z. B. "N123"),
+                     aus OpenStreetMap und MusicBrainz, bekannteste zuerst, höchstens MAX_VENUES
     city.bounds      Ausdehnung der Stadt (OpenStreetMap, sonst Fläche aus Wikidata) plus Konzertorte,
                      ohne Daten dazu ±0,02° um Stadt und Konzertorte
     city.outline     Umriss der Stadt (OpenStreetMap) oder null
@@ -20,10 +21,11 @@ from typing import Any, Dict, List, Optional
 
 from ..core.entities import EntityStore
 from ..core.geo import bounds, union
-from ..enrich.topic_ids import album_topics
+from ..enrich.topic_ids import album_topics, city_parts
 from .topic_stats import TOP
 
-VENUE_FIELDS = ("name", "nameDe", "lat", "lon", "opened", "closed", "historic", "type", "wikidata", "musicbrainz")
+VENUE_FIELDS = ("name", "nameDe", "lat", "lon", "opened", "closed", "historic", "type", "osm", "wikidata", "musicbrainz")
+MAX_VENUES = 150  # pro Stadt in cities.json (bekannteste zuerst); alle stehen in entities/city/.../entity.json
 
 
 class CityPoints:
@@ -36,21 +38,25 @@ class CityPoints:
             wd = (store.load("city", key) if key in index else {}).get("wikidata") or {}
             self._points[key] = {"name": city_names.get(key, key), "key": key, "lat": wd.get("lat"), "lon": wd.get("lon")}
 
+    @staticmethod
+    def _unknown(key: str) -> Dict[str, Any]:
+        return {"name": city_parts(key)[0], "key": key, "lat": None, "lon": None}
+
     def point(self, key: str) -> Dict[str, Any]:
-        return dict(self._points.get(key) or {"name": key, "key": key, "lat": None, "lon": None})
+        return dict(self._points.get(key) or self._unknown(key))
 
     def weighted(self, counter: Counter, total: int, limit: Optional[int] = TOP) -> List[Dict[str, Any]]:
         """Städte mit Gewichtung: [{"name", "key", "lat", "lon", "albums", "share"}]"""
         if not total:
             return []
-        return [{**self._points.get(key, {"name": key, "key": key, "lat": None, "lon": None}), "albums": n, "share": round(n / total, 3)}
+        return [{**(self._points.get(key) or self._unknown(key)), "albums": n, "share": round(n / total, 3)}
                 for key, n in counter.most_common(limit)]
 
 
 def collection_cities(albums: List[Dict[str, Any]], store: EntityStore) -> CityPoints:
     """Koordinaten aller Städte der Alben, für home_city()."""
     keys = {key for item in albums for key, _ in album_topics(item)["city"]}
-    return CityPoints(keys, {k: k.rsplit(", ", 1)[0] if ", " in k else k for k in keys}, store)
+    return CityPoints(keys, {k: city_parts(k)[0] for k in keys}, store)
 
 
 def home_city(albums: List[Dict[str, Any]], cities: CityPoints) -> Optional[Dict[str, Any]]:
@@ -74,7 +80,8 @@ def country_map(cities: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str,
 
 def venues(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Konzertorte für die Stadtkarte; historic = geschlossen ("closed" "?" = Jahr unbekannt)."""
-    return [{f: v.get(f, "") for f in VENUE_FIELDS} for v in data.get("venues", []) if v.get("lat") is not None]
+    found = [v for v in data.get("venues", []) if v.get("lat") is not None]
+    return [{f: v.get(f, "") for f in VENUE_FIELDS} for v in found[:MAX_VENUES]]
 
 
 def city_map(lat: Optional[float], lon: Optional[float], city_venues: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str, Any]:

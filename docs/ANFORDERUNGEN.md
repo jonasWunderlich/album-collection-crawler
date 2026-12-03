@@ -12,15 +12,23 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   der konkreten Pressung. Dann wirken bekannte Alben in seltenen Reissue-Pressungen nicht unpopulär. Das kostet
   eine zusätzliche Discogs-Abfrage pro Album.
 
+- **KI-Texte auf Englisch (optional):** `export.periods.texts.languages` um `"en"` erweitern, sobald das Frontend
+  zweisprachig ist (kostet einen zweiten Text pro Zeitraum).
+
 ## Umgesetzt
 
 ### Export (`export_enriched_library.py`)
 
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
-  `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`. Album-Texte und Künstler/Labels liegen
+  `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`, `year.json`, `decade.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)
 - **library.json:** Versteckte Alben (`hidden: true`) werden entfernt. Jedes Album bekommt `urlCover`,
   `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo` und `urlTexts`.
+- **Bundesstaat bei Städten:** `"city": "Chicago, IL"` wird beim Einlesen zu `"city": "Chicago"` plus `"state": "IL"`
+  (library.json und cities.json). Abgetrennt wird nur ein gültiges Kürzel eines US-Bundesstaats (inkl. DC, PR) oder
+  einer kanadischen Provinz; ist das Kürzel das Land des Albums (z. B. „Berlin, DE“ bei DE), ist es kein Bundesstaat.
+  Städte mit und ohne Kürzel teilen sich einen Eintrag (`Chicago, US`). Beim Zuordnen gewinnt der Ort im genannten
+  Bundesstaat (Portland, ME statt Portland, OR); schon zugeordnete Städte mit Kürzel werden einmal neu geprüft.
 - **Datumsfelder:** `firstReleaseDate`, `releaseDate` und `releaseDateSource`, alle in camelCase.
   `releaseDate` liegt nie nach `firstReleaseDate`. (#5, #7, #9)
 - **Popularität:** `popularity` (0–100) gibt den Rang innerhalb der Bibliothek an. Sie wird aus Discogs have/want
@@ -63,8 +71,10 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
       `albums` und `share` (Gewichtung). Dazu `bounds` als Kartenausschnitt: das Kerngebiet des Landes aus
       Natural Earth (ohne Überseegebiete), nicht mehr das Rechteck um die Städte der Sammlung, und `outline`
       als vereinfachter GeoJSON-Umriss zum Einfärben. `boundsSource` sagt, woher `bounds` kommt.
-    - Stadtkarte: `city.venues` mit Koordinaten, Eröffnungs- und Schließjahr und `historic` (geschlossen), aus
-      Wikidata und MusicBrainz. Dazu `bounds` als echte Ausdehnung der Stadt aus OpenStreetMap (Nominatim, über die
+    - Stadtkarte: `city.venues` mit Koordinaten, Eröffnungs- und Schließjahr, `historic` (geschlossen), `type` und
+      `osm` (OSM-Element), aus OpenStreetMap (Overpass, innerhalb der Stadtgrenze) und MusicBrainz, bekannteste zuerst,
+      höchstens 150 pro Stadt in cities.json (alle in `entities/city/…`). Früher aus Wikidata, das lief ständig in
+      Timeouts/502. Dazu `bounds` als echte Ausdehnung der Stadt aus OpenStreetMap (Nominatim, über die
       OSM-Relation aus Wikidata; ohne Treffer ein Quadrat mit der Wikidata-Fläche), erweitert um die Konzertorte,
       und `outline` als Stadtumriss.
     - Weltkarte (Complete-Seite): cities.json mit `lat`/`lon`, `albums` und `share` (Anteil an der ganzen Sammlung).
@@ -75,6 +85,15 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   (`albums`, `share`, `iso`, `lat`/`lon`, `bounds`), Städte zum Einzeichnen (`key`, `lat`/`lon`, `albums`, `share`),
   alle Genres sowie die häufigsten Styles, Labels und Künstler. Die Zahl der Städte begrenzt `export.world.max_cities`
   (nach Albenzahl, 0 = alle). Die Schlüssel verweisen auf countries.json, cities.json usw.
+- **year.json und decade.json:** eine Zusammenfassung pro Erscheinungsjahr bzw. Jahrzehnt der Sammlung, analog zu
+  world.json und ohne Einrückung. Enthält Kennzahlen (`totals`: Alben, Anteil an der Sammlung, Künstler, Labels,
+  Länder, Städte, `myRating`, `popularity`), alle Genres, die häufigsten Styles, `typicalStyles`, Länder (`code`),
+  Städte (`key`), Labels, Künstler und `highlights` (wichtigste Alben nach eigener Bewertung und `popularity`).
+  Jahrzehnte haben dazu die Alben pro Jahr. Dazu `text`: ein KI-generierter Text (Claude API, `claude-opus-5-5`) zur
+  Bedeutung des Jahres/Jahrzehnts in der Musikgeschichte, mit Bezug auf die Alben der Sammlung, und `textSource`
+  (`type: "ai"`, Modell, Datum). Die Texte liegen als Cache in `export/period-texts` und werden nur neu erzeugt, wenn
+  sich die Datenlage hinter dem Prompt ändert. API-Key über `ANTHROPIC_API_KEY` (`.env`), Einstellungen unter
+  `export.periods`.
 
 ### Crawler
 
@@ -85,7 +104,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Anzahl, Prozent, Restzeit und den aktuellen Eintrag, dazu die Tasten `s` (überspringen) und `q` (beenden).
   Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.
 - **Genres, Styles, Länder und Städte:** zwei eigene Phasen „Genres & Styles“ und „Länder & Städte“ (jede einzeln mit [s] überspringbar) mit den Schritten `wikidata`,
-  `wikipedia`, `scene`, `venues`, `area`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
+  `wikipedia`, `scene`, `area`, `venues`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
   Städte: In library.json ist das Land meist das Herkunftsland, die Stadt der aktuelle Ort oder Aufnahmeort; beides muss
   nicht zusammenpassen. Deshalb gewinnt der bekannteste Ort mit dem Namen (Sydney in Australien, nicht in Nova Scotia),
   das Land der Alben zählt nur doppelt. Von der alten Logik zugeordnete Städte werden einmal neu zugeordnet.
@@ -95,3 +114,12 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   (`"workers": 4` in config.json, `--workers N`, 1 = nacheinander). Die Limits pro Quelle gelten für alle Worker
   gemeinsam, MusicBrainz, Discogs und Bandcamp nur mit einer Anfrage gleichzeitig. Bei HTTP 429 pausiert die
   Quelle für alle Worker, so lange wie `Retry-After` verlangt. Das Discogs-Restkontingent wird beachtet. (#15)
+- **Konzertorte aus OpenStreetMap:** Der Schritt `venues` holt Konzertorte über die Overpass API
+  (`amenity=music_venue`, `nightclub`, `concert_hall`, Theater mit Musikprogramm, geschlossene über `disused:`/`was:`)
+  innerhalb der Stadtrelation aus dem Schritt `area` (läuft deshalb davor), sonst in einem Rechteck von höchstens
+  ±15 km. Overpass-Regeln: eine Abfrage nach der anderen, 2 s Abstand, 60 s Serverlimit (Client bricht nach 80 s ab),
+  bei 429 Pause für alle Worker, nach 3 Fehlern in Folge 30 min Ruhe; dann `error` und beim nächsten Lauf nachholen,
+  das Skript hängt nie. Städte mit Konzertorten aus der alten Wikidata-Abfrage werden einmal neu geholt.
+  Anfragen schicken `Accept: application/json`, Content-Type und Referer ausdrücklich mit (overpass-api.de lehnt
+  sonst mit HTTP 406 ab). Lehnt ein Server trotzdem ab (403/406), wird er 30 min gesperrt und der Ausweichserver
+  overpass.private.coffee gefragt, statt jede Stadt einzeln scheitern zu lassen.

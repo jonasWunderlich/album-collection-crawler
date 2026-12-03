@@ -40,6 +40,8 @@ HOST_MIN_INTERVAL: Dict[str, float] = {
     "archive.org": 0.2,  # Cover Art Archive leitet dorthin weiter
     "nominatim.openstreetmap.org": 1.1,  # OpenStreetMap-Regel: höchstens 1 Anfrage pro Sekunde
     "githubusercontent.com": 1.0,  # Natural-Earth-Datei, wird nur einmal geladen
+    "overpass-api.de": 2.0,  # Overpass: Abfragen nacheinander und mit Abstand, siehe sources/overpass.py
+    "overpass.private.coffee": 2.0,  # Overpass-Ausweichserver, gleiche Regeln
 }
 
 # Höchstens so viele gleichzeitige Anfragen an einen Host (Rest: DEFAULT_MAX_PARALLEL)
@@ -49,6 +51,8 @@ HOST_MAX_PARALLEL: Dict[str, int] = {
     "bandcamp.com": 1,
     "query.wikidata.org": 1,
     "nominatim.openstreetmap.org": 1,
+    "overpass-api.de": 1,  # pro IP nur wenige Slots; zwei parallele Abfragen bekämen 429
+    "overpass.private.coffee": 1,
 }
 DEFAULT_MAX_PARALLEL = 4
 

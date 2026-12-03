@@ -699,8 +699,8 @@ The script tracks enrichment states and override settings inside a persistent JS
                   console.py, logging_setup.py
       sources/    one module per external source, only "fetch and parse"
                   http.py (shared client: user agent, retries), rate_limit.py (limits per host for all workers, 429/Retry-After pauses),
-                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene and venues of a place), natural_earth.py (country borders), nominatim.py (city outlines, OpenStreetMap), wikipedia.py, lrclib.py, reviews.py,
-                  coverart.py, lastfm.py, itunes.py
+                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene of a place), overpass.py (venues, OpenStreetMap), natural_earth.py (country borders), nominatim.py (city outlines, OpenStreetMap), wikipedia.py, lrclib.py, reviews.py,
+                  coverart.py, lastfm.py, itunes.py, claude.py (Claude API, only for the AI texts of the export)
       enrich/     uses the sources to fill the logs
                   album.py (one method per step), album_texts.py (Wikipedia, Bandcamp details, lyrics, reviews),
                   album_phase.py (runs all albums, saves regularly),
@@ -711,7 +711,8 @@ The script tracks enrichment states and override settings inside a persistent JS
       covers/     find, download and store cover art (originals + webp thumbnails)
       export/     what the Quarkus app gets (only reads, never crawls): library.py, album_texts.py, entities.py,
                   topics.py (genres/styles/countries/cities.json), topic_stats.py (numbers from the collection), topic_places.py (map data),
-                  world.py (world.json, compact overview for the globe)
+                  world.py (world.json, compact overview for the globe),
+                  periods.py (year.json/decade.json), period_texts.py (AI texts per year/decade, prompt + cache)
       website/    builds the HTML pages from library + logs, never touches the network
                   page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
     tests/        unit tests + snapshot test (fixed data, simulated network)
@@ -799,8 +800,8 @@ for every genre, style, country and city of the albums. Cities are keyed `"<city
 | `wikidata`  | Wikidata item (genres via the MusicBrainz genre list, countries via ISO code, cities via search: exact name or alias with coordinates, the best known place wins (Wikipedia language versions), a place in the albums' country counts double, because the country in library.json is usually the artist's origin and the city where they live or recorded; cities matched by the older logic are re-matched once): description, coordinates, origin year/countries, parent genres, subgenres, region, image | all |
 | `wikipedia` | main article en + de, and for places the music history article ("Music of the United Kingdom", "Musik in Manchester") in full | all |
 | `scene`     | from Wikidata: best known bands founded there, genres, labels and venues of the place          | country, city |
-| `venues`    | concert venues with coordinates, open and closed ones (Wikidata, incl. districts, plus MusicBrainz places of the city's area), opening/closing year; hits more than 40 km away are dropped. Wikidata: venues located directly in the city (P131/P276); SPARQL queries run one at a time for all workers, a timeout is retried once after 10 s, then the step is marked `error` and the run continues | city |
 | `area`      | real extent and outline for maps. Countries: Natural Earth 1:50m borders (downloaded once, ~3 MB, cached in `entities/_cache/` for a year), keyed by ISO code. Cities: OpenStreetMap via Nominatim, by the OSM relation from Wikidata (P402), else a name + country search that only accepts a hit with the same Wikidata ID; without a hit a square with the Wikidata area (P2046). Nominatim gets at most 1 request per second for all workers | country, city |
+| `venues`    | concert venues with coordinates, open and closed ones, from OpenStreetMap (Overpass API: `amenity=music_venue`, `nightclub`, `concert_hall`, theatres with a music programme, and the same tags with `disused:`/`was:`/`abandoned:` for closed places) inside the city boundary from the `area` step (else a box of at most ±15 km around the city), merged with the MusicBrainz places of the city's area (closing years, closed venues); hits more than 40 km away are dropped. Overpass gets one query at a time with 2 s between queries for all workers, a 60 s server limit (client gives up after 80 s), one retry on 502/504, a pause on 429 and a 30 min break after 3 failures in a row; then the step is marked `error` and the run continues. Requests send `Accept`, `Content-Type` and `Referer` explicitly (overpass-api.de answers 406 otherwise); a server that refuses (403/406) is paused for 30 min and the fallback server overpass.private.coffee is asked. Cities whose venues still come from the old Wikidata query are fetched again once | city |
 | `lastfm`    | tag description (en + de) and reach                                                           | genre, style |
 | `discogs`   | link to the Discogs genre/style page and the number of releases (API, needs `DISCOGS_TOKEN`)  | genre, style |
 | `images`    | downloads `max_images` image(s) as webp                                                       | all |
@@ -1062,7 +1063,7 @@ area from Natural Earth (Germany `[[47.28, 5.86], [55.06, 15.02]]`; far away par
 out). `country.outline` is the full outline as a simplified GeoJSON `MultiPolygon` (`[lon, lat]`, e.g. Leaflet
 `L.geoJSON`) to colour the country, about 2-8 KB per country.
 A city has `countryIso`, `share` (part of the whole collection, for the world map), `venues` (`name`, `lat`, `lon`,
-`opened`, `closed`, `historic`, `type`, `wikidata`, `musicbrainz`), `bounds` (the city's extent from OpenStreetMap,
+`opened`, `closed`, `historic`, `type`, `osm` (OSM element, e.g. `N123`, `W45`), `wikidata`, `musicbrainz`; best known first, at most 150 per city, all of them stay in `entities/city/.../entity.json`), `bounds` (the city's extent from OpenStreetMap,
 widened to include its venues) and `outline` (city boundary from OpenStreetMap, or `null`).
 `boundsSource` says where `bounds` comes from: `naturalEarth`, `openStreetMap`, `wikidataArea` or `collection`
 (no data from the `area` step yet: as before, around the cities of the country, or ±0.02° around city and venues).
@@ -1084,6 +1085,35 @@ so 2000 cities are roughly 250 KB, 40-50 KB gzipped). No texts, images, outlines
 `share` is always the part of the whole collection. All countries and genres are included; cities (only those with
 coordinates, sorted by album count), styles, labels and artists are limited by `export.world.max_cities` (default 2000),
 `max_styles` (50), `max_labels` (25) and `max_artists` (25); `0` means all. `--max-cities N` overrides the city limit.
+
+`year.json` and `decade.json` (Quarkus folder, switch off with `--no-periods` or `export.periods.enabled`) hold one
+summary per release year / decade of the collection, sorted ascending, written without indentation:
+
+    [{"year": 1979, "decade": 1970,
+      "totals":   {"albums": 34, "share": 0.016, "artists": 31, "labels": 25, "countries": 6, "cities": 14,
+                   "myRating": 8.1, "popularity": 58},
+      "genres":   [{"name": "Rock", "albums": 30, "share": 0.882}], "styles": [...], "typicalStyles": [{"name": "Post-Punk", "albums": 9, "lift": 3.2}],
+      "countries": [{"code": "UK", "albums": 15, "share": 0.441}], "cities": [{"key": "Manchester, UK", "name": "Manchester", "country": "UK", "albums": 4, "share": 0.118}],
+      "labels": [...], "artists": [...],
+      "highlights": [{"artist": "Joy Division", "title": "Unknown Pleasures", "releaseYear": 1979, "myRating": 10, "popularity": 92}],
+      "text": {"de": "1979 ..."}, "textSource": {"type": "ai", "model": "claude-opus-5-5", "generatedAt": "2026-12-02"}}]
+
+A decade also has `totals.firstYear`/`lastYear` and `years` (`year`, `albums`, `share` of the decade). `share` in
+`totals` is the part of the whole collection, in the lists the part of the year/decade. `highlights` are the albums with
+the best own rating and popularity. Limits: `export.periods.max_styles` (15), `max_countries`, `max_cities`,
+`max_labels`, `max_artists`, `max_highlights` (10 each), `0` means all.
+
+`text` is written by an AI model (Claude API), not crawled: what the year or decade means in music history, with
+references to albums of the collection. Set `ANTHROPIC_API_KEY` in `.env` (the variable name is
+`export.periods.texts.api_key_env`). The API is called directly over HTTP (`sources/claude.py`), no extra package needed. Settings in `export.periods.texts`: `model`
+(default `claude-opus-5-5`), `effort`, `languages` (`["de"]`, add `"en"` for English), `min_albums` (3, fewer albums get
+no text), `max_per_run` (0 = all). Texts are cached in the crawler folder (`cache_dir`, default `export/period-texts`,
+one file per period and language) and only written again when the data behind the prompt changes (which albums,
+artists, genres, styles, countries; album counts do not count), or the model or prompt changes. Without a key, or when the
+API fails, the cached texts are used and the export goes on. Requests run one after another, 429 pauses the host
+(Retry-After), 5xx is retried with backoff; a lasting rate limit or 3 errors in a row stop new texts for this run. While new texts are written, a progress bar shows the phase like in the crawler: `s` skips the remaining texts
+(the text being written is finished first, cached texts stay in the files), `q` ends it as well. `--no-period-texts` uses the cache only, `--max-period-texts N`
+limits new texts.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
 Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images

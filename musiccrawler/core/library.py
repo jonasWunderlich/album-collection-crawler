@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List
 
+from .cities import split_city
 from .genres import sort_genres
 
 log = logging.getLogger(__name__)
@@ -57,7 +58,9 @@ def normalize_album(raw: Dict[str, Any]) -> Dict[str, Any]:
     style = ", ".join(styles)
 
     country = str(raw.get("country") or "").strip()
-    city = str(raw.get("city") or "").strip()
+    # Stadt: "Chicago, IL" -> "Chicago" und state "IL" (core/cities.py)
+    city, state = split_city(raw.get("city"), country.split(",")[0].strip())
+    state = state or str(raw.get("state") or "").strip()
 
     # Rating
     rating_raw = raw.get("rating")
@@ -111,6 +114,7 @@ def normalize_album(raw: Dict[str, Any]) -> Dict[str, Any]:
         "style": style,
         "country": country,
         "city": city,
+        "state": state,
         "rating": rating_str,
         "rating_int": rating_int,
         "addedDate": added_date,

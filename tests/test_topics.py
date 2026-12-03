@@ -6,6 +6,7 @@ from musiccrawler.enrich import topic_area, topic_places
 from musiccrawler.enrich.topic import TopicEnricher, TopicSettings
 from musiccrawler.enrich.topic_ids import collect_topics, flag, iso_code
 from musiccrawler.export.topics import build_topics
+from musiccrawler.enrich.step_status import today
 
 ALBUMS = [
     {"albumArtist": ["Joy Division"], "title": "Closer", "publisher": ["Factory"], "genre": ["Rock"], "style": ["Post-Punk"],
@@ -30,6 +31,7 @@ def test_collect_topics_merges_city_spellings():
     refs = {(r.type, r.name): r for r in collect_topics(ALBUMS)}
     la = refs[("city", "Los Angeles, US")]
     assert la.raw == ["Los Angeles, CA", "Los Angeles"] and la.country == "US" and len(la.albums) == 2
+    assert la.state == "CA"
     assert len(refs[("style", "Post-Punk")].albums) == 3
     assert ("country", "UK") in refs and ("genre", "Electronic") in refs
     assert [r.name for r in collect_topics(ALBUMS, ["city"], ["Manchester"])] == ["Manchester, UK"]
@@ -66,10 +68,14 @@ def sources(monkeypatch):
     monkeypatch.setattr(module.wikidata, "subclasses", lambda qid, limit=50: ["Q9"])
     monkeypatch.setattr(topic_places.wikidata_places, "scene", lambda qid, name, limit=15: calls.append(name) or ([{"id": "Q5", "label": {"en": "Joy Division"}, "sitelinks": 60}] if name.startswith("artists") else []))
 
-    monkeypatch.setattr(topic_places.wikidata_places, "venues", lambda qid, limit=80: [
-        {"id": "Q1033", "label": {"en": "The Haçienda"}, "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "1997", "sitelinks": 20},
-        {"id": "Q7", "label": {"en": "Manchester Academy", "de": "Manchester Academy"}, "lat": 53.4645, "lon": -2.2319, "opened": "1990", "closed": "", "sitelinks": 5},
-        {"id": "Q8", "label": {"en": "Far Away Hall"}, "lat": 51.5, "lon": -0.12, "opened": "", "closed": "", "sitelinks": 9},
+    def osm(osm_id, name, lat, lon, kind="music_venue", closed_tag=False, opened="", closed="", wikidata="", name_de=""):
+        return {"osm": osm_id, "name": name, "nameDe": name_de, "lat": lat, "lon": lon, "kind": kind, "closedTag": closed_tag,
+                "opened": opened, "closed": closed, "wikidata": wikidata, "website": ""}
+    monkeypatch.setattr(topic_places.overpass, "venues", lambda relation="", box=None: calls.append(("overpass", relation, box)) or [
+        osm("W1", "The Haçienda", 53.4741, -2.2457, "nightclub", closed_tag=True, opened="1982", wikidata="Q1033"),
+        osm("N7", "Manchester Academy", 53.4645, -2.2319, opened="1990", name_de="Manchester Akademie"),
+        osm("N8", "Far Away Hall", 51.5, -0.12),
+        osm("N9", "Band on the Wall", 53.4855, -2.2364),
     ])
     monkeypatch.setattr(topic_places.musicbrainz, "area_places", lambda area: [
         {"id": "mb-hac", "name": "The Hacienda", "type": "Club", "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "", "ended": True, "wikidata": "Q1033"},
@@ -125,10 +131,15 @@ def test_enrich_style_and_city(tmp_path, sources):
     assert "lastfm" not in city["status"] and "discogs" not in city["status"]
 
     venues = {v["name"]: v for v in city["venues"]}
-    assert set(venues) == {"The Haçienda", "Manchester Academy", "Russell Club"}  # London-Treffer fällt raus
-    assert venues["The Haçienda"]["historic"] and venues["The Haçienda"]["musicbrainz"] == "mb-hac" and venues["The Haçienda"]["type"] == "Club"
-    assert not venues["Manchester Academy"]["historic"]
+    assert set(venues) == {"The Haçienda", "Manchester Academy", "Band on the Wall", "Russell Club"}  # London-Treffer fällt raus
+    hacienda = venues["The Haçienda"]
+    assert hacienda["historic"] and hacienda["musicbrainz"] == "mb-hac" and hacienda["type"] == "Club" and hacienda["osm"] == "W1"
+    assert hacienda["closed"] == "?" and hacienda["sources"] == ["openStreetMap", "musicbrainz"]
+    assert not venues["Manchester Academy"]["historic"] and venues["Manchester Academy"]["nameDe"] == "Manchester Akademie"
     assert venues["Russell Club"]["historic"] and venues["Russell Club"]["closed"] == "?" and venues["Russell Club"]["sources"] == ["musicbrainz"]
+    assert city["venues"][0]["name"] == "The Haçienda"  # bekannte Orte zuerst
+    assert ("overpass", "R146656", None) in sources  # über die Stadtrelation aus dem Schritt "area"
+    assert city["venuesVersion"] == 2
 
     assert city["area"]["source"] == "openStreetMap" and city["area"]["osm"] == "R146656"
     assert ("nominatim", "Manchester", "GB", "Q18125") in sources
@@ -163,14 +174,14 @@ def test_build_topics(tmp_path, sources):
     assert manchester["topLabels"][0] == {"name": "Factory", "albums": 2, "share": 0.667}
     assert manchester["countryIso"] == "GB" and manchester["share"] == round(3 / len(ALBUMS), 4)
     hacienda = next(v for v in manchester["venues"] if v["name"] == "The Haçienda")
-    assert hacienda == {"name": "The Haçienda", "nameDe": "", "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "1997",
-                        "historic": True, "type": "Club", "wikidata": "Q1033", "musicbrainz": "mb-hac"}
+    assert hacienda == {"name": "The Haçienda", "nameDe": "", "lat": 53.4741, "lon": -2.2457, "opened": "1982", "closed": "?",
+                        "historic": True, "type": "Club", "osm": "W1", "wikidata": "Q1033", "musicbrainz": "mb-hac"}
     assert manchester["bounds"] == [[53.4, -2.32], [53.54, -2.15]] and manchester["boundsSource"] == "openStreetMap"
     assert manchester["outline"]["type"] == "MultiPolygon"
     assert manchester["decades"] == {"1980s": 2, "1990s": 1} and manchester["popularity"] == 70
 
     la = next(c for c in topics["city"] if c["name"] == "Los Angeles")
-    assert la["raw"] == ["Los Angeles, CA", "Los Angeles"] and la["albums"] == 2
+    assert la["raw"] == ["Los Angeles, CA", "Los Angeles"] and la["albums"] == 2 and la["state"] == "CA"
 
     uk = next(c for c in topics["country"] if c["code"] == "UK")
     assert uk["iso"] == "GB" and uk["flag"] == "🇬🇧" and uk["cities"] == [{"name": "Manchester", "key": "Manchester, UK", "lat": 53.48, "lon": -2.24, "albums": 3, "share": 1.0}]
@@ -277,6 +288,16 @@ def test_old_city_match_is_redone_once(tmp_path, places, monkeypatch):
     city = store.load("city", "Sydney, CA")
     assert city["ids"]["wikidata"] == "Q3130" and city["wikidata"]["resolver"] == 2 and "venues" not in city
     assert not enricher.enrich(ref)  # nur einmal
+
+
+def test_old_wikidata_venues_are_fetched_again_once(tmp_path):
+    store = EntityStore(tmp_path)
+    enricher = TopicEnricher(TopicSettings.from_config({}), store, overrides={})
+    ref = next(r for r in collect_topics(ALBUMS, ["city"]) if r.name == "Manchester, UK")
+    fresh = {"status": {"venues": {"status": "found", "checked": today()}}}
+    assert "venues" in enricher.due_steps(ref, fresh)  # Konzertorte noch aus Wikidata
+    assert "venues" not in enricher.due_steps(ref, {**fresh, "venuesVersion": topic_places.VERSION})
+    assert "venues" not in TopicEnricher(TopicSettings.from_config({}).adjusted(only_steps=["area"]), store, overrides={}).due_steps(ref, fresh)
 
 
 def test_topic_phases_split_genres_from_places():
