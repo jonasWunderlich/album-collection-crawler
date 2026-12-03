@@ -28,7 +28,7 @@ from .periods import favorite_albums
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = 2  # 2: Lieblingsalben statt Bewertung+Bekanntheit, ohne "was fehlt"
+PROMPT_VERSION = 3  # 2: Lieblingsalben, ohne "was fehlt"; 3: gängige Wortwahl, kein "Nebenweg"
 MAX_FAILURES = 3  # so viele Fehler in Folge (z. B. falscher Key), dann keine weiteren Anfragen in diesem Lauf
 LANGUAGES = {"de": "Deutsch", "en": "Englisch"}
 
@@ -91,13 +91,14 @@ def build_prompt(kind: str, entry: Dict[str, Any], data: Dict[str, Any], languag
         "1. Was hat diesen Zeitraum musikalisch geprägt: wichtige Entwicklungen, neue Genres und Szenen, Technik,",
         "   Gesellschaft, Schlüsselalben und -künstler weltweit. Geh hier ruhig in die Tiefe.",
         "2. Wie spiegelt sich das in dieser Sammlung? Beziehe dich namentlich auf mehrere der unten genannten",
-        "   Lieblingsalben und ordne sie ausführlich ein: Was ist typisch für die Zeit, was ist ein Nebenweg,",
+        "   Lieblingsalben und ordne sie ausführlich ein: Was ist typisch für die Zeit, was geht eigene Wege,",
         "   welche Verbindungen gibt es zwischen ihnen und zu den Entwicklungen aus Punkt 1?",
         "",
         "Regeln:",
         f"- Sprache: {LANGUAGES.get(language, language)}.",
         "- 200 bis 320 Wörter, 2 bis 4 Absätze Fließtext, getrennt durch eine Leerzeile.",
         "- Keine Überschrift, keine Aufzählung, kein Markdown.",
+        "- Natürliche, gängige Wortwahl; keine ungewöhnlichen oder gestelzten Begriffe.",
         "- Nenne keine Zahlen über die Sammlung (keine Albenzahlen, Anteile oder Bewertungen).",
         "- Du siehst nur einen Ausschnitt der Sammlung. Schreibe deshalb nie, dass etwas in der Sammlung fehlt",
         "  oder nicht vorkommt.",
