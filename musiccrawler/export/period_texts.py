@@ -21,6 +21,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from ..core import cancel
 from ..sources.claude import ClaudeWriter, RateLimited
 from .periods import ranked_albums
 
@@ -145,10 +146,13 @@ class TextCache:
 
 def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, List[Dict[str, Any]]],
                      writer: Optional[ClaudeWriter], settings: TextSettings, cache: TextCache,
-                     budget: Optional[List[int]] = None) -> Dict[str, int]:
+                     budget: Optional[List[int]] = None, phase: Optional[Any] = None) -> Dict[str, int]:
     """
     Hängt text/textSource an die Einträge (kind "year" oder "decade"). Neue Texte nur, wenn sich der
     Fingerabdruck geändert hat und writer da ist. budget ist ein geteilter Zähler [verbleibend] für max_per_run.
+
+    phase (core/run_control.Phase): Fortschritt und Tasten s/q. Danach werden keine neuen Texte mehr angefragt,
+    die Texte aus dem Cache kommen trotzdem in die Einträge.
     """
     counts = {"cached": 0, "generated": 0, "stale": 0, "missing": 0}
     model = writer.model if writer else ""
@@ -158,6 +162,11 @@ def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, 
         if entry["totals"]["albums"] < int(settings.min_albums or 0):
             continue
         period = entry[kind]
+        if phase is not None and not stopped:
+            if phase.stopped:
+                stopped = True
+            else:
+                phase.step(f"{kind} {period}")
         data = facts(kind, entry, items.get(period, []), settings)
         texts, source = {}, None
         for language in settings.languages:
@@ -170,6 +179,8 @@ def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, 
                 try:
                     log.info("KI-Text für %s %s (%s)...", kind, period, language)
                     text = writer.generate(SYSTEM, build_prompt(kind, entry, data, language))
+                except cancel.Cancelled:
+                    stopped, record = True, cached  # s/q gedrückt: Phase vorbei
                 except RateLimited as exc:
                     log.warning("Claude API: Rate-Limit (%s), keine weiteren Texte in diesem Lauf.", exc)
                     stopped, record = True, cached

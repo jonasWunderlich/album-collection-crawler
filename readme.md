@@ -1111,7 +1111,8 @@ no text), `max_per_run` (0 = all). Texts are cached in the crawler folder (`cach
 one file per period and language) and only written again when the data behind the prompt changes (which albums,
 artists, genres, styles, countries; album counts do not count), or the model or prompt changes. Without a key, or when the
 API fails, the cached texts are used and the export goes on. Requests run one after another, 429 pauses the host
-(Retry-After), 5xx is retried with backoff; a lasting rate limit or 3 errors in a row stop new texts for this run. `--no-period-texts` uses the cache only, `--max-period-texts N`
+(Retry-After), 5xx is retried with backoff; a lasting rate limit or 3 errors in a row stop new texts for this run. While new texts are written, a progress bar shows the phase like in the crawler: `s` skips the remaining texts
+(the text being written is finished first, cached texts stay in the files), `q` ends it as well. `--no-period-texts` uses the cache only, `--max-period-texts N`
 limits new texts.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.

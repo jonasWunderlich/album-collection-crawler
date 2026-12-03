@@ -42,12 +42,15 @@ import argparse
 import json
 import logging
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
+from musiccrawler.core import cancel
 from musiccrawler.core.config import load_config
 from musiccrawler.core.cities import fix_library_cities
 from musiccrawler.core.genres import fix_library_genres
 from musiccrawler.core.logging_setup import setup_logging
+from musiccrawler.core.run_control import Phase
 from musiccrawler.export.album_artists import build_album_artists
 from musiccrawler.export.popularity import add_popularity
 from musiccrawler.export.publishers import build_publishers
@@ -214,14 +217,20 @@ def export_periods(albums, out_dir: Path, periods_cfg: dict, args: argparse.Name
         limit = args.max_period_texts if args.max_period_texts is not None else int(text_settings.max_per_run or 0)
         budget = [limit if limit > 0 else -1]
         cache = TextCache(Path(text_settings.cache_dir))
-        for kind, entries in (("decade", decades), ("year", years)):
-            try:
-                counts = add_period_texts(kind, entries, items[kind], writer, text_settings, cache, budget)
-            except Exception as exc:  # die Übersichten sollen auch ohne Texte geschrieben werden
-                log.warning("-> KI-Texte %s übersprungen: %s", kind, exc)
-                continue
-            log.info("-> KI-Texte %s: %d neu, %d aus dem Cache, %d veraltet, %d fehlen.",
-                     kind, counts["generated"], counts["cached"], counts["stale"], counts["missing"])
+        min_albums = int(text_settings.min_albums or 0)
+        total = sum(1 for entries in (decades, years) for e in entries if e["totals"]["albums"] >= min_albums)
+        # wie die Crawler-Phasen: Fortschritt, s überspringt die Texte (Cache-Texte bleiben), q beendet sie
+        phase = Phase("KI-Texte Jahre & Jahrzehnte", total=total) if writer else nullcontext(None)
+        with phase as running:
+            for kind, entries in (("decade", decades), ("year", years)):
+                try:
+                    counts = add_period_texts(kind, entries, items[kind], writer, text_settings, cache, budget, running)
+                except Exception as exc:  # die Übersichten sollen auch ohne Texte geschrieben werden
+                    log.warning("-> KI-Texte %s übersprungen: %s", kind, exc)
+                    continue
+                log.info("-> KI-Texte %s: %d neu, %d aus dem Cache, %d veraltet, %d fehlen.",
+                         kind, counts["generated"], counts["cached"], counts["stale"], counts["missing"])
+        cancel.reset()  # die folgenden Schritte sollen nicht als abgebrochen gelten
     for name, default, entries in (("year_file", "year.json", years), ("decade_file", "decade.json", decades)):
         path = out_dir / periods_cfg.get(name, default)
         log.info("Speichere %d Einträge in '%s'...", len(entries), path)
