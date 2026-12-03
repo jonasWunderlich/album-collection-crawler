@@ -72,7 +72,7 @@ def test_prompt_mentions_collection():
     assert "die 1980er-Jahre" in build_prompt("decade", decades[1], data, "en")
 
 
-def test_texts_cached_until_data_changes(tmp_path):
+def test_cached_texts_are_never_regenerated(tmp_path):
     settings = TextSettings(min_albums=1)
     cache = TextCache(tmp_path)
     years, _, items = build_periods(ALBUMS)
@@ -86,19 +86,40 @@ def test_texts_cached_until_data_changes(tmp_path):
     # gleiche Datenlage: nichts neu
     years, _, items = build_periods(ALBUMS)
     counts = add_period_texts("year", years, items["year"], writer, settings, cache)
-    assert counts == {"cached": 3, "generated": 0, "stale": 0, "missing": 0} and len(writer.prompts) == 3
+    assert counts == {"cached": 3, "outdated": 0, "generated": 0, "missing": 0} and len(writer.prompts) == 3
 
     # ohne API-Key: Cache reicht
     years, _, items = build_periods(ALBUMS)
     add_period_texts("year", years, items["year"], None, settings, cache)
     assert years[0]["text"] == {"de": "Text 1"}
 
-    # neues Album 1979: nur 1979 wird neu geschrieben
+    # neues Album 1979 und anderes Modell: trotzdem nichts neu, 1979 gilt nur als veraltet
     more = ALBUMS + [{"albumArtist": ["Wire"], "title": "154", "genre": ["Rock"], "style": ["Post-Punk"], "country": "UK",
                       "releaseYear": "1979", "rating": "9"}]
+    writer.model = "anderes-modell"
     years, _, items = build_periods(more)
     counts = add_period_texts("year", years, items["year"], writer, settings, cache)
-    assert counts["generated"] == 1 and years[0]["text"] == {"de": "Text 4"}
+    assert counts == {"cached": 3, "outdated": 1, "generated": 0, "missing": 0} and len(writer.prompts) == 3
+    assert years[0]["text"] == {"de": "Text 1"}
+
+    # nur ausdrücklich: --refresh-period-texts 1979
+    years, _, items = build_periods(more)
+    counts = add_period_texts("year", years, items["year"], writer, settings, cache, refresh=["1979"])
+    assert counts["generated"] == 1 and years[0]["text"] == {"de": "Text 4"} and years[1]["text"] == {"de": "Text 2"}
+
+    # --refresh-period-texts ohne Angabe: alle
+    years, _, items = build_periods(more)
+    counts = add_period_texts("year", years, items["year"], writer, settings, cache, refresh=[])
+    assert counts["generated"] == 3
+
+
+def test_wants_refresh():
+    from musiccrawler.export.period_texts import wants_refresh
+
+    assert not wants_refresh(None, "year", 1979)
+    assert wants_refresh([], "decade", 1980)
+    assert wants_refresh(["1979", "1980s"], "year", 1979) and wants_refresh(["1980s"], "decade", 1980)
+    assert not wants_refresh(["1980"], "decade", 1980) and not wants_refresh(["1980s"], "year", 1980)
 
 
 def test_min_albums_budget_and_errors(tmp_path):
@@ -122,11 +143,10 @@ def test_min_albums_budget_and_errors(tmp_path):
     counts = add_period_texts("year", years, items["year"], writer, TextSettings(min_albums=1), cache)
     assert years[1]["text"] == {"de": "Text 1"} and counts["cached"] == 1 and counts["missing"] == 2
 
-    # andere Datenlage, aber Fehler: der alte Text bleibt stehen
-    writer.model = "anderes-modell"
+    # Neuschreiben verlangt, aber Fehler: der alte Text bleibt stehen
     years, _, items = build_periods(ALBUMS)
-    counts = add_period_texts("year", years, items["year"], writer, TextSettings(min_albums=1), cache)
-    assert years[1]["text"] == {"de": "Text 1"} and counts["stale"] == 1
+    counts = add_period_texts("year", years, items["year"], writer, TextSettings(min_albums=1), cache, refresh=["1980"])
+    assert years[1]["text"] == {"de": "Text 1"} and counts["cached"] == 1
 
 
 def test_unexpected_errors_skip_and_stop(tmp_path):
@@ -206,12 +226,11 @@ def test_phase_skip_keeps_cached_texts(tmp_path):
     add_period_texts("year", years, items["year"], FakeWriter(), settings, cache)  # alle drei im Cache
 
     writer = FakeWriter()
-    writer.model = "neues-modell"  # alles müsste neu geschrieben werden
     years, _, items = build_periods(ALBUMS)
     phase = FakePhase(stop_after=1)
-    counts = add_period_texts("year", years, items["year"], writer, settings, cache, phase=phase)
+    counts = add_period_texts("year", years, items["year"], writer, settings, cache, phase=phase, refresh=[])
     assert phase.labels == ["year 1979"] and len(writer.prompts) == 1
-    assert counts["generated"] == 1 and counts["stale"] == 2
+    assert counts["generated"] == 1 and counts["cached"] == 2
     assert all("text" in y for y in years)  # übersprungene Jahre behalten den alten Text
 
 

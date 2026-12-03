@@ -94,8 +94,9 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Jahre enthalten alle Länder und Städte. Jahrzehnte haben dazu die Alben pro Jahr und längere Listen (Standard: 50 Styles, 20 typische Styles, 25 Länder,
   30 Städte, 30 Labels, 30 Künstler; `export.periods.decade`). Dazu `text`: ein KI-generierter Text (Claude API, `claude-opus-5-5`) zur
   Bedeutung des Jahres/Jahrzehnts in der Musikgeschichte, mit Bezug auf die Alben der Sammlung, und `textSource`
-  (`type: "ai"`, Modell, Datum). Die Texte liegen als Cache in `export/period-texts` und werden nur neu erzeugt, wenn
-  sich die Datenlage hinter dem Prompt ändert. API-Key über `ANTHROPIC_API_KEY` (`.env`), Einstellungen unter
+  (`type: "ai"`, Modell, Datum). Die Texte liegen als Cache in `export/period-texts` (pro Zeitraum und Sprache) und werden
+  nie von selbst neu erzeugt, auch nicht bei geänderter Datenlage; nur fehlende Texte werden angefragt, Neuschreiben
+  nur ausdrücklich mit `--refresh-period-texts [1979 1980s ...]`. API-Key über `ANTHROPIC_API_KEY` (`.env`), Einstellungen unter
   `export.periods`.
 
 ### Crawler
