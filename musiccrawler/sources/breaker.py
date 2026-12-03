@@ -6,6 +6,7 @@ beim nächsten Lauf nachgeholt, statt dass alle Worker an der Quelle hängen und
     BREAKER_HOSTS   Host -> (Fehler in Folge bis zur Sperre, Sperre in Sekunden)
     check(url)      wirft SourceUnavailable, solange der Host gesperrt ist
     failure(url)    nach Timeout/Verbindungsfehler/5xx
+    trip(url)       sofort sperren, wenn der Host Anfragen ablehnt (403/406)
     success(url)    nach einer erfolgreichen Antwort (setzt den Zähler zurück)
 
 Benutzt von sources/http.py.
@@ -24,6 +25,7 @@ log = logging.getLogger(__name__)
 BREAKER_HOSTS: Dict[str, Tuple[int, float]] = {
     "query.wikidata.org": (3, 30 * 60),  # SPARQL: nach 3 Fehlern in Folge 30 min Ruhe
     "overpass-api.de": (3, 30 * 60),  # Overpass (Konzertorte): ebenso
+    "overpass.private.coffee": (3, 30 * 60),  # Overpass-Ausweichserver
 }
 
 _lock = threading.Lock()
@@ -60,6 +62,16 @@ def failure(url: str) -> None:
         _open_until[host] = time.monotonic() + seconds
     log.warning("%s: %d Fehler in Folge, frage %d min lang nicht mehr an (Schritte werden beim nächsten Lauf nachgeholt)",
                 host, limit, seconds / 60)
+
+
+def trip(url: str, reason: str = "", seconds: float = 0) -> None:
+    """Host sofort sperren, z. B. wenn er Anfragen grundsätzlich ablehnt (HTTP 403/406); Standard: Sperre aus BREAKER_HOSTS."""
+    host = _host(url)
+    seconds = seconds or BREAKER_HOSTS.get(host, (0, 30 * 60))[1]
+    with _lock:
+        _failures[host] = 0
+        _open_until[host] = time.monotonic() + seconds
+    log.warning("%s lehnt Anfragen ab%s, frage %d min lang nicht mehr an", host, f" ({reason})" if reason else "", seconds / 60)
 
 
 def success(url: str) -> None:

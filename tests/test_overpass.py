@@ -1,3 +1,4 @@
+import urllib.error
 import urllib.parse
 
 import pytest
@@ -27,12 +28,53 @@ def test_overpass_runs_one_query_at_a_time_and_has_breaker():
     assert rate_limit._setting(host, rate_limit.HOST_MAX_PARALLEL, rate_limit.DEFAULT_MAX_PARALLEL) == 1
     assert rate_limit._setting(host, rate_limit.HOST_MIN_INTERVAL, 0) >= 1.0
     assert host in breaker.BREAKER_HOSTS
+    for server in overpass.SERVERS:
+        host = urllib.parse.urlparse(server).netloc
+        assert host in breaker.BREAKER_HOSTS and rate_limit._setting(host, rate_limit.HOST_MAX_PARALLEL, 4) == 1
+
+
+def test_refused_server_is_paused_and_next_one_asked(monkeypatch):
+    breaker.reset()
+    asked = []
+
+    def fake_fetch(url, **kwargs):
+        breaker.check(url)
+        asked.append(url)
+        if "overpass-api.de" in url:
+            raise urllib.error.HTTPError(url, 406, "Not Acceptable", None, None)
+        return {"elements": [{"type": "node", "id": 1, "lat": 1.0, "lon": 2.0, "tags": {"amenity": "nightclub", "name": "X"}}]}
+
+    monkeypatch.setattr(overpass, "fetch_json", fake_fetch)
+    try:
+        assert [v["name"] for v in overpass.venues(box=[[0, 1], [2, 3]])] == ["X"]
+        assert [v["name"] for v in overpass.venues(box=[[0, 1], [2, 3]])] == ["X"]
+        assert asked == [overpass.SERVERS[0], overpass.SERVERS[1], overpass.SERVERS[1]]  # der ablehnende Server wird nicht mehr gefragt
+    finally:
+        breaker.reset()
+
+
+def test_all_servers_refusing_is_an_error(monkeypatch):
+    breaker.reset()
+
+    def refuse(url, **kwargs):
+        breaker.check(url)
+        raise urllib.error.HTTPError(url, 406, "Not Acceptable", None, None)
+
+    monkeypatch.setattr(overpass, "fetch_json", refuse)
+    try:
+        with pytest.raises(Exception):
+            overpass.venues(box=[[0, 1], [2, 3]])
+        with pytest.raises(breaker.SourceUnavailable):  # danach keine Anfragen mehr, Schritt wird später nachgeholt
+            overpass.venues(box=[[0, 1], [2, 3]])
+    finally:
+        breaker.reset()
 
 
 def test_venues_parses_elements(monkeypatch):
     sent = []
 
-    def fake_fetch(url, data=None, method=None, timeout=None, retry=None):
+    def fake_fetch(url, data=None, headers=None, method=None, timeout=None, retry=None):
+        assert headers["Accept"] == "application/json" and headers["Content-Type"].startswith("application/x-www-form-urlencoded")
         sent.append((url, urllib.parse.parse_qs(data.decode())["data"][0], method, timeout))
         return {"elements": [
             {"type": "node", "id": 1, "lat": 52.51, "lon": 13.45, "tags": {"amenity": "nightclub", "name": "Berghain", "wikidata": "Q57466", "start_date": "2004"}},
