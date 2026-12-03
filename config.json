@@ -55,13 +55,13 @@
             "enabled": true,
             "files": { "genre": "genres.json", "style": "styles.json", "country": "countries.json", "city": "cities.json" },
             "limits": {
-                "genre": { "max_styles": 100, "max_typical_styles": 25, "max_artists": 50, "max_labels": 50, "max_countries": 40, "max_cities": 50 }
+                "genre": { "max_styles": 100, "max_typical_styles": 25, "max_artists": 50, "max_labels": 50, "max_countries": 0, "max_cities": 0 }
             }
         },
         "world": { "enabled": true, "file": "world.json", "max_cities": 2000, "max_styles": 50, "max_labels": 25, "max_artists": 25 },
         "periods": {
             "enabled": true, "year_file": "year.json", "decade_file": "decade.json",
-            "max_styles": 15, "max_countries": 10, "max_cities": 10, "max_labels": 10, "max_artists": 10, "max_highlights": 10,
+            "max_styles": 15, "max_countries": 0, "max_cities": 0, "max_labels": 10, "max_artists": 10, "max_highlights": 10,
             "decade": { "max_styles": 50, "max_typical_styles": 20, "max_countries": 25, "max_cities": 30, "max_labels": 30, "max_artists": 30, "max_highlights": 10 },
             "texts": {
                 "enabled": true, "cache_dir": "export/period-texts", "languages": ["de"],

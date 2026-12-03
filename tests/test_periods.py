@@ -58,6 +58,7 @@ def test_build_periods():
     assert all(len(y["artists"]) <= 1 for y in years) and max(len(d["artists"]) for d in decades) == 2
     assert all(len(d["styles"]) <= 1 for d in decades)
     decade = PeriodSettings.decade_from_config({"max_artists": 5, "decade": {"max_labels": 0}})
+    assert PeriodSettings().max_countries == 0 and PeriodSettings().max_cities == 0  # Jahre: alle Länder und Städte
     assert decade.max_artists == 30 and decade.max_labels == 0  # Jahrzehnte haben eigene, längere Grenzen
 
 

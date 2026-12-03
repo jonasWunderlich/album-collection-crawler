@@ -1053,7 +1053,7 @@ weighted `genres`/`styles`/`countries`/`cities` (`{"name": "Post-Punk", "albums"
 `typicalStyles` (styles at least 1.5 times as frequent as in the whole collection, `lift`). Cities in these lists
 have `name`, `key`, `country`, `lat`, `lon`. List lengths per type under `export.topics.limits` (`max_styles`,
 `max_typical_styles`, `max_artists`, `max_labels`, `max_countries`, `max_cities`, `0` = all); genres get longer lists
-by default (100 styles, 25 typical styles, 50 artists, 50 labels, 40 countries, 50 cities), the others 15 styles and 10
+by default (100 styles, 25 typical styles, 50 artists, 50 labels, all countries and cities), the others 15 styles and 10
 of the rest. From outside:
 `description` (en/de), `about` (texts, for places the music history first, `musicHistory: true`), `links`, `image`;
 genre/style also `origin`, `parentGenres`, `subgenres`, `lastfmReach`, `discogsReleases`; country `code` (as in
@@ -1105,7 +1105,7 @@ summary per release year / decade of the collection, sorted ascending, written w
 A decade also has `totals.firstYear`/`lastYear` and `years` (`year`, `albums`, `share` of the decade). `share` in
 `totals` is the part of the whole collection, in the lists the part of the year/decade. `highlights` are the albums with
 the best own rating and popularity. Limits for years: `export.periods.max_styles` (15), `max_typical_styles` (8),
-`max_countries`, `max_cities`, `max_labels`, `max_artists`, `max_highlights` (10 each). Decades have longer lists under
+`max_labels`, `max_artists`, `max_highlights` (10 each), `max_countries`, `max_cities` (0, all). Decades have longer lists under
 `export.periods.decade` (defaults: 50 styles, 20 typical styles, 25 countries, 30 cities, 30 labels, 30 artists,
 10 highlights). `0` means all.
 

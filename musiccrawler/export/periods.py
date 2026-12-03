@@ -10,8 +10,8 @@ Gezählt wird nach releaseYear. Ein Eintrag pro Jahr (bzw. Jahrzehnt) mit Alben,
     genres          alle Genres (name = genres.json "name"), albums, share am Jahr/Jahrzehnt
     styles          die häufigsten Styles (periods.max_styles, bei Jahrzehnten periods.decade.max_styles), wie genres
     typicalStyles   Styles, die hier deutlich häufiger sind als in der ganzen Sammlung (lift)
-    countries       häufigste Länder: code (= countries.json "code"), albums, share
-    cities          häufigste Städte: key (= cities.json "key"), name ("London"), country ("UK"), albums, share
+    countries       Länder (bei Jahren alle, bei Jahrzehnten die häufigsten): code (= countries.json "code"), albums, share
+    cities          Städte (bei Jahren alle, bei Jahrzehnten die häufigsten): key (= cities.json "key"), name ("London"), country ("UK"), albums, share
     labels          häufigste Labels: name (= publisher.json), albums, share
     artists         häufigste Künstler: name (= albumArtists.json), albums, share
     highlights      die wichtigsten Alben der Sammlung (eigene Bewertung und popularity): artist, title,
@@ -34,8 +34,8 @@ class PeriodSettings:
 
     max_styles: int = 15
     max_typical_styles: int = 8
-    max_countries: int = 10
-    max_cities: int = 10
+    max_countries: int = 0
+    max_cities: int = 0
     max_labels: int = 10
     max_artists: int = 10
     max_highlights: int = 10

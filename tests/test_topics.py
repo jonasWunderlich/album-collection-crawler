@@ -211,6 +211,7 @@ def test_build_topics(tmp_path, sources):
     assert len(short_rock["styles"]) == 1 and len(short_rock["topArtists"]) == 2 and len(short_rock["cities"]) == 1
     limits = limits_from_config({"genre": {"max_styles": 0}, "style": {"max_artists": 3}})
     assert limits["genre"].max_styles == 0 and limits["genre"].max_artists == 50 and limits["style"].max_artists == 3
+    assert limits["genre"].max_countries == 0 and limits["genre"].max_cities == 0  # Genres: alle Länder und Städte
 
 
 def test_build_world(tmp_path, sources):
