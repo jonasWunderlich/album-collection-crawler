@@ -123,6 +123,15 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   ±15 km. Overpass-Regeln: eine Abfrage nach der anderen, 2 s Abstand, 60 s Serverlimit (Client bricht nach 80 s ab),
   bei 429 Pause für alle Worker, nach 3 Fehlern in Folge 30 min Ruhe; dann `error` und beim nächsten Lauf nachholen,
   das Skript hängt nie. Städte mit Konzertorten aus der alten Wikidata-Abfrage werden einmal neu geholt.
-  Anfragen schicken `Accept: application/json`, Content-Type und Referer ausdrücklich mit (overpass-api.de lehnt
-  sonst mit HTTP 406 ab). Lehnt ein Server trotzdem ab (403/406), wird er 30 min gesperrt und der Ausweichserver
-  overpass.private.coffee gefragt, statt jede Stadt einzeln scheitern zu lassen.
+  overpass-api.de lehnt seit 2026 Standard- und Browser-User-Agents mit HTTP 406 ab und sperrt Clients, die weiter
+  fragen (Dez. 2026: IP-Sperre, Verbindung abgelehnt). Deshalb (#32):
+  - eigener User-Agent mit Projekt-URL, unabhängig von `USER_AGENT` in der `.env` (`OVERPASS_USER_AGENT`)
+  - immer nur eine Overpass-Abfrage gleichzeitig, über alle Worker und beide Server; vor jeder Abfrage `/api/status`
+    lesen und auf einen freien Slot warten (höchstens 60 s); 2 s Abstand pro Server
+  - Tageslimit 1.000 Abfragen (`OVERPASS_DAILY_LIMIT`), gezählt über alle Läufe des Tages
+    (`entities/_cache/overpass_usage.json`); danach wird der Schritt still übersprungen und später nachgeholt
+  - Sperre erkennen (403/406/Verbindung abgelehnt) und gar nicht mehr anfragen: gespeichert in
+    `entities/_cache/overpass_blocks.json`, gilt auch für neue Läufe, 6 h, bei erneuter Ablehnung 12 h, 24 h, max. 48 h.
+    Nach Ablauf genau eine Testanfrage an `/api/status`, echte Abfragen erst, wenn der Server wieder antwortet.
+    Bis dahin geht alles an den Ausweichserver overpass.private.coffee (auch bei Timeouts und Serverfehlern).
+  - Sind alle Server gesperrt, wird der Schritt still übersprungen; die übrigen Schritte der Stadt laufen weiter.

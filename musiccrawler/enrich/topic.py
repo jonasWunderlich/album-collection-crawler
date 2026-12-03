@@ -151,6 +151,7 @@ class TopicEnricher:
         self._mb_genres: Optional[Dict[str, str]] = None
         self._mb_lock = threading.Lock()  # die Genreliste nur einmal laden, auch mit mehreren Workern
         self._country_qids: Dict[str, str] = {}
+        topic_places.overpass.set_cache_dir(store.base_dir / "_cache")  # Overpass: Tageszähler und Sperren
 
     # ── Ablauf ────────────────────────────────────────────────────────────
 
@@ -422,6 +423,8 @@ class TopicEnricher:
         area = data.get("area") if (data.get("area") or {}).get("bounds") else None
         if None in center and not area:  # ohne Ort keine Suche; nach "wikidata"/"area" erneut
             return self._checked(data, "wikidata")
+        if not topic_places.overpass.available():  # Overpass lehnt gerade ab: still überspringen, nächster Lauf holt nach
+            return None
         data["venues"] = topic_places.venues(area, center, data["ids"].get("musicbrainzArea"))
         data["venuesVersion"] = topic_places.VERSION
         log.info("  → Konzertorte %s: %d (%d geschlossen)", ref.name, len(data["venues"]), sum(v["historic"] for v in data["venues"]))

@@ -133,6 +133,7 @@ def _wait(seconds: float) -> None:
 def _request(url: str, data: Optional[bytes], headers: Dict[str, str], method: Optional[str], timeout: float) -> HttpResponse:
     """Eine Anfrage, mit den Limits aus rate_limit.py."""
     with rate_limit.slot(url):
+        breaker.check(url)  # während des Wartens auf den Slot kann ein anderer Worker den Host gesperrt haben
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=timeout) as response:
