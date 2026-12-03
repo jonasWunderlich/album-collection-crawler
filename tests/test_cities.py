@@ -81,3 +81,18 @@ def test_recheck_when_state_hint_is_new():
     assert topic_city.needs_recheck(data, "ME")
     data["wikidata"]["stateHint"] = "ME"
     assert not topic_city.needs_recheck(data, "ME")
+
+
+def test_queries_get_city_and_state_separately(monkeypatch, tmp_path):
+    from musiccrawler.core.entities import EntityStore
+    from musiccrawler.enrich.topic import TopicEnricher, TopicSettings
+    from musiccrawler.enrich.topic_ids import city_query
+
+    ref = collect_topics([{"country": "UK", "city": "London, Greater London", "log_key": "a"}], types=["city"])[0]
+    assert (ref.name, ref.city, ref.state, city_query(ref)) == ("London, UK", "London", "Greater London", "London")
+    calls = []
+    monkeypatch.setattr(topic_city, "choose", lambda name, country_qid="", state="": calls.append((name, state)) or ("", ""))
+    enricher = TopicEnricher(TopicSettings.from_config({}), EntityStore(tmp_path), overrides={})
+    monkeypatch.setattr(enricher, "_country_qid", lambda code: "")
+    enricher._resolve_city(ref)
+    assert calls == [("London", "Greater London")]

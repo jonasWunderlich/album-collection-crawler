@@ -35,6 +35,7 @@ class TopicRef:
     raw: List[str] = field(default_factory=list)  # Schreibweisen in library.json
     albums: List[str] = field(default_factory=list)  # log_keys, neueste zuerst
     country: str = ""  # bei Städten: Land der meisten Alben
+    city: str = ""  # bei Städten: nur der Stadtname ("London"), so geht er in alle Abfragen
     state: str = ""  # bei Städten: häufigster Teil nach dem Komma ("IL", "Greater London"), sonst ""
 
 
@@ -84,6 +85,11 @@ def album_topics(album: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
     }
 
 
+def city_query(ref: TopicRef) -> str:
+    """Stadtname für Abfragen (Wikidata, Nominatim, Overpass ...): ohne state und Land; der state ist nur Hinweis."""
+    return ref.city or ref.name.split(",")[0].strip()
+
+
 def album_state(album: Dict[str, Any], raw_city: str, country: str) -> str:
     """state der Stadt: aus der Schreibweise ("Chicago, IL", "London, Greater London") oder dem Feld state (schon normalisiert)."""
     raw = album.get("raw") or album
@@ -107,6 +113,8 @@ def collect_topics(albums: Iterable[Dict[str, Any]], types: Iterable[str] = TOPI
                 if wanted_names is not None and key not in wanted_names and raw_name not in wanted_names:
                     continue
                 ref = refs.setdefault((topic_type, key), TopicRef(topic_type, key))
+                if topic_type == "city" and not ref.city:
+                    ref.city = city_key(raw_name, album_country)[1]
                 if raw_name not in ref.raw:
                     ref.raw.append(raw_name)
                 log_key = album.get("log_key", "")
