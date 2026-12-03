@@ -18,7 +18,8 @@ entities/publisher/ gesammelt hat, plus das, was library.json über die Alben de
       "founded": "1978", "dissolved": "2000",
       "parentLabel": "Warner Bros. Records",   Discogs
       "sublabels": ["Ruby Records"],           Discogs
-      "genres": [...], "styles": [...],   genres: nur die 15 Discogs-Hauptgenres, der Rest unter styles
+      "genres": [...], "styles": [...],   genres: nur die 15 Discogs-Hauptgenres, der Rest unter styles;
+                                          MusicBrainz-Genres nur, wenn sie in der Sammlung vorkommen, sonst unter tags
       "tags": [...],                     Tags von MusicBrainz
       "aliases": [...],
       "website": "http://...",
@@ -39,6 +40,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from ..core.entities import EntityStore
+from ..core.genre_pool import GenrePool
 from .topic_places import CityPoints, collection_cities, home_city
 from .album_artists import _as_id, _discogs_name, _links, _match_key, _split, _unique, _website, community_ratings, genres_styles_tags
 
@@ -92,6 +94,7 @@ def build_publisher(
     image_base: str = "",
     entries: Optional[List[Dict[str, Any]]] = None,
     cities: Optional[CityPoints] = None,
+    pool: Optional[GenrePool] = None,
 ) -> Dict[str, Any]:
     """Ein Eintrag der publisher.json aus entity.json (darf leer sein), den Alben des Labels und deren Log-Einträgen."""
     entries = entries or []
@@ -121,7 +124,7 @@ def build_publisher(
         "dissolved": span.get("end") or wd.get("dissolved") or "",
         "parentLabel": next((d["parent_label"] for d in discogs if d.get("parent_label")), ""),
         "sublabels": _unique(s for d in discogs for s in d.get("sublabels", [])),
-        **genres_styles_tags(albums, mb.get("genres", []), mb.get("tags", [])),
+        **genres_styles_tags(albums, mb.get("genres", []), mb.get("tags", []), pool),
         "aliases": _unique(mb.get("aliases", []) + [a for d in discogs for a in d.get("aliases", []) + d.get("namevariations", [])]),
         "website": _website(data),
         "bandcamp": data.get("ids", {}).get("bandcamp", ""),
@@ -157,11 +160,12 @@ def build_publishers(
             by_label.setdefault(name, []).append(item)
 
     cities = collection_cities(albums, store)
+    pool = GenrePool.from_albums(albums)  # nur Genres/Styles der Sammlung dürfen verlinkt sein
     index = store.index(ENTITY_TYPE)
     result = []
     for name in sorted(by_label, key=str.lower):
         data = store.load(ENTITY_TYPE, name) if name in index else {}
         image_base = f"{image_prefix}/{ENTITY_TYPE}/{index[name]['path']}" if image_prefix and name in index else ""
         entries = [crawl_lookup.get(_match_key(item), {}) for item in by_label[name]]
-        result.append(build_publisher(name, data, by_label[name], image_base, entries, cities))
+        result.append(build_publisher(name, data, by_label[name], image_base, entries, cities, pool))
     return result

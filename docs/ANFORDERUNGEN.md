@@ -59,6 +59,14 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Alles andere im Genre-Feld wird beim Laden, Crawlen und Export zum Style; Schreibweisen werden vereinheitlicht.
   MusicBrainz-Genres von Künstlern/Labels, die kein Hauptgenre sind, werden zu Styles (albumArtists.json,
   publisher.json und musicbrainz.styles in export/entities). (`musiccrawler/core/genres.py`)
+- **Genres/Styles nur aus der Sammlung:** Genres und Styles aus fremden Quellen (MusicBrainz, Wikidata, …) werden
+  gegen den Pool aus library.json geprüft und auf dessen Schreibweise gebracht („Post Punk“ → „Post-Punk“,
+  „hip-hop“ → „Hip Hop“; Groß/Klein, Bindestrich/Leerzeichen, &/and/'n', Akzente und angehängtes „music“ zählen
+  nicht). Nur so verifizierte Werte stehen in Feldern, die verlinkt werden: `genres`/`styles` in albumArtists.json,
+  publisher.json und `musicbrainz` in export/entities, `parentGenres`/`subgenres` in genres.json/styles.json
+  (als `{"type", "name"}`) und `scene.genres[].type`/`key` in countries.json/cities.json. Der Rest bleibt reiner
+  Text: bei Künstlern/Labels unter `tags`, bei Genres/Styles unter `otherParentGenres`/`otherSubgenres`, in der
+  Szene mit leerem `key`. (`musiccrawler/core/genre_pool.py`)
 - **genres.json, styles.json, countries.json, cities.json** (bis #15: genre/style/country/city.json): ein Eintrag pro Wert, nach Albenzahl sortiert.
   - Aus der Sammlung: Albenzahl, Künstlerzahl, erstes/letztes Jahr, Jahrzehnte, `myRating`, `popularity`
     (Durchschnitt), Top-Künstler und -Labels, gewichtete Genres/Styles/Länder/Städte (`albums`, `share`) und

@@ -17,6 +17,9 @@ Von außen (Wikidata, Wikipedia, Last.fm, Discogs):
 
     genre/style   description, about, origin (Jahr, Länder), parentGenres, subgenres,
                   lastfmReach, discogsReleases, links, image
+                  parentGenres/subgenres nur mit Werten aus der Sammlung, als Link {"type": "style", "name": "Post-Punk"}
+                  (Schreibweise der Sammlung, core/genre_pool.py); der Rest als reiner Text unter
+                  otherParentGenres/otherSubgenres
     country       code (wie in library.json), iso, flag, name, lat/lon, description, about, scene, links, image
     city          name, country, countryIso, state (Teil nach dem Komma in library.json: "IL", "Greater London"), region, lat/lon, description, about, scene, links, image
 
@@ -25,14 +28,15 @@ Die Zahlen aus der Sammlung kommen aus export/topic_stats.py.
 
 "about" beginnt bei Orten mit dem Text zur Musikgeschichte ("Music of ...", "Musik in ..."), dann die
 Zusammenfassung des Hauptartikels. "scene" sind die bekanntesten Bands, Genres/Szenen, Labels und
-Konzertorte des Orts laut Wikidata.
+Konzertorte des Orts laut Wikidata; Genres/Szenen aus der Sammlung bekommen "type" und "key" für den Link.
 """
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from ..core.entities import EntityStore
+from ..core.genre_pool import GenrePool
 from ..enrich.topic_ids import TOPIC_TYPES, album_state, album_topics, city_parts, flag, iso_code
 from . import topic_places as places
 from .topic_stats import DEFAULT_LIMITS, ListLimits, Stats, typical, weighted
@@ -70,6 +74,25 @@ def _names(items: List[Dict[str, Any]], lang: str = "en") -> List[str]:
     return [i.get(lang) or i.get("en") or i.get("de") or "" for i in items if i]
 
 
+def _genre_links(items: List[Dict[str, Any]], pool: GenrePool, own: str = "") -> Tuple[List[Dict[str, str]], List[str]]:
+    """Wikidata-Genres als Links auf genres.json/styles.json, nur wenn es sie in der Sammlung gibt; dazu der Rest als Text."""
+    links: List[Dict[str, str]] = []
+    rest: List[str] = []
+    for item in items:
+        if not item:
+            continue
+        found = next((m for m in (pool.match(item.get(lang)) for lang in ("en", "de") if item.get(lang)) if m), None)
+        if found:
+            link = {"type": found[0], "name": found[1]}
+            if found[1] != own and link not in links:
+                links.append(link)
+            continue
+        name = item.get("en") or item.get("de") or ""
+        if name and name not in rest:
+            rest.append(name)
+    return links, rest
+
+
 @dataclass
 class _Context:
     """Was alle Einträge eines Exports brauchen."""
@@ -80,6 +103,7 @@ class _Context:
     cities: places.CityPoints
     city_states: Dict[str, Counter]
     limits: Dict[str, ListLimits]
+    pool: GenrePool
 
 
 def _entry(topic_type: str, key: str, stats: Stats, data: Dict[str, Any], image_base: str, ctx: _Context) -> Dict[str, Any]:
@@ -111,12 +135,16 @@ def _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, 
         own_lists = {"genres": lists["genres"], "relatedStyles": lists["styles"]}
     else:
         own_lists = {"styles": lists["styles"], "typicalStyles": lists["typicalStyles"]}
+    parents, other_parents = _genre_links(wd.get("parents", []), ctx.pool, key)
+    subgenres, other_subgenres = _genre_links(wd.get("subgenres", []), ctx.pool, key)
     return {
         "name": key,
         **common,
         "origin": {"year": wd.get("inception", ""), "countries": wd.get("origin", [])},
-        "parentGenres": _names(wd.get("parents", [])),
-        "subgenres": _names(wd.get("subgenres", [])),
+        "parentGenres": parents,
+        "otherParentGenres": other_parents,
+        "subgenres": subgenres,
+        "otherSubgenres": other_subgenres,
         "lastfmReach": (data.get("lastfm") or {}).get("reach"),
         "discogsReleases": (data.get("discogs") or {}).get("releases"),
         **own,
@@ -137,7 +165,7 @@ def _country_entry(key, wd, data, common, own, lists, related, stats, ctx) -> Di
         "lat": wd.get("lat"),
         "lon": wd.get("lon"),
         **common,
-        "scene": places.scene(data),
+        "scene": places.scene(data, ctx.pool),
         **own,
         **lists,
         "cities": cities,
@@ -164,7 +192,7 @@ def _city_entry(key, wd, data, common, own, lists, stats, ctx) -> Dict[str, Any]
         "lon": wd.get("lon"),
         "share": round(stats.albums / ctx.album_count, 4) if ctx.album_count else 0,
         **common,
-        "scene": places.scene(data),
+        "scene": places.scene(data, ctx.pool),
         "venues": venues,
         **places.city_map(wd.get("lat"), wd.get("lon"), venues, data),
         **own,
@@ -202,7 +230,7 @@ def build_topics(
                 if raw not in entry.raw:
                     entry.raw.append(raw)
     ctx = _Context(len(albums), overall, city_names, places.CityPoints(stats["city"], city_names, store), city_states,
-                   {**DEFAULT_LIMITS, **(limits or {})})
+                   {**DEFAULT_LIMITS, **(limits or {})}, GenrePool.from_albums(albums))
 
     result: Dict[str, List[Dict[str, Any]]] = {}
     for topic_type in types:

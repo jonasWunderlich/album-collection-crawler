@@ -20,8 +20,9 @@ plus das, was library.json selbst über die Alben des Künstlers weiß (Bewertun
       "founded": "1977", "dissolved": "1980",   bei Gruppen
       "born": "", "died": "",              bei Personen
       "genres": [...],                     nur die 15 Discogs-Hauptgenres
-      "styles": [...],                     Styles der Alben, dazu MusicBrainz-Genres, die kein Hauptgenre sind
-      "tags": [...],                       Last.fm/MusicBrainz-Tags
+      "styles": [...],                     Styles der Alben, dazu MusicBrainz-Genres, die als Style in der Sammlung vorkommen
+                                           (Schreibweise der Sammlung, core/genre_pool.py)
+      "tags": [...],                       Last.fm/MusicBrainz-Tags, dazu MusicBrainz-Genres, die nicht in der Sammlung sind
       "aliases": [...],
       "website": "http://...",
       "bandcamp": "https://germs.bandcamp.com/",
@@ -45,7 +46,8 @@ import urllib.parse
 from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.entities import EntityStore
-from ..core.genres import sort_genres, split_tags
+from ..core.genre_pool import GenrePool
+from ..core.genres import sort_genres
 from .library import make_match_key
 from .topic_places import CityPoints, collection_cities, home_city
 
@@ -112,23 +114,28 @@ def _split(value: Any) -> List[str]:
     return [v.strip() for v in str(value or "").split(",") if v.strip()]
 
 
-def genres_styles_tags(albums: List[Dict[str, Any]], source_genres: Iterable[str], tags: Iterable[str]) -> Dict[str, List[str]]:
+def genres_styles_tags(
+    albums: List[Dict[str, Any]], source_genres: Iterable[str], tags: Iterable[str], pool: Optional[GenrePool] = None
+) -> Dict[str, List[str]]:
     """
-    genres, styles und tags eines Künstlers oder Labels. Genres sind nur die 15 Discogs-Hauptgenres:
-    aus den Alben (umsortiert wie in core/genres.py) und den Hauptgenres der Quelle (MusicBrainz).
-    Die übrigen Genres der Quelle ("post-punk", ...) sind Styles und kommen hinter die Styles der Alben.
+    genres, styles und tags eines Künstlers oder Labels. Genres sind nur die 15 Discogs-Hauptgenres.
+
+    Aus den Alben (umsortiert wie in core/genres.py) kommt alles. Genres der Quelle (MusicBrainz) zählen nur,
+    wenn es sie in der Sammlung gibt (pool, sonst die übergebenen Alben), und dann in deren Schreibweise
+    ("post punk" -> "Post-Punk"). Der Rest ist reiner Text und steht hinten bei den Tags.
     """
+    pool = pool if pool is not None else GenrePool.from_albums(albums)
     genres: List[str] = []
     styles: List[str] = []
     for item in albums:
         album_genres, album_styles = sort_genres(item.get("genre"), item.get("style"))
         genres += album_genres
         styles += album_styles
-    source_main, source_rest = split_tags(source_genres)
+    source_genres_found, source_styles, unverified = pool.sort(source_genres)
     return {
-        "genres": _unique(genres + source_main),
-        "styles": _unique(styles + source_rest),
-        "tags": _unique(tags),
+        "genres": _unique(genres + source_genres_found),
+        "styles": _unique(styles + source_styles),
+        "tags": _unique(list(tags) + unverified),
     }
 
 
@@ -266,6 +273,7 @@ def build_artist(
     image_base: str = "",
     entries: Optional[List[Dict[str, Any]]] = None,
     cities: Optional[CityPoints] = None,
+    pool: Optional[GenrePool] = None,
 ) -> Dict[str, Any]:
     """
     Ein Eintrag der albumArtists.json aus entity.json (darf leer sein), den Alben des Künstlers
@@ -305,7 +313,7 @@ def build_artist(
         "foundedIn": mb.get("begin_area", ""),
         "city": home_city(albums, cities) if cities else None,
         **_life_span(mb, wd, is_person),
-        **genres_styles_tags(albums, mb.get("genres", []), mb.get("tags", []) + lastfm.get("tags", [])),
+        **genres_styles_tags(albums, mb.get("genres", []), mb.get("tags", []) + lastfm.get("tags", []), pool),
         "aliases": _unique(mb.get("aliases", []) + [a for d in discogs for a in d.get("aliases", []) + d.get("namevariations", [])]),
         "website": _website(data),
         "bandcamp": data.get("ids", {}).get("bandcamp", ""),
@@ -345,11 +353,12 @@ def build_album_artists(
             by_artist.setdefault(name, []).append(item)
 
     cities = collection_cities(albums, store)
+    pool = GenrePool.from_albums(albums)  # nur Genres/Styles der Sammlung dürfen verlinkt sein
     index = store.index(ENTITY_TYPE)
     result = []
     for name in sorted(by_artist, key=str.lower):
         data = store.load(ENTITY_TYPE, name) if name in index else {}
         image_base = f"{image_prefix}/{ENTITY_TYPE}/{index[name]['path']}" if image_prefix and name in index else ""
         entries = [crawl_lookup.get(_match_key(item), {}) for item in by_artist[name]]
-        result.append(build_artist(name, data, by_artist[name], image_base, entries, cities))
+        result.append(build_artist(name, data, by_artist[name], image_base, entries, cities, pool))
     return result

@@ -14,16 +14,18 @@ Index-Eintrag (reicht für Listen und Filterseiten):
               "description": {"en": "American punk rock band"}, "sources": ["discogs", "wikipedia"]}
 
 Exportiert werden nur Entitäten, die auf einem exportierten (nicht versteckten) Album vorkommen.
-Interne Felder wie "status" bleiben weg, musicbrainz.genres enthält nur Discogs-Hauptgenres
-(der Rest steht unter musicbrainz.styles), Bilder bekommen zusätzlich "src" (Pfad für die App).
+Interne Felder wie "status" bleiben weg, Bilder bekommen zusätzlich "src" (Pfad für die App).
+musicbrainz.genres und musicbrainz.styles enthalten nur Werte, die es in der Sammlung gibt, in deren Schreibweise
+(nur die 15 Discogs-Hauptgenres sind Genres, core/genre_pool.py); die übrigen MusicBrainz-Genres stehen als
+reiner Text unter musicbrainz.tags.
 """
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Set
+from typing import Any, Dict, Iterable, List, Optional, Set
 
 from ..core.entities import EntityStore
-from ..core.genres import split_tags
+from ..core.genre_pool import GenrePool
 from ..enrich.topic_ids import TOPIC_TYPES, album_topics
 from .album_artists import _unique
 from .files import copy_file, write_json
@@ -56,19 +58,19 @@ def _short(text: Dict[str, Any]) -> Dict[str, Any]:
     return {**{k: v for k, v in text.items() if k not in ("text", "summary")}, "text": summary}
 
 
-def _sorted_source_genres(source: Any) -> Any:
-    """MusicBrainz-Daten mit genres nur aus Discogs-Hauptgenres; der Rest wandert nach styles."""
-    if not isinstance(source, dict) or not source.get("genres"):
+def _sorted_source_genres(source: Any, pool: GenrePool) -> Any:
+    """MusicBrainz-Daten mit genres/styles nur aus dem Pool der Sammlung; der Rest wandert zu den Tags."""
+    if not isinstance(source, dict) or not (source.get("genres") or source.get("styles")):
         return source
-    genres, rest = split_tags(source["genres"])
-    return {**source, "genres": genres, "styles": _unique(list(source.get("styles") or []) + rest)}
+    genres, styles, rest = pool.sort(list(source.get("genres") or []) + list(source.get("styles") or []))
+    return {**source, "genres": genres, "styles": styles, "tags": _unique(list(source.get("tags") or []) + rest)}
 
 
-def export_entity(data: Dict[str, Any], url_base: str, text_mode: str) -> Dict[str, Any]:
-    """Die App-Fassung eines entity.json."""
+def export_entity(data: Dict[str, Any], url_base: str, text_mode: str, pool: Optional[GenrePool] = None) -> Dict[str, Any]:
+    """Die App-Fassung eines entity.json. pool: Genres/Styles der Sammlung (ohne: keine MusicBrainz-Genres)."""
     result = {k: v for k, v in data.items() if k != "status"}
     if "musicbrainz" in result:
-        result["musicbrainz"] = _sorted_source_genres(result["musicbrainz"])
+        result["musicbrainz"] = _sorted_source_genres(result["musicbrainz"], pool if pool is not None else GenrePool())
     if text_mode == "none":
         result["texts"] = []
     elif text_mode == "summary":
@@ -93,6 +95,7 @@ def export_entities(
     url_prefix:  so beginnen die Pfade in index.json und bei Bildern, z. B. "entities"
     """
     store = store or EntityStore()
+    pool = GenrePool.from_albums(albums)
     counts = {"entities": 0, "written": 0, "images": 0}
     for entity_type in types:
         wanted = names_in_albums(albums, entity_type)
@@ -104,7 +107,7 @@ def export_entities(
             if not data:
                 continue
             folder = f"{entity_type}/{item['path']}"
-            exported = export_entity(data, f"{url_prefix}/{folder}", text_mode)
+            exported = export_entity(data, f"{url_prefix}/{folder}", text_mode, pool)
             if write_json(out_dir / folder / "entity.json", exported):
                 counts["written"] += 1
             if images:
