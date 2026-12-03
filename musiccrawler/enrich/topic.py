@@ -151,6 +151,7 @@ class TopicEnricher:
         self._mb_genres: Optional[Dict[str, str]] = None
         self._mb_lock = threading.Lock()  # die Genreliste nur einmal laden, auch mit mehreren Workern
         self._country_qids: Dict[str, str] = {}
+        topic_places.overpass.set_cache_dir(store.base_dir / "_cache")  # Overpass: Tageszähler und Sperren
 
     # ── Ablauf ────────────────────────────────────────────────────────────
 
