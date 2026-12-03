@@ -699,7 +699,7 @@ The script tracks enrichment states and override settings inside a persistent JS
                   console.py, logging_setup.py
       sources/    one module per external source, only "fetch and parse"
                   http.py (shared client: user agent, retries), rate_limit.py (limits per host for all workers, 429/Retry-After pauses),
-                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene and venues of a place), natural_earth.py (country borders), nominatim.py (city outlines, OpenStreetMap), wikipedia.py, lrclib.py, reviews.py,
+                  musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene of a place), overpass.py (venues, OpenStreetMap), natural_earth.py (country borders), nominatim.py (city outlines, OpenStreetMap), wikipedia.py, lrclib.py, reviews.py,
                   coverart.py, lastfm.py, itunes.py, claude.py (Claude API, only for the AI texts of the export)
       enrich/     uses the sources to fill the logs
                   album.py (one method per step), album_texts.py (Wikipedia, Bandcamp details, lyrics, reviews),
@@ -800,8 +800,8 @@ for every genre, style, country and city of the albums. Cities are keyed `"<city
 | `wikidata`  | Wikidata item (genres via the MusicBrainz genre list, countries via ISO code, cities via search: exact name or alias with coordinates, the best known place wins (Wikipedia language versions), a place in the albums' country counts double, because the country in library.json is usually the artist's origin and the city where they live or recorded; cities matched by the older logic are re-matched once): description, coordinates, origin year/countries, parent genres, subgenres, region, image | all |
 | `wikipedia` | main article en + de, and for places the music history article ("Music of the United Kingdom", "Musik in Manchester") in full | all |
 | `scene`     | from Wikidata: best known bands founded there, genres, labels and venues of the place          | country, city |
-| `venues`    | concert venues with coordinates, open and closed ones (Wikidata, incl. districts, plus MusicBrainz places of the city's area), opening/closing year; hits more than 40 km away are dropped. Wikidata: venues located directly in the city (P131/P276); SPARQL queries run one at a time for all workers, a timeout is retried once after 10 s, then the step is marked `error` and the run continues | city |
 | `area`      | real extent and outline for maps. Countries: Natural Earth 1:50m borders (downloaded once, ~3 MB, cached in `entities/_cache/` for a year), keyed by ISO code. Cities: OpenStreetMap via Nominatim, by the OSM relation from Wikidata (P402), else a name + country search that only accepts a hit with the same Wikidata ID; without a hit a square with the Wikidata area (P2046). Nominatim gets at most 1 request per second for all workers | country, city |
+| `venues`    | concert venues with coordinates, open and closed ones, from OpenStreetMap (Overpass API: `amenity=music_venue`, `nightclub`, `concert_hall`, theatres with a music programme, and the same tags with `disused:`/`was:`/`abandoned:` for closed places) inside the city boundary from the `area` step (else a box of at most ±15 km around the city), merged with the MusicBrainz places of the city's area (closing years, closed venues); hits more than 40 km away are dropped. Overpass gets one query at a time with 2 s between queries for all workers, a 60 s server limit (client gives up after 80 s), one retry on 502/504, a pause on 429 and a 30 min break after 3 failures in a row; then the step is marked `error` and the run continues. Cities whose venues still come from the old Wikidata query are fetched again once | city |
 | `lastfm`    | tag description (en + de) and reach                                                           | genre, style |
 | `discogs`   | link to the Discogs genre/style page and the number of releases (API, needs `DISCOGS_TOKEN`)  | genre, style |
 | `images`    | downloads `max_images` image(s) as webp                                                       | all |
@@ -1063,7 +1063,7 @@ area from Natural Earth (Germany `[[47.28, 5.86], [55.06, 15.02]]`; far away par
 out). `country.outline` is the full outline as a simplified GeoJSON `MultiPolygon` (`[lon, lat]`, e.g. Leaflet
 `L.geoJSON`) to colour the country, about 2-8 KB per country.
 A city has `countryIso`, `share` (part of the whole collection, for the world map), `venues` (`name`, `lat`, `lon`,
-`opened`, `closed`, `historic`, `type`, `wikidata`, `musicbrainz`), `bounds` (the city's extent from OpenStreetMap,
+`opened`, `closed`, `historic`, `type`, `osm` (OSM element, e.g. `N123`, `W45`), `wikidata`, `musicbrainz`; best known first, at most 150 per city, all of them stay in `entities/city/.../entity.json`), `bounds` (the city's extent from OpenStreetMap,
 widened to include its venues) and `outline` (city boundary from OpenStreetMap, or `null`).
 `boundsSource` says where `bounds` comes from: `naturalEarth`, `openStreetMap`, `wikidataArea` or `collection`
 (no data from the `area` step yet: as before, around the cities of the country, or ±0.02° around city and venues).

@@ -5,7 +5,8 @@ Orte für Karten im Frontend: Städte mit Koordinaten und Gewichtung, Konzertort
     country.bounds   Kartenausschnitt [[süd, west], [nord, ost]]: das Kerngebiet des Landes (Natural Earth),
                      ohne Daten dazu der Ausschnitt um die Städte
     country.outline  Umriss als GeoJSON-MultiPolygon ([länge, breite]) zum Einfärben, oder null
-    city.venues      Konzertorte mit lat/lon, opened/closed, historic (geschlossen), aus Wikidata und MusicBrainz
+    city.venues      Konzertorte mit lat/lon, opened/closed, historic (geschlossen), type, osm (z. B. "N123"),
+                     aus OpenStreetMap und MusicBrainz, bekannteste zuerst, höchstens MAX_VENUES
     city.bounds      Ausdehnung der Stadt (OpenStreetMap, sonst Fläche aus Wikidata) plus Konzertorte,
                      ohne Daten dazu ±0,02° um Stadt und Konzertorte
     city.outline     Umriss der Stadt (OpenStreetMap) oder null
@@ -23,7 +24,8 @@ from ..core.geo import bounds, union
 from ..enrich.topic_ids import album_topics
 from .topic_stats import TOP
 
-VENUE_FIELDS = ("name", "nameDe", "lat", "lon", "opened", "closed", "historic", "type", "wikidata", "musicbrainz")
+VENUE_FIELDS = ("name", "nameDe", "lat", "lon", "opened", "closed", "historic", "type", "osm", "wikidata", "musicbrainz")
+MAX_VENUES = 150  # pro Stadt in cities.json (bekannteste zuerst); alle stehen in entities/city/.../entity.json
 
 
 class CityPoints:
@@ -74,7 +76,8 @@ def country_map(cities: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str,
 
 def venues(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Konzertorte für die Stadtkarte; historic = geschlossen ("closed" "?" = Jahr unbekannt)."""
-    return [{f: v.get(f, "") for f in VENUE_FIELDS} for v in data.get("venues", []) if v.get("lat") is not None]
+    found = [v for v in data.get("venues", []) if v.get("lat") is not None]
+    return [{f: v.get(f, "") for f in VENUE_FIELDS} for v in found[:MAX_VENUES]]
 
 
 def city_map(lat: Optional[float], lon: Optional[float], city_venues: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str, Any]:

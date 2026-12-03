@@ -23,6 +23,7 @@ log = logging.getLogger(__name__)
 
 BREAKER_HOSTS: Dict[str, Tuple[int, float]] = {
     "query.wikidata.org": (3, 30 * 60),  # SPARQL: nach 3 Fehlern in Folge 30 min Ruhe
+    "overpass-api.de": (3, 30 * 60),  # Overpass (Konzertorte): ebenso
 }
 
 _lock = threading.Lock()
