@@ -8,6 +8,8 @@ Jede Stadt kostet eine Abfrage und wird wie alle Schritte erst nach refreshAfter
 
     venues(relation=..., box=...)   über die OSM-Relation der Stadt (aus dem Schritt "area"), sonst ein Rechteck
 
+Lehnt ein Server Anfragen ab (HTTP 403/406), wird er 30 min nicht mehr gefragt und der nächste aus SERVERS genommen.
+
 Gesucht wird nach amenity=music_venue, nightclub, concert_hall, Theatern mit Musikprogramm (theatre:genre) und
 denselben Tags mit Lebenszyklus-Präfix (disused:, was:, abandoned:) für geschlossene Orte.
 
@@ -16,14 +18,27 @@ Ergebnis: [{"osm": "N123", "name", "nameDe", "lat", "lon", "kind": "nightclub", 
 """
 
 import logging
+import urllib.error
 import urllib.parse
 from typing import Any, Dict, List, Optional
 
+from . import breaker
 from .http import RetryPolicy, fetch_json
 
 log = logging.getLogger(__name__)
 
-API = "https://overpass-api.de/api/interpreter"
+# Hauptserver zuerst; lehnt er ab (403/406) oder ist er gesperrt, der nächste
+SERVERS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
+API = SERVERS[0]
+
+# Seit 2026 lehnt overpass-api.de Anfragen ohne passende Header mit 406 ab: Accept und Content-Type ausdrücklich
+# setzen, Referer auf das Projekt (keine persönlichen Daten; den User-Agent setzt http.py)
+HEADERS = {
+    "Accept": "application/json",
+    "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
+    "Referer": "https://github.com/jonasWunderlich/music_crawler",
+}
+REFUSED = (403, 406)  # grundsätzliche Ablehnung: Server für eine Weile sperren statt jede Stadt einzeln scheitern zu lassen
 
 SERVER_TIMEOUT = 60  # [timeout:..] in der Abfrage: so lange darf der Server rechnen
 CLIENT_TIMEOUT = SERVER_TIMEOUT + 20  # danach geben wir auf, damit der Lauf nie hängt
@@ -103,10 +118,25 @@ def _element(element: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     }
 
 
+def _ask(query: str) -> Dict[str, Any]:
+    """Erster Server, der antwortet; wirft den letzten Fehler, wenn keiner will."""
+    body = urllib.parse.urlencode({"data": query}).encode("utf-8")
+    error: Optional[Exception] = None
+    for server in SERVERS:
+        try:
+            return fetch_json(server, data=body, headers=HEADERS, method="POST", timeout=CLIENT_TIMEOUT, retry=RETRY) or {}
+        except breaker.SourceUnavailable as exc:
+            error = exc
+        except urllib.error.HTTPError as exc:
+            if exc.code not in REFUSED:
+                raise
+            breaker.trip(server, f"HTTP {exc.code}")
+            error = exc
+    raise error or RuntimeError("kein Overpass-Server")
+
+
 def venues(relation: str = "", box: Optional[List[List[float]]] = None) -> List[Dict[str, Any]]:
-    query = build_query(relation, box)
-    data = fetch_json(API, data=urllib.parse.urlencode({"data": query}).encode(), method="POST",
-                      timeout=CLIENT_TIMEOUT, retry=RETRY) or {}
+    data = _ask(build_query(relation, box))
     if data.get("remark") and "runtime error" in data["remark"]:
         # Server hat abgebrochen (Zeit/Speicher): Ergebnis unvollständig, als Fehler werten und später nachholen
         raise RuntimeError(f"Overpass: {data['remark'][:150]}")
