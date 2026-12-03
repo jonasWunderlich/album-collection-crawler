@@ -211,7 +211,11 @@ def export_periods(albums, out_dir: Path, periods_cfg: dict, args: argparse.Name
         budget = [limit if limit > 0 else -1]
         cache = TextCache(Path(text_settings.cache_dir))
         for kind, entries in (("decade", decades), ("year", years)):
-            counts = add_period_texts(kind, entries, items[kind], writer, text_settings, cache, budget)
+            try:
+                counts = add_period_texts(kind, entries, items[kind], writer, text_settings, cache, budget)
+            except Exception as exc:  # die Übersichten sollen auch ohne Texte geschrieben werden
+                log.warning("-> KI-Texte %s übersprungen: %s", kind, exc)
+                continue
             log.info("-> KI-Texte %s: %d neu, %d aus dem Cache, %d veraltet, %d fehlen.",
                      kind, counts["generated"], counts["cached"], counts["stale"], counts["missing"])
     for name, default, entries in (("year_file", "year.json", years), ("decade_file", "decade.json", decades)):

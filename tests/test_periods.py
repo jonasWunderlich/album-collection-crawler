@@ -1,3 +1,5 @@
+import pytest
+
 from musiccrawler.export.period_texts import TextCache, TextSettings, add_period_texts, build_prompt, facts
 from musiccrawler.export.periods import PeriodSettings, build_periods
 from musiccrawler.sources.claude import ClaudeUnavailable, RateLimited
@@ -119,3 +121,60 @@ def test_min_albums_budget_and_errors(tmp_path):
     years, _, items = build_periods(ALBUMS)
     counts = add_period_texts("year", years, items["year"], writer, TextSettings(min_albums=1), cache)
     assert years[1]["text"] == {"de": "Text 1"} and counts["stale"] == 1
+
+
+def test_unexpected_errors_skip_and_stop(tmp_path):
+    years, _, items = build_periods(ALBUMS)
+    writer = FakeWriter(fail=ValueError("kaputt"))
+    counts = add_period_texts("year", years, items["year"], writer, TextSettings(min_albums=1), TextCache(tmp_path))
+    assert counts["missing"] == 3 and not any("text" in y for y in years)
+
+
+def test_claude_http_request(monkeypatch):
+    import io
+    import json
+    import urllib.error
+
+    from musiccrawler.sources import claude
+
+    calls = []
+
+    class Response:
+        def __init__(self, body):
+            self.body = body
+
+        def json(self):
+            return self.body
+
+    def fake_fetch(url, **kwargs):
+        calls.append((url, kwargs))
+        return Response({"stop_reason": "end_turn", "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": " Hallo "}]})
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.setattr(claude.http, "fetch", fake_fetch)
+    writer = claude.ClaudeWriter()
+    assert writer.generate("system", "prompt") == "Hallo"
+    url, kwargs = calls[0]
+    body = json.loads(kwargs["data"])
+    assert url == claude.API_URL and kwargs["method"] == "POST"
+    assert kwargs["headers"]["x-api-key"] == "sk-test" and kwargs["headers"]["anthropic-version"]
+    assert body["model"] == "claude-opus-5-5" and body["messages"][0]["content"] == "prompt" and body["system"] == "system"
+
+    def refused(url, **kwargs):
+        return Response({"stop_reason": "refusal", "content": []})
+
+    monkeypatch.setattr(claude.http, "fetch", refused)
+    with pytest.raises(claude.ClaudeUnavailable):
+        writer.generate("s", "p")
+
+    def limited(url, **kwargs):
+        raise urllib.error.HTTPError(url, 429, "Too Many", {}, io.BytesIO(b'{"error": {"message": "slow down"}}'))
+
+    monkeypatch.setattr(claude.http, "fetch", limited)
+    with pytest.raises(claude.RateLimited, match="slow down"):
+        writer.generate("s", "p")
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    assert not writer.available()
+    with pytest.raises(claude.ClaudeUnavailable):
+        writer.generate("s", "p")

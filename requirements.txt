@@ -3,7 +3,6 @@ Pillow
 thefuzz
 questionary
 rich
-anthropic  # KI-Texte zu Jahren/Jahrzehnten (optional)
 
 # Entwicklung
 pytest
