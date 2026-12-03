@@ -6,7 +6,7 @@ Schlüssel wie in library.json; Städte bekommen das Land dazu, damit gleichnami
     "Manchester" in einem UK-Album   -> "Manchester, UK"
     "Los Angeles, CA" in einem US-Album -> "Los Angeles, US" (eine Stadt mit beiden Schreibweisen)
 
-Das Kürzel des Bundesstaats ("CA") fällt aus dem Schlüssel heraus (core/cities.py), bleibt aber als
+Der Teil nach dem Komma ("CA", "Greater London") fällt aus dem Schlüssel heraus (core/cities.py), bleibt aber als
 TopicRef.state erhalten: Hinweis, welcher gleichnamige Ort gemeint ist.
 
 Gebraucht vom Crawler (enrich/topic.py) und vom Export (export/topics.py).
@@ -35,7 +35,7 @@ class TopicRef:
     raw: List[str] = field(default_factory=list)  # Schreibweisen in library.json
     albums: List[str] = field(default_factory=list)  # log_keys, neueste zuerst
     country: str = ""  # bei Städten: Land der meisten Alben
-    state: str = ""  # bei Städten: häufigstes Kürzel für Bundesstaat/Provinz ("IL"), sonst ""
+    state: str = ""  # bei Städten: häufigster Teil nach dem Komma ("IL", "Greater London"), sonst ""
 
 
 def iso_code(code: str) -> str:
@@ -58,7 +58,7 @@ def split_values(value: Any) -> List[str]:
 
 def city_key(city: str, country: str) -> Tuple[str, str]:
     """('Los Angeles, CA', 'US') -> ('Los Angeles, US', 'Los Angeles'): Schlüssel und Anzeigename."""
-    name = split_city(city, country)[0].split(",")[0].strip()  # wie bisher: alles nach dem ersten Komma fällt weg
+    name = split_city(city, country)[0]  # wie bisher: alles nach dem ersten Komma fällt weg
     return (f"{name}, {country}" if country else name), name
 
 
@@ -85,9 +85,9 @@ def album_topics(album: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
 
 
 def album_state(album: Dict[str, Any], raw_city: str, country: str) -> str:
-    """Kürzel des Bundesstaats: aus der Schreibweise ("Chicago, IL") oder dem Feld state (schon normalisiert)."""
+    """state der Stadt: aus der Schreibweise ("Chicago, IL", "London, Greater London") oder dem Feld state (schon normalisiert)."""
     raw = album.get("raw") or album
-    return split_city(raw_city, country)[1] or str(raw.get("state") or "").strip().upper()
+    return split_city(raw_city, country)[1] or str(raw.get("state") or "").strip()
 
 
 def collect_topics(albums: Iterable[Dict[str, Any]], types: Iterable[str] = TOPIC_TYPES, names: Optional[Iterable[str]] = None) -> List[TopicRef]:

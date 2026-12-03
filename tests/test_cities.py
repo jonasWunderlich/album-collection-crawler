@@ -11,9 +11,11 @@ def test_split_city():
     assert split_city("Chicago,IL") == ("Chicago", "IL")
     assert split_city("Toronto, ON", "CA") == ("Toronto", "ON")
     assert split_city("Chicago") == ("Chicago", "")
-    assert split_city("Brooklyn, New York") == ("Brooklyn, New York", "")  # kein Kürzel
-    assert split_city("London, UK") == ("London, UK", "")  # kein Bundesstaat
-    assert split_city("Washington, D.C.") == ("Washington, D.C.", "")
+    assert split_city("Brooklyn, New York") == ("Brooklyn", "New York")
+    assert split_city("London, Greater London", "UK") == ("London", "Greater London")
+    assert split_city("London, UK") == ("London", "")  # Ländercode, kein state
+    assert split_city("Washington, D.C.") == ("Washington", "D.C.")
+    assert split_city("Frankfurt am Main") == ("Frankfurt am Main", "")
     assert split_city("Berlin, DE", "DE") == ("Berlin", "")  # Land des Albums, nicht Delaware
     assert split_city("Wilmington, DE", "US") == ("Wilmington", "DE")
     assert split_city("Chicago, IL", "UK") == ("Chicago", "IL")  # britische Band in Chicago
@@ -21,12 +23,15 @@ def test_split_city():
 
 def test_same_city_with_and_without_state_shares_key():
     assert city_key("Chicago, IL", "US") == city_key("Chicago", "US") == ("Chicago, US", "Chicago")
+    assert city_key("London, Greater London", "UK") == city_key("London", "UK") == ("London, UK", "London")
 
 
 def test_fix_library_cities():
-    albums = [{"city": "Portland, OR", "country": "US"}, {"city": "Berlin", "country": "DE"}, {"city": "Berlin, DE", "country": "DE"}]
-    assert fix_library_cities(albums) == 2
-    assert albums == [{"city": "Portland", "state": "OR", "country": "US"}, {"city": "Berlin", "country": "DE"}, {"city": "Berlin", "country": "DE"}]
+    albums = [{"city": "Portland, OR", "country": "US"}, {"city": "Berlin", "country": "DE"}, {"city": "Berlin, DE", "country": "DE"},
+              {"city": "London, Greater London", "country": "UK"}]
+    assert fix_library_cities(albums) == 3
+    assert albums == [{"city": "Portland", "state": "OR", "country": "US"}, {"city": "Berlin", "country": "DE"}, {"city": "Berlin", "country": "DE"},
+                      {"city": "London", "state": "Greater London", "country": "UK"}]
 
 
 def test_normalize_album_keeps_state():
@@ -54,6 +59,13 @@ def test_choose_prefers_state_over_fame(monkeypatch):
     assert topic_city.choose("Portland") == ("Q6106", "search")
     assert topic_city.choose("Portland", state="ME") == ("Q49193", "search")
     assert topic_city.choose("Portland", state="OR") == ("Q6106", "search")
+    assert topic_city.choose("Portland", state="Multnomah County") == ("Q6106", "search")  # nennt keiner: Bekanntheit
+
+
+def test_in_state_free_text():
+    london = {"descriptions": {"en": {"value": "city in Greater London, England"}}}
+    dc = {"descriptions": {"en": {"value": "capital city of the United States, D.C."}}}
+    assert topic_city.in_state(london, "Greater London") and topic_city.in_state(dc, "D.C.")
 
 
 def test_in_state_needs_whole_name():
