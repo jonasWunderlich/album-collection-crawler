@@ -43,7 +43,7 @@ def test_build_periods():
     assert y1980["genres"] == [{"name": "Rock", "albums": 3, "share": 1.0}]
     assert y1980["styles"][0] == {"name": "Post-Punk", "albums": 2, "share": 0.667}
     assert y1980["countries"][0] == {"code": "UK", "albums": 2, "share": 0.667}
-    assert y1980["cities"][0] == {"key": "Manchester, UK", "albums": 2, "share": 0.667}
+    assert y1980["cities"][0] == {"key": "Manchester, UK", "name": "Manchester", "country": "UK", "albums": 2, "share": 0.667}
     assert y1980["labels"][0]["name"] in {"Factory", "Rough Trade", "Slash"}
     assert y1980["highlights"][0] == {"artist": "Joy Division", "title": "Closer", "releaseYear": 1980, "myRating": 10, "popularity": 90}
     assert [h["title"] for h in y1980["highlights"]] == ["Closer", "Grotesque", "Los Angeles"]
@@ -216,3 +216,11 @@ def test_cancel_during_request_stops(tmp_path):
     writer = FakeWriter(fail=cancel.Cancelled("s"))
     counts = add_period_texts("year", years, items["year"], writer, TextSettings(min_albums=1), TextCache(tmp_path))
     assert counts["missing"] == 3 and counts["generated"] == 0
+
+
+def test_city_parts():
+    from musiccrawler.enrich.topic_ids import city_parts
+
+    assert city_parts("London, UK") == ("London", "UK")
+    assert city_parts("Washington, D.C., US") == ("Washington, D.C.", "US")
+    assert city_parts("Berlin") == ("Berlin", "")

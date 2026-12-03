@@ -11,7 +11,7 @@ Gezählt wird nach releaseYear. Ein Eintrag pro Jahr (bzw. Jahrzehnt) mit Alben,
     styles          die häufigsten Styles (periods.max_styles), wie genres
     typicalStyles   Styles, die hier deutlich häufiger sind als in der ganzen Sammlung (lift)
     countries       häufigste Länder: code (= countries.json "code"), albums, share
-    cities          häufigste Städte: key (= cities.json "key"), albums, share
+    cities          häufigste Städte: key (= cities.json "key"), name ("London"), country ("UK"), albums, share
     labels          häufigste Labels: name (= publisher.json), albums, share
     artists         häufigste Künstler: name (= albumArtists.json), albums, share
     highlights      die wichtigsten Alben der Sammlung (eigene Bewertung und popularity): artist, title,
@@ -24,7 +24,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from ..enrich.topic_ids import album_topics, split_values
+from ..enrich.topic_ids import album_topics, city_parts, split_values
 from .topic_stats import Stats, avg, rating, typical, weighted
 
 
@@ -80,6 +80,15 @@ def ranked_albums(albums: Iterable[Dict[str, Any]], limit: Optional[int]) -> Lis
     return [album_ref(a) for a in ordered[:limit]]
 
 
+def _cities(counter: Counter, total: int, limit: Optional[int]) -> List[Dict[str, Any]]:
+    """Städte mit Name und Land getrennt; key bleibt der Verweis auf cities.json."""
+    result = []
+    for entry in weighted(counter, total, limit, key="key"):
+        name, country = city_parts(entry["key"])
+        result.append({"key": entry["key"], "name": name, "country": country, "albums": entry["albums"], "share": entry["share"]})
+    return result
+
+
 def _limit(value: int) -> Optional[int]:
     return value or None
 
@@ -119,7 +128,7 @@ def _entry(period: _Period, total: int, overall: Dict[str, Counter], settings: P
         "styles": weighted(period.counts["style"], n, _limit(settings.max_styles)),
         "typicalStyles": typical(period.counts["style"], n, overall["style"], total),
         "countries": weighted(period.counts["country"], n, _limit(settings.max_countries), key="code"),
-        "cities": weighted(period.counts["city"], n, _limit(settings.max_cities), key="key"),
+        "cities": _cities(period.counts["city"], n, _limit(settings.max_cities)),
         "labels": weighted(stats.labels, n, _limit(settings.max_labels)),
         "artists": weighted(stats.artists, n, _limit(settings.max_artists)),
         "highlights": ranked_albums(period.items, _limit(settings.max_highlights)),
