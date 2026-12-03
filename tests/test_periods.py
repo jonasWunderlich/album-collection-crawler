@@ -259,3 +259,21 @@ def test_highlights_use_album_artists():
     assert "artist" not in years[0]["highlights"][0]
     data = facts("year", years[0], items["year"][1990], TextSettings())
     assert data["albums"] == ["Lou Reed, John Cale - Songs for Drella"]
+
+
+def test_prompt_uses_favorites_and_never_asks_whats_missing():
+    from musiccrawler.export.periods import favorite_albums
+
+    albums = [
+        {"albumArtist": ["A"], "title": "Bekannt", "releaseYear": "1980", "rating": "6", "popularity": 100},
+        {"albumArtist": ["B"], "title": "Liebling", "releaseYear": "1980", "rating": "10", "popularity": 5},
+        {"albumArtist": ["C"], "title": "Gleich gut, bekannter", "releaseYear": "1980", "rating": "10", "popularity": 50},
+        {"albumArtist": ["D"], "title": "Unbewertet", "releaseYear": "1980", "rating": "", "popularity": 99},
+    ]
+    assert [a["title"] for a in favorite_albums(albums, None)] == ["Gleich gut, bekannter", "Liebling", "Bekannt"]
+    years, _, items = build_periods(albums)
+    data = facts("year", years[0], items["year"][1980], TextSettings())
+    assert data["albums"] == ["C - Gleich gut, bekannter", "B - Liebling", "A - Bekannt"]
+    prompt = build_prompt("year", years[0], data, "de")
+    assert "fehlt auffällig" not in prompt and "Schreibe deshalb nie, dass etwas in der Sammlung fehlt" in prompt
+    assert "Lieblingsalben" in prompt

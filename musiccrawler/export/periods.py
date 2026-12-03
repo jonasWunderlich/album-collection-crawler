@@ -90,6 +90,14 @@ def album_ref(item: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def favorite_albums(albums: Iterable[Dict[str, Any]], limit: Optional[int]) -> List[Dict[str, Any]]:
+    """Die am besten selbst bewerteten Alben (nur bewertete); bei gleicher Bewertung entscheidet popularity."""
+    rated = [a for a in albums if rating(a)]
+    ordered = sorted(rated, key=lambda a: (-rating(a), -(a.get("popularity") if isinstance(a.get("popularity"), (int, float)) else -1),
+                                           str(a.get("title") or "")))
+    return [album_ref(a) for a in ordered[:limit]]
+
+
 def ranked_albums(albums: Iterable[Dict[str, Any]], limit: Optional[int]) -> List[Dict[str, Any]]:
     ordered = sorted(albums, key=lambda a: (-album_score(a), str(a.get("title") or "")))
     return [album_ref(a) for a in ordered[:limit]]

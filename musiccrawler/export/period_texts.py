@@ -24,11 +24,11 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from ..core import cancel
 from ..sources.claude import ClaudeWriter, RateLimited
-from .periods import ranked_albums
+from .periods import favorite_albums
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2  # 2: Lieblingsalben statt Bewertung+Bekanntheit, ohne "was fehlt"
 MAX_FAILURES = 3  # so viele Fehler in Folge (z. B. falscher Key), dann keine weiteren Anfragen in diesem Lauf
 LANGUAGES = {"de": "Deutsch", "en": "Englisch"}
 
@@ -66,7 +66,7 @@ def facts(kind: str, entry: Dict[str, Any], items: List[Dict[str, Any]], setting
     limit = settings.prompt_albums_year if kind == "year" else settings.prompt_albums_decade
     albums = [
         f"{', '.join(a['albumArtists'])} - {a['title']}" + (f" ({a['releaseYear']})" if kind == "decade" else "")
-        for a in ranked_albums(items, limit)
+        for a in favorite_albums(items, limit)
     ]
     return {
         "period": entry[kind],
@@ -89,15 +89,18 @@ def build_prompt(kind: str, entry: Dict[str, Any], data: Dict[str, Any], languag
         f"Schreibe einen Text über {period} in der Musikgeschichte.",
         "",
         "1. Was hat diesen Zeitraum musikalisch geprägt: wichtige Entwicklungen, neue Genres und Szenen, Technik,",
-        "   Gesellschaft, Schlüsselalben und -künstler weltweit.",
-        "2. Wie spiegelt sich das in dieser Sammlung? Beziehe dich namentlich auf einige der unten genannten Alben",
-        "   und ordne sie ein: Was ist typisch für die Zeit, was ist ein Nebenweg, was fehlt auffällig?",
+        "   Gesellschaft, Schlüsselalben und -künstler weltweit. Geh hier ruhig in die Tiefe.",
+        "2. Wie spiegelt sich das in dieser Sammlung? Beziehe dich namentlich auf mehrere der unten genannten",
+        "   Lieblingsalben und ordne sie ausführlich ein: Was ist typisch für die Zeit, was ist ein Nebenweg,",
+        "   welche Verbindungen gibt es zwischen ihnen und zu den Entwicklungen aus Punkt 1?",
         "",
         "Regeln:",
         f"- Sprache: {LANGUAGES.get(language, language)}.",
         "- 200 bis 320 Wörter, 2 bis 4 Absätze Fließtext, getrennt durch eine Leerzeile.",
         "- Keine Überschrift, keine Aufzählung, kein Markdown.",
         "- Nenne keine Zahlen über die Sammlung (keine Albenzahlen, Anteile oder Bewertungen).",
+        "- Du siehst nur einen Ausschnitt der Sammlung. Schreibe deshalb nie, dass etwas in der Sammlung fehlt",
+        "  oder nicht vorkommt.",
         "- Erwähne aus der Sammlung nur Alben und Künstler, die unten stehen. Weitere Werke außerhalb der Sammlung",
         "  darfst du als Musikgeschichte nennen, aber nicht so, als stünden sie in der Sammlung.",
         "",
@@ -112,7 +115,7 @@ def build_prompt(kind: str, entry: Dict[str, Any], data: Dict[str, Any], languag
         "- Städte: " + ", ".join(data["cities"]),
         "- Häufigste Künstler: " + ", ".join(data["artists"]),
         "- Häufigste Labels: " + ", ".join(data["labels"]),
-        "- Wichtigste Alben (eigene Bewertung und Bekanntheit, wichtigste zuerst):",
+        "- Lieblingsalben (am besten selbst bewertet, beste zuerst):",
         *[f"  - {album}" for album in data["albums"]],
     ]
     return "\n".join(lines)

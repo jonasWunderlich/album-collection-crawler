@@ -1110,7 +1110,7 @@ the best own rating and popularity. Limits for years: `export.periods.max_styles
 10 highlights). `0` means all.
 
 `text` is written by an AI model (Claude API), not crawled: what the year or decade means in music history, with
-references to albums of the collection. Set `ANTHROPIC_API_KEY` in `.env` (the variable name is
+references to your favourite albums of the period (best own rating; 25 per year, 40 per decade). The model sees only this excerpt, so it is told never to claim something is missing from the collection. Set `ANTHROPIC_API_KEY` in `.env` (the variable name is
 `export.periods.texts.api_key_env`). The API is called directly over HTTP (`sources/claude.py`), no extra package needed. Settings in `export.periods.texts`: `model`
 (default `claude-opus-5-5`), `effort`, `languages` (`["de"]`, add `"en"` for English), `min_albums` (3, fewer albums get
 no text), `max_per_run` (0 = all). Texts are cached in the crawler folder (`cache_dir`, default `export/period-texts`,
