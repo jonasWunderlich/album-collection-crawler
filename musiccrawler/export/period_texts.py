@@ -21,12 +21,13 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from ..sources.claude import ClaudeUnavailable, ClaudeWriter, RateLimited
+from ..sources.claude import ClaudeWriter, RateLimited
 from .periods import ranked_albums
 
 log = logging.getLogger(__name__)
 
 PROMPT_VERSION = 1
+MAX_FAILURES = 3  # so viele Fehler in Folge (z. B. falscher Key), dann keine weiteren Anfragen in diesem Lauf
 LANGUAGES = {"de": "Deutsch", "en": "Englisch"}
 
 
@@ -152,6 +153,7 @@ def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, 
     counts = {"cached": 0, "generated": 0, "stale": 0, "missing": 0}
     model = writer.model if writer else ""
     stopped = writer is None
+    failures = 0
     for entry in entries:
         if entry["totals"]["albums"] < int(settings.min_albums or 0):
             continue
@@ -171,13 +173,21 @@ def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, 
                 except RateLimited as exc:
                     log.warning("Claude API: Rate-Limit (%s), keine weiteren Texte in diesem Lauf.", exc)
                     stopped, record = True, cached
-                except ClaudeUnavailable as exc:
+                except Exception as exc:  # ClaudeUnavailable und alles Unerwartete: Text auslassen, Export läuft weiter
                     log.warning("Claude API: kein Text für %s %s (%s): %s", kind, period, language, exc)
                     record = cached
+                    failures += 1
+                    if failures >= MAX_FAILURES:
+                        log.warning("Claude API: %d Fehler in Folge, keine weiteren Texte in diesem Lauf.", failures)
+                        stopped = True
                 else:
+                    failures = 0
                     record = {"fingerprint": stamp, "model": model, "generatedAt": date.today().isoformat(),
                               "text": text}
-                    cache.save(kind, period, language, record)
+                    try:
+                        cache.save(kind, period, language, record)
+                    except OSError as exc:
+                        log.warning("KI-Text für %s %s nicht im Cache gespeichert: %s", kind, period, exc)
                     counts["generated"] += 1
                     if budget is not None and budget[0] > 0:
                         budget[0] -= 1

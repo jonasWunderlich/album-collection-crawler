@@ -5,36 +5,46 @@ Nur ein dünner Aufruf: Prompt rein, Text raus. Was gefragt wird und wann (Cache
 (export/period_texts.py). Der API-Key kommt aus einer Umgebungsvariable (Standard ANTHROPIC_API_KEY, auch aus .env);
 welche, steht in config.json -> export.periods.texts.api_key_env.
 
-Damit die API nie blockt: Anfragen laufen nacheinander, das SDK wiederholt 429/5xx selbst mit Backoff
-(max_retries). Kommt danach immer noch ein Rate-Limit, meldet generate() das als RateLimited und der Aufrufer hört
-für diesen Lauf auf.
+Direkt per HTTP über sources/http.py statt mit dem anthropic-SDK: keine zusätzliche Abhängigkeit, kein natives
+pydantic_core (lädt z. B. unter neuen Python-Versionen nicht), und dieselben Regeln wie bei allen Quellen.
+
+Damit die API nie blockt: Anfragen laufen nacheinander; 429 pausiert den Host (Retry-After), 5xx/529 werden mit
+wachsender Wartezeit wiederholt. Bleibt es beim Rate-Limit oder ist der Host gesperrt, meldet generate() das als
+RateLimited und der Aufrufer hört für diesen Lauf auf.
 """
 
+import json
 import logging
 import os
+import urllib.error
 from dataclasses import dataclass
-from typing import Optional
+from typing import Any, Dict, Optional
+
+from ..core import cancel
+from . import http
 
 log = logging.getLogger(__name__)
 
-try:  # .env wie bei den anderen Quellen
-    from dotenv import load_dotenv
-
-    load_dotenv()
-except ImportError:  # python-dotenv ist optional
-    pass
-
+API_URL = "https://api.anthropic.com/v1/messages"
+API_VERSION = "2026-10-21"
 DEFAULT_MODEL = "claude-opus-5-5"
 DEFAULT_KEY_ENV = "ANTHROPIC_API_KEY"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
+RETRY = http.RetryPolicy(
+    attempts=4,
+    retry_status=lambda status: status >= 500,  # 500, 502, 503, 529 (überlastet)
+    status_wait=lambda status, attempt: min(10.0 * 2 ** attempt, 120.0),
+    error_wait=lambda attempt: min(10.0 * 2 ** attempt, 120.0),
+)
+
 
 class ClaudeUnavailable(Exception):
-    """SDK fehlt, kein API-Key oder die Anfrage wurde abgelehnt."""
+    """Kein API-Key, Fehler der API oder die Anfrage wurde abgelehnt."""
 
 
 class RateLimited(ClaudeUnavailable):
-    """Rate-Limit trotz Wiederholungen: für diesen Lauf aufhören."""
+    """Rate-Limit trotz Pausen oder Host gesperrt: für diesen Lauf aufhören."""
 
 
 @dataclass
@@ -43,16 +53,22 @@ class ClaudeSettings:
     effort: str = "medium"  # low, medium, high, xhigh, max
     max_tokens: int = 4000
     api_key_env: str = DEFAULT_KEY_ENV
-    max_retries: int = 4
     timeout: float = 300.0
 
 
+def _error_message(err: urllib.error.HTTPError) -> str:
+    try:
+        body = json.loads(err.read().decode("utf-8"))
+        return f"HTTP {err.code}: {body['error']['message']}"
+    except Exception:
+        return f"HTTP {err.code}"
+
+
 class ClaudeWriter:
-    """Schreibt Texte mit einem Modell; der Client wird erst beim ersten Text gebaut."""
+    """Schreibt Texte mit einem Modell."""
 
     def __init__(self, settings: Optional[ClaudeSettings] = None):
         self.settings = settings or ClaudeSettings()
-        self._client = None
 
     @property
     def model(self) -> str:
@@ -61,44 +77,48 @@ class ClaudeWriter:
     def available(self) -> bool:
         return bool(os.environ.get(self.settings.api_key_env))
 
-    def _get_client(self):
-        if self._client is None:
-            try:
-                import anthropic
-            except ImportError as exc:
-                raise ClaudeUnavailable("Paket 'anthropic' fehlt (pip install anthropic)") from exc
-            key = os.environ.get(self.settings.api_key_env)
-            if not key:
-                raise ClaudeUnavailable(f"kein API-Key in {self.settings.api_key_env}")
-            self._client = anthropic.Anthropic(api_key=key, max_retries=self.settings.max_retries,
-                                               timeout=self.settings.timeout)
-        return self._client
+    def request_body(self, system: str, prompt: str) -> Dict[str, Any]:
+        return {
+            "model": self.settings.model,
+            "max_tokens": self.settings.max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": prompt}],
+            "output_config": {"effort": self.settings.effort},
+            "fallbacks": "default",  # lehnt das Modell ab, springt serverseitig ein anderes ein
+        }
 
     def generate(self, system: str, prompt: str) -> str:
-        """Ein Text; leere Antwort oder Ablehnung -> ClaudeUnavailable."""
-        import anthropic
-
-        client = self._get_client()
+        """Ein Text; Fehler, leere Antwort oder Ablehnung -> ClaudeUnavailable."""
+        key = os.environ.get(self.settings.api_key_env)
+        if not key:
+            raise ClaudeUnavailable(f"kein API-Key in {self.settings.api_key_env}")
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": key,
+            "anthropic-version": API_VERSION,
+            "anthropic-beta": FALLBACK_BETA,
+        }
+        data = json.dumps(self.request_body(system, prompt), ensure_ascii=False).encode("utf-8")
         try:
-            response = client.beta.messages.create(
-                model=self.settings.model,
-                max_tokens=self.settings.max_tokens,
-                system=system,
-                messages=[{"role": "user", "content": prompt}],
-                output_config={"effort": self.settings.effort},
-                # lehnt das Modell ab, springt serverseitig ein anderes ein
-                betas=[FALLBACK_BETA],
-                fallbacks="default",
-            )
-        except anthropic.RateLimitError as exc:
-            raise RateLimited(str(exc)) from exc
-        except (anthropic.APIStatusError, anthropic.APIConnectionError) as exc:
-            raise ClaudeUnavailable(str(exc)) from exc
-        if response.stop_reason == "refusal":
+            response = http.fetch(API_URL, data=data, headers=headers, method="POST",
+                                  timeout=self.settings.timeout, retry=RETRY).json()
+        except cancel.Cancelled as exc:  # auch breaker.SourceUnavailable (Host nach Fehlern gesperrt)
+            raise RateLimited(str(exc) or "abgebrochen") from exc
+        except urllib.error.HTTPError as err:
+            message = _error_message(err)
+            if err.code == 429:
+                raise RateLimited(message) from err
+            raise ClaudeUnavailable(message) from err
+        except Exception as exc:  # Netzwerk, Timeout, kaputtes JSON
+            raise ClaudeUnavailable(f"{type(exc).__name__}: {exc}") from exc
+
+        stop_reason = response.get("stop_reason")
+        if stop_reason == "refusal":
             raise ClaudeUnavailable("Anfrage abgelehnt")
-        text = "".join(block.text for block in response.content if block.type == "text").strip()
+        text = "".join(block.get("text", "") for block in response.get("content") or []
+                       if block.get("type") == "text").strip()
         if not text:
-            raise ClaudeUnavailable(f"leere Antwort (stop_reason={response.stop_reason})")
-        if response.stop_reason == "max_tokens":
+            raise ClaudeUnavailable(f"leere Antwort (stop_reason={stop_reason})")
+        if stop_reason == "max_tokens":
             log.warning("Text bei max_tokens abgeschnitten, export.periods.texts.max_tokens erhöhen")
         return text

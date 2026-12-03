@@ -1105,13 +1105,13 @@ the best own rating and popularity. Limits: `export.periods.max_styles` (15), `m
 
 `text` is written by an AI model (Claude API), not crawled: what the year or decade means in music history, with
 references to albums of the collection. Set `ANTHROPIC_API_KEY` in `.env` (the variable name is
-`export.periods.texts.api_key_env`) and `pip install anthropic`. Settings in `export.periods.texts`: `model`
+`export.periods.texts.api_key_env`). The API is called directly over HTTP (`sources/claude.py`), no extra package needed. Settings in `export.periods.texts`: `model`
 (default `claude-opus-5-5`), `effort`, `languages` (`["de"]`, add `"en"` for English), `min_albums` (3, fewer albums get
 no text), `max_per_run` (0 = all). Texts are cached in the crawler folder (`cache_dir`, default `export/period-texts`,
 one file per period and language) and only written again when the data behind the prompt changes (which albums,
 artists, genres, styles, countries; album counts do not count), or the model or prompt changes. Without a key, or when the
-API fails, the cached texts are used. Requests run one after another, the SDK retries 429/5xx with backoff, and a
-lasting rate limit stops new texts for this run. `--no-period-texts` uses the cache only, `--max-period-texts N`
+API fails, the cached texts are used and the export goes on. Requests run one after another, 429 pauses the host
+(Retry-After), 5xx is retried with backoff; a lasting rate limit or 3 errors in a row stop new texts for this run. `--no-period-texts` uses the cache only, `--max-period-texts N`
 limits new texts.
 
 A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
