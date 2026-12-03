@@ -62,6 +62,12 @@ def city_key(city: str, country: str) -> Tuple[str, str]:
     return (f"{name}, {country}" if country else name), name
 
 
+def city_parts(key: str) -> Tuple[str, str]:
+    """'London, UK' -> ('London', 'UK'): Anzeigename und Land aus dem Stadt-Schlüssel (ohne Land: ('London', ''))."""
+    name, _, country = key.rpartition(", ")
+    return (name, country) if name else (key, "")
+
+
 def album_topics(album: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
     """(Schlüssel, Schreibweise) pro Attribut eines Albums (normalisiert oder roh aus library.json)."""
     raw = album.get("raw") or album

@@ -1093,7 +1093,7 @@ summary per release year / decade of the collection, sorted ascending, written w
       "totals":   {"albums": 34, "share": 0.016, "artists": 31, "labels": 25, "countries": 6, "cities": 14,
                    "myRating": 8.1, "popularity": 58},
       "genres":   [{"name": "Rock", "albums": 30, "share": 0.882}], "styles": [...], "typicalStyles": [{"name": "Post-Punk", "albums": 9, "lift": 3.2}],
-      "countries": [{"code": "UK", "albums": 15, "share": 0.441}], "cities": [{"key": "Manchester, UK", "albums": 4, "share": 0.118}],
+      "countries": [{"code": "UK", "albums": 15, "share": 0.441}], "cities": [{"key": "Manchester, UK", "name": "Manchester", "country": "UK", "albums": 4, "share": 0.118}],
       "labels": [...], "artists": [...],
       "highlights": [{"artist": "Joy Division", "title": "Unknown Pleasures", "releaseYear": 1979, "myRating": 10, "popularity": 92}],
       "text": {"de": "1979 ..."}, "textSource": {"type": "ai", "model": "claude-opus-5-5", "generatedAt": "2026-12-02"}}]

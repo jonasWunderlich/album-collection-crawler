@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional
 
 from ..core.entities import EntityStore
-from ..enrich.topic_ids import TOPIC_TYPES, album_state, album_topics, flag, iso_code
+from ..enrich.topic_ids import TOPIC_TYPES, album_state, album_topics, city_parts, flag, iso_code
 from . import topic_places as places
 from .topic_stats import Stats, typical, weighted
 
@@ -145,7 +145,7 @@ def _most_common(counter: Optional[Counter]) -> str:
 
 
 def _city_entry(key, wd, data, common, own, lists, stats, ctx) -> Dict[str, Any]:
-    country = data.get("country") or (key.rsplit(", ", 1)[1] if ", " in key else "")
+    country = data.get("country") or city_parts(key)[1]
     venues = places.venues(data)
     return {
         "name": ctx.city_names.get(key, key),
@@ -184,7 +184,7 @@ def build_topics(
         topics = album_topics(item)
         country = (topics["country"] or [("", "")])[0][0]
         for key, raw in topics["city"]:
-            city_names.setdefault(key, key.rsplit(", ", 1)[0] if ", " in key else key)
+            city_names.setdefault(key, city_parts(key)[0])
             state = album_state(item, raw, country)
             if state:
                 city_states[key][state] += 1

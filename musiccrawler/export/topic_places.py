@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 
 from ..core.entities import EntityStore
 from ..core.geo import bounds, union
-from ..enrich.topic_ids import album_topics
+from ..enrich.topic_ids import album_topics, city_parts
 from .topic_stats import TOP
 
 VENUE_FIELDS = ("name", "nameDe", "lat", "lon", "opened", "closed", "historic", "type", "osm", "wikidata", "musicbrainz")
@@ -38,21 +38,25 @@ class CityPoints:
             wd = (store.load("city", key) if key in index else {}).get("wikidata") or {}
             self._points[key] = {"name": city_names.get(key, key), "key": key, "lat": wd.get("lat"), "lon": wd.get("lon")}
 
+    @staticmethod
+    def _unknown(key: str) -> Dict[str, Any]:
+        return {"name": city_parts(key)[0], "key": key, "lat": None, "lon": None}
+
     def point(self, key: str) -> Dict[str, Any]:
-        return dict(self._points.get(key) or {"name": key, "key": key, "lat": None, "lon": None})
+        return dict(self._points.get(key) or self._unknown(key))
 
     def weighted(self, counter: Counter, total: int, limit: Optional[int] = TOP) -> List[Dict[str, Any]]:
         """Städte mit Gewichtung: [{"name", "key", "lat", "lon", "albums", "share"}]"""
         if not total:
             return []
-        return [{**self._points.get(key, {"name": key, "key": key, "lat": None, "lon": None}), "albums": n, "share": round(n / total, 3)}
+        return [{**(self._points.get(key) or self._unknown(key)), "albums": n, "share": round(n / total, 3)}
                 for key, n in counter.most_common(limit)]
 
 
 def collection_cities(albums: List[Dict[str, Any]], store: EntityStore) -> CityPoints:
     """Koordinaten aller Städte der Alben, für home_city()."""
     keys = {key for item in albums for key, _ in album_topics(item)["city"]}
-    return CityPoints(keys, {k: k.rsplit(", ", 1)[0] if ", " in k else k for k in keys}, store)
+    return CityPoints(keys, {k: city_parts(k)[0] for k in keys}, store)
 
 
 def home_city(albums: List[Dict[str, Any]], cities: CityPoints) -> Optional[Dict[str, Any]]:
