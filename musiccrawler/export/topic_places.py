@@ -20,6 +20,7 @@ from collections import Counter
 from typing import Any, Dict, List, Optional
 
 from ..core.entities import EntityStore
+from ..core.genre_pool import GenrePool
 from ..core.geo import bounds, union
 from ..enrich.topic_ids import album_topics, city_parts
 from .topic_stats import TOP
@@ -95,7 +96,21 @@ def city_map(lat: Optional[float], lon: Optional[float], city_venues: List[Dict[
     return {"bounds": bounds([(lat, lon)] + [(v["lat"], v["lon"]) for v in city_venues], pad=0.02), "outline": None, "boundsSource": "collection"}
 
 
-def scene(data: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
-    """Bekannteste Bands, Genres, Labels und Konzertorte des Orts laut Wikidata."""
-    return {part: [{"name": e["label"].get("en") or e["label"].get("de"), "nameDe": e["label"].get("de", ""), "wikidata": e["id"]} for e in entries]
-            for part, entries in (data.get("scene") or {}).items()}
+def scene(data: Dict[str, Any], pool: Optional[GenrePool] = None) -> Dict[str, List[Dict[str, Any]]]:
+    """
+    Bekannteste Bands, Genres, Labels und Konzertorte des Orts laut Wikidata.
+
+    Genres/Szenen bekommen "type" ("genre"/"style") und "key" (Name in genres.json/styles.json), wenn es sie in
+    der Sammlung gibt (pool, core/genre_pool.py); sonst sind beide leer und der Eintrag ist reiner Text.
+    """
+    result: Dict[str, List[Dict[str, Any]]] = {}
+    for part, entries in (data.get("scene") or {}).items():
+        items = []
+        for e in entries:
+            item = {"name": e["label"].get("en") or e["label"].get("de"), "nameDe": e["label"].get("de", ""), "wikidata": e["id"]}
+            if part == "genres":
+                found = next((m for m in (pool.match(n) for n in (e["label"].get("en"), e["label"].get("de")) if n and pool) if m), None)
+                item.update({"type": found[0], "key": found[1]} if found else {"type": "", "key": ""})
+            items.append(item)
+        result[part] = items
+    return result

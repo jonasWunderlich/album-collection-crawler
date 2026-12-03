@@ -193,7 +193,9 @@ def test_build_topics(tmp_path, sources):
     assert uk["typicalStyles"] == [{"name": "Post-Punk", "albums": 3, "lift": 1.7}]
 
     post_punk = next(s for s in topics["style"] if s["name"] == "Post-Punk")
-    assert post_punk["parentGenres"] == ["punk rock"] and post_punk["subgenres"] == ["Coldwave"]
+    # Über-/Untergenres nur verlinkt, wenn es sie in der Sammlung gibt; sonst nur als Text
+    assert post_punk["parentGenres"] == [] and post_punk["otherParentGenres"] == ["punk rock"]
+    assert post_punk["subgenres"] == [] and post_punk["otherSubgenres"] == ["Coldwave"]
     assert post_punk["origin"] == {"year": "1977", "countries": ["GB"]} and post_punk["discogsReleases"] == 12345
     assert post_punk["relatedStyles"] == [{"name": "Madchester", "albums": 1, "share": 0.333}]
     assert post_punk["genres"][0]["name"] == "Rock" and post_punk["countries"] == [{"code": "UK", "albums": 3, "share": 1.0}]
