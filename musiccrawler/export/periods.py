@@ -14,7 +14,7 @@ Gezählt wird nach releaseYear. Ein Eintrag pro Jahr (bzw. Jahrzehnt) mit Alben,
     cities          Städte (bei Jahren alle, bei Jahrzehnten die häufigsten): key (= cities.json "key"), name ("London"), country ("UK"), albums, share
     labels          häufigste Labels: name (= publisher.json), albums, share
     artists         häufigste Künstler: name (= albumArtists.json), albums, share
-    highlights      die wichtigsten Alben der Sammlung (eigene Bewertung und popularity): artist, title,
+    highlights      die wichtigsten Alben der Sammlung (eigene Bewertung und popularity): albumArtists (Liste), title,
                     releaseYear, myRating, popularity
 
 Den KI-Text (text, textSource) hängt export/period_texts.py an.
@@ -80,9 +80,9 @@ def album_score(item: Dict[str, Any]) -> float:
 
 
 def album_ref(item: Dict[str, Any]) -> Dict[str, Any]:
-    artists = split_values(item.get("albumArtist") or item.get("artist"))
     return {
-        "artist": ", ".join(artists),
+        # wie library.json "albumArtist" (nicht "artist"); jeder Name = albumArtists.json "name"
+        "albumArtists": split_values(item.get("albumArtist") or item.get("artist")),
         "title": item.get("title") or item.get("album") or "",
         "releaseYear": release_year(item),
         "myRating": rating(item),

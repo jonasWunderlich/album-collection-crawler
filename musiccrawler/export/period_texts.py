@@ -65,7 +65,7 @@ def facts(kind: str, entry: Dict[str, Any], items: List[Dict[str, Any]], setting
     """Was das Modell über die Sammlung erfährt. Genau das (ohne Zahlen) bildet den Fingerabdruck."""
     limit = settings.prompt_albums_year if kind == "year" else settings.prompt_albums_decade
     albums = [
-        f"{a['artist']} - {a['title']}" + (f" ({a['releaseYear']})" if kind == "decade" else "")
+        f"{', '.join(a['albumArtists'])} - {a['title']}" + (f" ({a['releaseYear']})" if kind == "decade" else "")
         for a in ranked_albums(items, limit)
     ]
     return {

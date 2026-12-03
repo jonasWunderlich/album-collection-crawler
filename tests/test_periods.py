@@ -45,7 +45,7 @@ def test_build_periods():
     assert y1980["countries"][0] == {"code": "UK", "albums": 2, "share": 0.667}
     assert y1980["cities"][0] == {"key": "Manchester, UK", "name": "Manchester", "country": "UK", "albums": 2, "share": 0.667}
     assert y1980["labels"][0]["name"] in {"Factory", "Rough Trade", "Slash"}
-    assert y1980["highlights"][0] == {"artist": "Joy Division", "title": "Closer", "releaseYear": 1980, "myRating": 10, "popularity": 90}
+    assert y1980["highlights"][0] == {"albumArtists": ["Joy Division"], "title": "Closer", "releaseYear": 1980, "myRating": 10, "popularity": 90}
     assert [h["title"] for h in y1980["highlights"]] == ["Closer", "Grotesque", "Los Angeles"]
 
     assert [d["decade"] for d in decades] == [1970, 1980, 1990]
@@ -249,3 +249,13 @@ def test_city_parts():
     assert city_parts("London, UK") == ("London", "UK")
     assert city_parts("Washington, D.C., US") == ("Washington, D.C.", "US")
     assert city_parts("Berlin") == ("Berlin", "")
+
+
+def test_highlights_use_album_artists():
+    album = {"albumArtist": ["Lou Reed", "John Cale"], "artist": "Lou Reed & John Cale feat. X", "title": "Songs for Drella",
+             "releaseYear": "1990", "rating": "9"}
+    years, _, items = build_periods([album])
+    assert years[0]["highlights"][0]["albumArtists"] == ["Lou Reed", "John Cale"]
+    assert "artist" not in years[0]["highlights"][0]
+    data = facts("year", years[0], items["year"][1990], TextSettings())
+    assert data["albums"] == ["Lou Reed, John Cale - Songs for Drella"]
