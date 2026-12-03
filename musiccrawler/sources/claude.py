@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Optional
 
 from ..core import cancel
-from . import http
+from . import breaker, http
 
 log = logging.getLogger(__name__)
 
@@ -102,8 +102,10 @@ class ClaudeWriter:
         try:
             response = http.fetch(API_URL, data=data, headers=headers, method="POST",
                                   timeout=self.settings.timeout, retry=RETRY).json()
-        except cancel.Cancelled as exc:  # auch breaker.SourceUnavailable (Host nach Fehlern gesperrt)
-            raise RateLimited(str(exc) or "abgebrochen") from exc
+        except breaker.SourceUnavailable as exc:  # Host nach Fehlern vorübergehend gesperrt
+            raise RateLimited(str(exc) or "Host gesperrt") from exc
+        except cancel.Cancelled:  # s/q: Phase überspringen bzw. Lauf beenden, der Aufrufer hört auf
+            raise
         except urllib.error.HTTPError as err:
             message = _error_message(err)
             if err.code == 429:

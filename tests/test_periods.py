@@ -178,3 +178,41 @@ def test_claude_http_request(monkeypatch):
     assert not writer.available()
     with pytest.raises(claude.ClaudeUnavailable):
         writer.generate("s", "p")
+
+
+class FakePhase:
+    def __init__(self, stop_after):
+        self.stop_after = stop_after
+        self.labels = []
+
+    @property
+    def stopped(self):
+        return len(self.labels) >= self.stop_after
+
+    def step(self, label):
+        self.labels.append(label)
+
+
+def test_phase_skip_keeps_cached_texts(tmp_path):
+    cache = TextCache(tmp_path)
+    settings = TextSettings(min_albums=1)
+    years, _, items = build_periods(ALBUMS)
+    add_period_texts("year", years, items["year"], FakeWriter(), settings, cache)  # alle drei im Cache
+
+    writer = FakeWriter()
+    writer.model = "neues-modell"  # alles müsste neu geschrieben werden
+    years, _, items = build_periods(ALBUMS)
+    phase = FakePhase(stop_after=1)
+    counts = add_period_texts("year", years, items["year"], writer, settings, cache, phase=phase)
+    assert phase.labels == ["year 1979"] and len(writer.prompts) == 1
+    assert counts["generated"] == 1 and counts["stale"] == 2
+    assert all("text" in y for y in years)  # übersprungene Jahre behalten den alten Text
+
+
+def test_cancel_during_request_stops(tmp_path):
+    from musiccrawler.core import cancel
+
+    years, _, items = build_periods(ALBUMS)
+    writer = FakeWriter(fail=cancel.Cancelled("s"))
+    counts = add_period_texts("year", years, items["year"], writer, TextSettings(min_albums=1), TextCache(tmp_path))
+    assert counts["missing"] == 3 and counts["generated"] == 0
