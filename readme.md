@@ -1114,8 +1114,10 @@ references to albums of the collection. Set `ANTHROPIC_API_KEY` in `.env` (the v
 `export.periods.texts.api_key_env`). The API is called directly over HTTP (`sources/claude.py`), no extra package needed. Settings in `export.periods.texts`: `model`
 (default `claude-opus-5-5`), `effort`, `languages` (`["de"]`, add `"en"` for English), `min_albums` (3, fewer albums get
 no text), `max_per_run` (0 = all). Texts are cached in the crawler folder (`cache_dir`, default `export/period-texts`,
-one file per period and language) and only written again when the data behind the prompt changes (which albums,
-artists, genres, styles, countries; album counts do not count), or the model or prompt changes. Without a key, or when the
+one file per period and language). A cached text is never written again on its own (every text costs money), not even
+when the data behind it, the model or the lists in year.json/decade.json change; only missing texts are requested.
+The export log says how many cached texts are based on older data. To write texts again on purpose:
+`--refresh-period-texts` (all) or `--refresh-period-texts 1979 1980s` (single years / decades). Without a key, or when the
 API fails, the cached texts are used and the export goes on. Requests run one after another, 429 pauses the host
 (Retry-After), 5xx is retried with backoff; a lasting rate limit or 3 errors in a row stop new texts for this run. While new texts are written, a progress bar shows the phase like in the crawler: `s` skips the remaining texts
 (the text being written is finished first, cached texts stay in the files), `q` ends it as well. `--no-period-texts` uses the cache only, `--max-period-texts N`

@@ -23,7 +23,7 @@ Nicht in das Quarkus-Projekt, sondern in eigene Ordner (relativ zum Crawler-Ordn
 
     album-texts/...      Wikipedia, Bandcamp, Kritiken pro Album (aus album_texts/)
                          -> config.json -> export.album_texts.out_dir (Standard: export/album-texts)
-    period-texts/...     Cache der KI-Texte zu Jahren/Jahrzehnten; neu nur bei geänderter Datenlage
+    period-texts/...     Cache der KI-Texte zu Jahren/Jahrzehnten; vorhandene Texte nur mit --refresh-period-texts neu
                          -> config.json -> export.periods.texts.cache_dir (Standard: export/period-texts)
     entities/...         Künstler und Labels: index.json pro Attribut + eine Datei pro Eintrag, Bilder
                          -> config.json -> export.entities.out_dir (Standard: export/entities)
@@ -89,6 +89,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-cities", type=int, default=None, help="Höchstens so viele Städte in world.json (0 = alle, statt export.world.max_cities)")
     parser.add_argument("--no-periods", action="store_true", help="Keine year.json und decade.json schreiben")
     parser.add_argument("--no-period-texts", action="store_true", help="Keine neuen KI-Texte erzeugen, nur den Cache nutzen")
+    parser.add_argument("--refresh-period-texts", nargs="*", metavar="ZEITRAUM", default=None,
+                        help="Vorhandene KI-Texte neu schreiben (kostet Geld): ohne Angabe alle, sonst z. B. 1979 1980s")
     parser.add_argument("--max-period-texts", type=int, default=None, help="Höchstens so viele neue KI-Texte (statt export.periods.texts.max_per_run)")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
@@ -226,12 +228,16 @@ def export_periods(albums, out_dir: Path, periods_cfg: dict, args: argparse.Name
         with phase as running:
             for kind, entries in (("decade", decades), ("year", years)):
                 try:
-                    counts = add_period_texts(kind, entries, items[kind], writer, text_settings, cache, budget, running)
+                    counts = add_period_texts(kind, entries, items[kind], writer, text_settings, cache, budget, running,
+                                              refresh=args.refresh_period_texts)
                 except Exception as exc:  # die Übersichten sollen auch ohne Texte geschrieben werden
                     log.warning("-> KI-Texte %s übersprungen: %s", kind, exc)
                     continue
-                log.info("-> KI-Texte %s: %d neu, %d aus dem Cache, %d veraltet, %d fehlen.",
-                         kind, counts["generated"], counts["cached"], counts["stale"], counts["missing"])
+                log.info("-> KI-Texte %s: %d neu, %d aus dem Cache, %d fehlen.",
+                         kind, counts["generated"], counts["cached"], counts["missing"])
+                if counts["outdated"]:
+                    log.info("   %d davon mit geänderter Datenlage; neu schreiben nur mit --refresh-period-texts.",
+                             counts["outdated"])
         cancel.reset()  # die folgenden Schritte sollen nicht als abgebrochen gelten
     for name, default, entries in (("year_file", "year.json", years), ("decade_file", "decade.json", decades)):
         path = out_dir / periods_cfg.get(name, default)

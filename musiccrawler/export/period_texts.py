@@ -3,10 +3,11 @@ KI-Texte zu Jahren und Jahrzehnten: welche Bedeutung der Zeitraum in der Musikge
 Alben der eigenen Sammlung. Die Texte schreibt ein Claude-Modell (sources/claude.py), sie werden nicht gecrawlt.
 
 Cache: ein JSON pro Zeitraum und Sprache im Crawler-Ordner (export.periods.texts.cache_dir, Standard
-export/period-texts), z. B. export/period-texts/year/1979.de.json. Ein Text wird nur neu geschrieben, wenn sich
-die Datenlage geändert hat, also der Fingerabdruck der Fakten im Prompt (welche Alben, Künstler, Genres, Styles,
-Länder) oder Modell und Prompt-Version. Albenzahlen gehen nicht in den Fingerabdruck ein; der Text nennt keine
-genauen Zahlen. Ohne API-Key oder bei Fehlern bleibt der alte Text stehen.
+export/period-texts), z. B. export/period-texts/year/1979.de.json. Gefunden wird ein Text nur über Zeitraum und
+Sprache. Ein vorhandener Text wird NIE von selbst neu geschrieben (jeder Text kostet Geld), auch nicht bei
+geänderter Datenlage, anderem Modell oder anderen Listen in year.json/decade.json. Neu geschrieben wird nur, was
+fehlt, oder was ausdrücklich verlangt wird: --refresh-period-texts (alle) bzw. --refresh-period-texts 1979 1980s.
+Der gespeicherte Fingerabdruck der Fakten im Prompt zeigt nur an, welche Texte veraltet sind.
 
 In year.json/decade.json landen
     text        {"de": "..."} (eine Sprache pro Eintrag in export.periods.texts.languages)
@@ -19,7 +20,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 from ..core import cancel
 from ..sources.claude import ClaudeWriter, RateLimited
@@ -144,17 +145,30 @@ class TextCache:
         path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def wants_refresh(refresh: Optional[Iterable[str]], kind: str, period: int) -> bool:
+    """refresh: None = nie; leer = alle; sonst Zeiträume wie "1979" (Jahr) oder "1980s" (Jahrzehnt)."""
+    if refresh is None:
+        return False
+    wanted = set(refresh)
+    return not wanted or (f"{period}s" if kind == "decade" else str(period)) in wanted
+
+
 def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, List[Dict[str, Any]]],
                      writer: Optional[ClaudeWriter], settings: TextSettings, cache: TextCache,
-                     budget: Optional[List[int]] = None, phase: Optional[Any] = None) -> Dict[str, int]:
+                     budget: Optional[List[int]] = None, phase: Optional[Any] = None,
+                     refresh: Optional[Iterable[str]] = None) -> Dict[str, int]:
     """
-    Hängt text/textSource an die Einträge (kind "year" oder "decade"). Neue Texte nur, wenn sich der
-    Fingerabdruck geändert hat und writer da ist. budget ist ein geteilter Zähler [verbleibend] für max_per_run.
+    Hängt text/textSource an die Einträge (kind "year" oder "decade").
+
+    Ein Text, der schon im Cache liegt, wird immer benutzt und nie von selbst neu geschrieben, auch wenn sich die
+    Datenlage geändert hat (zählt dann nur als "outdated"). Neu angefragt werden nur fehlende Texte und, mit
+    refresh (--refresh-period-texts), ausdrücklich gewünschte Zeiträume. budget ist ein geteilter Zähler
+    [verbleibend] für max_per_run.
 
     phase (core/run_control.Phase): Fortschritt und Tasten s/q. Danach werden keine neuen Texte mehr angefragt,
     die Texte aus dem Cache kommen trotzdem in die Einträge.
     """
-    counts = {"cached": 0, "generated": 0, "stale": 0, "missing": 0}
+    counts = {"cached": 0, "outdated": 0, "generated": 0, "missing": 0}
     model = writer.model if writer else ""
     stopped = writer is None
     failures = 0
@@ -171,11 +185,13 @@ def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, 
         texts, source = {}, None
         for language in settings.languages:
             cached = cache.load(kind, period, language)
-            stamp = fingerprint(kind, data, language, model or (cached or {}).get("model", ""))
-            if cached and cached.get("fingerprint") == stamp:
+            if cached and cached.get("text") and not wants_refresh(refresh, kind, period):
                 record = cached
                 counts["cached"] += 1
+                if cached.get("fingerprint") != fingerprint(kind, data, language, cached.get("model", "")):
+                    counts["outdated"] += 1  # nur zur Info: neu nur mit --refresh-period-texts
             elif not stopped and (budget is None or budget[0] != 0):
+                stamp = fingerprint(kind, data, language, model)
                 try:
                     log.info("KI-Text für %s %s (%s)...", kind, period, language)
                     text = writer.generate(SYSTEM, build_prompt(kind, entry, data, language))
@@ -203,10 +219,10 @@ def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, 
                     if budget is not None and budget[0] > 0:
                         budget[0] -= 1
                 if record is cached:
-                    counts["stale" if cached else "missing"] += 1
+                    counts["cached" if cached else "missing"] += 1
             else:
-                record = cached  # alter Text bleibt stehen, bis ein neuer geschrieben werden kann
-                counts["stale" if cached else "missing"] += 1
+                record = cached  # beim Neuschreiben gestoppt: alter Text bleibt stehen
+                counts["cached" if cached else "missing"] += 1
             if record and record.get("text"):
                 texts[language] = record["text"]
                 source = source or {"type": "ai", "model": record.get("model"), "generatedAt": record.get("generatedAt")}
