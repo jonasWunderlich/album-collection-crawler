@@ -145,3 +145,41 @@ def test_request_waiting_for_slot_checks_breaker_again(monkeypatch):
         assert not opened
     finally:
         breaker.reset()
+
+
+def test_refused_connection_trips_server_and_uses_fallback(monkeypatch):
+    breaker.reset()
+    asked = []
+
+    def fake_fetch(url, **kwargs):
+        breaker.check(url)
+        asked.append(url)
+        if "overpass-api.de" in url:  # IP-Sperre: Port 443 nimmt keine Verbindung an
+            raise urllib.error.URLError(ConnectionRefusedError(61, "Connection refused"))
+        return {"elements": []}
+
+    monkeypatch.setattr(overpass, "fetch_json", fake_fetch)
+    try:
+        overpass.venues(box=[[0, 1], [2, 3]])
+        overpass.venues(box=[[0, 1], [2, 3]])
+        assert asked == [overpass.SERVERS[0], overpass.SERVERS[1], overpass.SERVERS[1]]
+    finally:
+        breaker.reset()
+
+
+def test_timeout_tries_fallback_without_long_pause(monkeypatch):
+    breaker.reset()
+    asked = []
+
+    def fake_fetch(url, **kwargs):
+        asked.append(url)
+        if "overpass-api.de" in url:
+            raise TimeoutError("timed out")
+        return {"elements": []}
+
+    monkeypatch.setattr(overpass, "fetch_json", fake_fetch)
+    try:
+        overpass.venues(box=[[0, 1], [2, 3]])
+        assert asked == list(overpass.SERVERS) and not breaker.is_open(overpass.SERVERS[0])
+    finally:
+        breaker.reset()

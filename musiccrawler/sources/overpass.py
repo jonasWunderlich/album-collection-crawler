@@ -9,7 +9,8 @@ Jede Stadt kostet eine Abfrage und wird wie alle Schritte erst nach refreshAfter
     venues(relation=..., box=...)   über die OSM-Relation der Stadt (aus dem Schritt "area"), sonst ein Rechteck
     available()                     ob gerade mindestens ein Server gefragt werden darf
 
-Lehnt ein Server Anfragen ab (HTTP 403/406), wird er 6 h nicht mehr gefragt und der nächste aus SERVERS genommen.
+Lehnt ein Server Anfragen ab (HTTP 403/406 oder gar keine Verbindung, z. B. IP-Sperre nach vielen 406),
+wird er 6 h nicht mehr gefragt. In jedem Fall (auch Timeout, 5xx) wird der nächste Server aus SERVERS versucht.
 
 Gesucht wird nach amenity=music_venue, nightclub, concert_hall, Theatern mit Musikprogramm (theatre:genre) und
 denselben Tags mit Lebenszyklus-Präfix (disused:, was:, abandoned:) für geschlossene Orte.
@@ -125,6 +126,11 @@ def _element(element: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     }
 
 
+def _refused_connection(exc: BaseException) -> bool:
+    reason = getattr(exc, "reason", exc)
+    return isinstance(reason, ConnectionRefusedError) or isinstance(exc, ConnectionRefusedError)
+
+
 def _ask(query: str) -> Dict[str, Any]:
     """Erster Server, der antwortet; wirft den letzten Fehler, wenn keiner will."""
     body = urllib.parse.urlencode({"data": query}).encode("utf-8")
@@ -135,10 +141,14 @@ def _ask(query: str) -> Dict[str, Any]:
         except breaker.SourceUnavailable as exc:
             error = exc
         except urllib.error.HTTPError as exc:
-            if exc.code not in REFUSED:
-                raise
-            breaker.trip(server, f"HTTP {exc.code}", REFUSED_PAUSE)
-            error = exc
+            if exc.code in REFUSED:
+                breaker.trip(server, f"HTTP {exc.code}", REFUSED_PAUSE)
+            error = exc  # auch 5xx nach dem Retry: nächsten Server versuchen
+        except (urllib.error.URLError, OSError) as exc:
+            if _refused_connection(exc):
+                # Server nimmt gar keine Verbindung mehr an (IP-Sperre nach vielen 406): wie 406 behandeln
+                breaker.trip(server, "Verbindung abgelehnt", REFUSED_PAUSE)
+            error = exc  # Timeout o. ä.: nächsten Server versuchen
     # alle gesperrt: normaler Fehler statt SourceUnavailable, damit nur dieser Schritt scheitert, nicht die ganze Stadt
     raise RuntimeError(f"kein Overpass-Server erreichbar: {error}")
 

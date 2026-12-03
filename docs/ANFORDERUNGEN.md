@@ -123,6 +123,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   overpass-api.de lehnt seit 2026 Standard- und Browser-User-Agents mit HTTP 406 ab und sperrt Clients, die weiter
   fragen. Overpass bekommt deshalb immer einen eigenen User-Agent mit Projekt-URL, unabhängig von `USER_AGENT` in der
   `.env` (überschreibbar mit `OVERPASS_USER_AGENT`), dazu Accept, Content-Type und Referer. Lehnt ein Server trotzdem
-  ab (403/406), wird er 6 h gesperrt (Meldung nur einmal, auch für wartende Worker) und der Ausweichserver
-  overpass.private.coffee gefragt. Sind alle gesperrt, wird der Schritt still übersprungen und beim nächsten Lauf
+  ab (403/406) oder nimmt gar keine Verbindung mehr an (IP-Sperre nach vielen 406), wird er 6 h gesperrt
+  (Meldung nur einmal, auch für wartende Worker) und der Ausweichserver overpass.private.coffee gefragt; bei
+  Timeouts und Serverfehlern ebenfalls. Sind alle gesperrt, wird der Schritt still übersprungen und beim nächsten Lauf
   nachgeholt; die übrigen Schritte der Stadt laufen normal weiter.
