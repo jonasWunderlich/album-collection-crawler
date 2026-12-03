@@ -140,7 +140,7 @@ def test_album_artists_json(tmp_path):
     assert germs["communityRating"] == 7.5 and germs["communityVotes"] == 406
     assert (germs["type"], germs["founded"], germs["dissolved"], germs["born"]) == ("Group", "1977", "1980", "")
     assert (germs["country"], germs["area"], germs["foundedIn"]) == ("US", "Los Angeles", "Los Angeles")
-    assert germs["city"] == {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437}
+    assert germs["city"] == {"name": "Los Angeles", "key": "Los Angeles, US", "country": "US", "lat": 34.0522, "lon": -118.2437}
     assert darby["city"] is None  # keine Stadt bei seinen Alben
     assert germs["members"] == ["Darby Crash"] and germs["aliases"] == ["The Germs", "Germs"]
     assert germs["genres"] == ["Rock"] and "punk" in germs["tags"] and germs["styles"] == ["Punk", "Hardcore"]
@@ -194,7 +194,7 @@ def test_publishers(tmp_path):
     assert slash["myRating"] == 8.0 and slash["myRatedAlbums"] == 2
     assert slash["image"] == "entities/publisher/" + EntityStore(tmp_path).index("publisher")["Slash"]["path"] + "/images/discogs-1.webp"
     assert "artists" not in slash and "albums" not in slash
-    assert slash["city"] == {"name": "Los Angeles", "key": "Los Angeles, US", "lat": 34.0522, "lon": -118.2437} and ruby["city"] is None
+    assert slash["city"] == {"name": "Los Angeles", "key": "Los Angeles, US", "country": "US", "lat": 34.0522, "lon": -118.2437} and ruby["city"] is None
 
 
 def test_popularity():

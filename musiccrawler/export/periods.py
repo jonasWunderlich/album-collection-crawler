@@ -8,7 +8,7 @@ Gezählt wird nach releaseYear. Ein Eintrag pro Jahr (bzw. Jahrzehnt) mit Alben,
                     myRating (Durchschnitt), popularity (Durchschnitt); Jahrzehnte auch firstYear/lastYear
     years           nur Jahrzehnte: Alben pro Jahr (year, albums, share am Jahrzehnt)
     genres          alle Genres (name = genres.json "name"), albums, share am Jahr/Jahrzehnt
-    styles          die häufigsten Styles (periods.max_styles), wie genres
+    styles          die häufigsten Styles (periods.max_styles, bei Jahrzehnten periods.decade.max_styles), wie genres
     typicalStyles   Styles, die hier deutlich häufiger sind als in der ganzen Sammlung (lift)
     countries       häufigste Länder: code (= countries.json "code"), albums, share
     cities          häufigste Städte: key (= cities.json "key"), name ("London"), country ("UK"), albums, share
@@ -21,7 +21,7 @@ Den KI-Text (text, textSource) hängt export/period_texts.py an.
 """
 
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, replace
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from ..enrich.topic_ids import album_topics, city_parts, split_values
@@ -30,9 +30,10 @@ from .topic_stats import Stats, avg, rating, typical, weighted
 
 @dataclass
 class PeriodSettings:
-    """Obergrenzen der Listen pro Jahr/Jahrzehnt; 0 heißt: alle."""
+    """Obergrenzen der Listen pro Jahr bzw. Jahrzehnt; 0 heißt: alle."""
 
     max_styles: int = 15
+    max_typical_styles: int = 8
     max_countries: int = 10
     max_cities: int = 10
     max_labels: int = 10
@@ -41,8 +42,22 @@ class PeriodSettings:
 
     @classmethod
     def from_config(cls, cfg: Dict[str, Any]) -> "PeriodSettings":
-        defaults = cls()
-        return cls(**{f: int(cfg.get(f, getattr(defaults, f)) or 0) for f in defaults.__dataclass_fields__})
+        """Grenzen für year.json: export.periods.max_*."""
+        return cls().updated(cfg)
+
+    @classmethod
+    def decade_from_config(cls, cfg: Dict[str, Any]) -> "PeriodSettings":
+        """Grenzen für decade.json: export.periods.decade.max_*, sonst die längeren DECADE_SETTINGS."""
+        return DECADE_SETTINGS.updated((cfg or {}).get("decade"))
+
+    def updated(self, cfg: Optional[Dict[str, Any]]) -> "PeriodSettings":
+        cfg = cfg or {}
+        return replace(self, **{f.name: int(cfg[f.name] or 0) for f in fields(self) if f.name in cfg})
+
+
+# Ein Jahrzehnt fasst zehn Jahre zusammen, seine Listen dürfen entsprechend länger sein.
+DECADE_SETTINGS = PeriodSettings(max_styles=50, max_typical_styles=20, max_countries=25, max_cities=30,
+                                 max_labels=30, max_artists=30, max_highlights=10)
 
 
 def release_year(item: Dict[str, Any]) -> Optional[int]:
@@ -126,7 +141,7 @@ def _entry(period: _Period, total: int, overall: Dict[str, Counter], settings: P
         },
         "genres": weighted(period.counts["genre"], n, None),
         "styles": weighted(period.counts["style"], n, _limit(settings.max_styles)),
-        "typicalStyles": typical(period.counts["style"], n, overall["style"], total),
+        "typicalStyles": typical(period.counts["style"], n, overall["style"], total, settings.max_typical_styles),
         "countries": weighted(period.counts["country"], n, _limit(settings.max_countries), key="code"),
         "cities": _cities(period.counts["city"], n, _limit(settings.max_cities)),
         "labels": weighted(stats.labels, n, _limit(settings.max_labels)),
@@ -135,14 +150,15 @@ def _entry(period: _Period, total: int, overall: Dict[str, Counter], settings: P
     }
 
 
-def build_periods(albums: List[Dict[str, Any]], settings: Optional[PeriodSettings] = None
-                  ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Dict[int, List[Dict[str, Any]]]]]:
+def build_periods(albums: List[Dict[str, Any]], settings: Optional[PeriodSettings] = None,
+                  decade_settings: Optional[PeriodSettings] = None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Dict[int, List[Dict[str, Any]]]]]:
     """
     (year.json, decade.json, Alben pro Zeitraum) aus den Alben der Sammlung.
 
     Die Alben pro Zeitraum ({"year": {1979: [...]}, "decade": {1970: [...]}}) braucht period_texts für den Prompt.
     """
     settings = settings or PeriodSettings()
+    decade_settings = decade_settings or DECADE_SETTINGS
     total = len(albums)
     years: Dict[int, _Period] = defaultdict(_Period)
     decades: Dict[int, _Period] = defaultdict(_Period)
@@ -165,7 +181,7 @@ def build_periods(albums: List[Dict[str, Any]], settings: Optional[PeriodSetting
     decade_entries = []
     for decade in sorted(decades):
         period = decades[decade]
-        entry = {"decade": decade, **_entry(period, total, overall, settings)}
+        entry = {"decade": decade, **_entry(period, total, overall, decade_settings)}
         entry["totals"]["firstYear"] = min(period.years)
         entry["totals"]["lastYear"] = max(period.years)
         n = period.stats.albums

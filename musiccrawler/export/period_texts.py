@@ -71,7 +71,7 @@ def facts(kind: str, entry: Dict[str, Any], items: List[Dict[str, Any]], setting
         "period": entry[kind],
         "genres": _names(entry["genres"]),
         "styles": _names(entry["styles"]),
-        "typicalStyles": _names(entry["typicalStyles"]),
+        "typicalStyles": _names(entry["typicalStyles"], limit=8),
         "countries": _names(entry["countries"], "code"),
         "cities": _names(entry["cities"], "key", 5),
         "artists": _names(entry["artists"]),
