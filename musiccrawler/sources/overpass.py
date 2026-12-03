@@ -7,8 +7,9 @@ für alle Worker (rate_limit.py), nach drei Timeouts/Serverfehlern in Folge wird
 Jede Stadt kostet eine Abfrage und wird wie alle Schritte erst nach refreshAfterDays wieder gefragt.
 
     venues(relation=..., box=...)   über die OSM-Relation der Stadt (aus dem Schritt "area"), sonst ein Rechteck
+    available()                     ob gerade mindestens ein Server gefragt werden darf
 
-Lehnt ein Server Anfragen ab (HTTP 403/406), wird er 30 min nicht mehr gefragt und der nächste aus SERVERS genommen.
+Lehnt ein Server Anfragen ab (HTTP 403/406), wird er 6 h nicht mehr gefragt und der nächste aus SERVERS genommen.
 
 Gesucht wird nach amenity=music_venue, nightclub, concert_hall, Theatern mit Musikprogramm (theatre:genre) und
 denselben Tags mit Lebenszyklus-Präfix (disused:, was:, abandoned:) für geschlossene Orte.
@@ -18,6 +19,7 @@ Ergebnis: [{"osm": "N123", "name", "nameDe", "lat", "lon", "kind": "nightclub", 
 """
 
 import logging
+import os
 import urllib.error
 import urllib.parse
 from typing import Any, Dict, List, Optional
@@ -31,14 +33,19 @@ log = logging.getLogger(__name__)
 SERVERS = ("https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter")
 API = SERVERS[0]
 
-# Seit 2026 lehnt overpass-api.de Anfragen ohne passende Header mit 406 ab: Accept und Content-Type ausdrücklich
-# setzen, Referer auf das Projekt (keine persönlichen Daten; den User-Agent setzt http.py)
+# overpass-api.de lehnt seit 2026 Standard-User-Agents (python-urllib, requests, Browser-Kennungen, ...) mit 406 ab
+# und sperrt Clients, die danach weiter fragen. Deshalb ein eigener, beschreibender User-Agent mit Projekt-URL,
+# unabhängig von USER_AGENT in der .env (dort steht evtl. eine Browser-Kennung für andere Quellen).
+# Überschreibbar mit OVERPASS_USER_AGENT; keine persönlichen Daten.
+USER_AGENT = os.getenv("OVERPASS_USER_AGENT") or "MusicCrawler/1.0 (+https://github.com/jonasWunderlich/music_crawler)"
 HEADERS = {
+    "User-Agent": USER_AGENT,
     "Accept": "application/json",
     "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
     "Referer": "https://github.com/jonasWunderlich/music_crawler",
 }
-REFUSED = (403, 406)  # grundsätzliche Ablehnung: Server für eine Weile sperren statt jede Stadt einzeln scheitern zu lassen
+REFUSED = (403, 406)  # grundsätzliche Ablehnung: Server für den Rest des Laufs sperren; weiter fragen verlängert die Sperre
+REFUSED_PAUSE = 6 * 3600
 
 SERVER_TIMEOUT = 60  # [timeout:..] in der Abfrage: so lange darf der Server rechnen
 CLIENT_TIMEOUT = SERVER_TIMEOUT + 20  # danach geben wir auf, damit der Lauf nie hängt
@@ -130,9 +137,15 @@ def _ask(query: str) -> Dict[str, Any]:
         except urllib.error.HTTPError as exc:
             if exc.code not in REFUSED:
                 raise
-            breaker.trip(server, f"HTTP {exc.code}")
+            breaker.trip(server, f"HTTP {exc.code}", REFUSED_PAUSE)
             error = exc
-    raise error or RuntimeError("kein Overpass-Server")
+    # alle gesperrt: normaler Fehler statt SourceUnavailable, damit nur dieser Schritt scheitert, nicht die ganze Stadt
+    raise RuntimeError(f"kein Overpass-Server erreichbar: {error}")
+
+
+def available() -> bool:
+    """False, solange alle Server gesperrt sind (dann den Schritt still überspringen und später nachholen)."""
+    return any(not breaker.is_open(server) for server in SERVERS)
 
 
 def venues(relation: str = "", box: Optional[List[List[float]]] = None) -> List[Dict[str, Any]]:

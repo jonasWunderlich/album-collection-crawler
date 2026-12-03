@@ -62,9 +62,11 @@ def test_all_servers_refusing_is_an_error(monkeypatch):
 
     monkeypatch.setattr(overpass, "fetch_json", refuse)
     try:
-        with pytest.raises(Exception):
+        assert overpass.available()
+        with pytest.raises(RuntimeError):
             overpass.venues(box=[[0, 1], [2, 3]])
-        with pytest.raises(breaker.SourceUnavailable):  # danach keine Anfragen mehr, Schritt wird später nachgeholt
+        assert not overpass.available()  # der Schritt wird jetzt still übersprungen
+        with pytest.raises(RuntimeError):  # kein SourceUnavailable: würde die ganze Stadt abbrechen
             overpass.venues(box=[[0, 1], [2, 3]])
     finally:
         breaker.reset()
@@ -74,6 +76,7 @@ def test_venues_parses_elements(monkeypatch):
     sent = []
 
     def fake_fetch(url, data=None, headers=None, method=None, timeout=None, retry=None):
+        assert headers["User-Agent"].startswith("MusicCrawler/") and "python" not in headers["User-Agent"].lower()
         assert headers["Accept"] == "application/json" and headers["Content-Type"].startswith("application/x-www-form-urlencoded")
         sent.append((url, urllib.parse.parse_qs(data.decode())["data"][0], method, timeout))
         return {"elements": [
@@ -109,3 +112,36 @@ def test_search_box_is_limited_around_center():
     small = {"bounds": [[52.45, 13.3], [52.55, 13.5]]}
     assert topic_places.search_box(small, (52.5, 13.4)) == [[52.45, 13.3], [52.55, 13.5]]
     assert topic_places.search_box(small, (None, None)) == small["bounds"]
+
+
+def test_refusal_is_reported_once_even_with_waiting_workers(monkeypatch, caplog):
+    breaker.reset()
+    try:
+        for _ in range(4):  # vier Worker bekommen nacheinander 406
+            breaker.trip("https://overpass-api.de/api/interpreter", "HTTP 406", overpass.REFUSED_PAUSE)
+        assert sum("lehnt Anfragen ab" in r.getMessage() for r in caplog.records) == 1
+    finally:
+        breaker.reset()
+
+
+def test_request_waiting_for_slot_checks_breaker_again(monkeypatch):
+    from musiccrawler.sources import http
+    breaker.reset()
+    url = "https://overpass-api.de/api/interpreter"
+    opened = []
+    monkeypatch.setattr(http.urllib.request, "urlopen", lambda *a, **k: opened.append(1))
+
+    class Slot:  # während des Wartens sperrt ein anderer Worker den Host
+        def __enter__(self):
+            breaker.trip(url, "HTTP 406", 60)
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(http.rate_limit, "slot", lambda u: Slot())
+    try:
+        with pytest.raises(breaker.SourceUnavailable):
+            http.fetch(url)
+        assert not opened
+    finally:
+        breaker.reset()

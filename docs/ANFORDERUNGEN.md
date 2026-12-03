@@ -120,6 +120,9 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   ±15 km. Overpass-Regeln: eine Abfrage nach der anderen, 2 s Abstand, 60 s Serverlimit (Client bricht nach 80 s ab),
   bei 429 Pause für alle Worker, nach 3 Fehlern in Folge 30 min Ruhe; dann `error` und beim nächsten Lauf nachholen,
   das Skript hängt nie. Städte mit Konzertorten aus der alten Wikidata-Abfrage werden einmal neu geholt.
-  Anfragen schicken `Accept: application/json`, Content-Type und Referer ausdrücklich mit (overpass-api.de lehnt
-  sonst mit HTTP 406 ab). Lehnt ein Server trotzdem ab (403/406), wird er 30 min gesperrt und der Ausweichserver
-  overpass.private.coffee gefragt, statt jede Stadt einzeln scheitern zu lassen.
+  overpass-api.de lehnt seit 2026 Standard- und Browser-User-Agents mit HTTP 406 ab und sperrt Clients, die weiter
+  fragen. Overpass bekommt deshalb immer einen eigenen User-Agent mit Projekt-URL, unabhängig von `USER_AGENT` in der
+  `.env` (überschreibbar mit `OVERPASS_USER_AGENT`), dazu Accept, Content-Type und Referer. Lehnt ein Server trotzdem
+  ab (403/406), wird er 6 h gesperrt (Meldung nur einmal, auch für wartende Worker) und der Ausweichserver
+  overpass.private.coffee gefragt. Sind alle gesperrt, wird der Schritt still übersprungen und beim nächsten Lauf
+  nachgeholt; die übrigen Schritte der Stadt laufen normal weiter.

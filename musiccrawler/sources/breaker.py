@@ -5,6 +5,7 @@ beim nächsten Lauf nachgeholt, statt dass alle Worker an der Quelle hängen und
 
     BREAKER_HOSTS   Host -> (Fehler in Folge bis zur Sperre, Sperre in Sekunden)
     check(url)      wirft SourceUnavailable, solange der Host gesperrt ist
+    is_open(url)    ob der Host gerade gesperrt ist
     failure(url)    nach Timeout/Verbindungsfehler/5xx
     trip(url)       sofort sperren, wenn der Host Anfragen ablehnt (403/406)
     success(url)    nach einer erfolgreichen Antwort (setzt den Zähler zurück)
@@ -49,6 +50,12 @@ def check(url: str) -> None:
         raise SourceUnavailable(f"{host} nach wiederholten Fehlern pausiert (noch {(until - time.monotonic()) / 60:.0f} min)")
 
 
+def is_open(url: str) -> bool:
+    """Ist der Host gerade gesperrt?"""
+    with _lock:
+        return _open_until.get(_host(url), 0) > time.monotonic()
+
+
 def failure(url: str) -> None:
     host = _host(url)
     if host not in BREAKER_HOSTS:
@@ -70,8 +77,11 @@ def trip(url: str, reason: str = "", seconds: float = 0) -> None:
     seconds = seconds or BREAKER_HOSTS.get(host, (0, 30 * 60))[1]
     with _lock:
         _failures[host] = 0
+        if _open_until.get(host, 0) > time.monotonic():  # schon gesperrt (z. B. von einem anderen Worker): nur einmal melden
+            return
         _open_until[host] = time.monotonic() + seconds
-    log.warning("%s lehnt Anfragen ab%s, frage %d min lang nicht mehr an", host, f" ({reason})" if reason else "", seconds / 60)
+    log.warning("%s lehnt Anfragen ab%s, frage %s nicht mehr an", host, f" ({reason})" if reason else "",
+                f"{seconds / 3600:.0f} h lang" if seconds >= 3600 else f"{seconds / 60:.0f} min lang")
 
 
 def success(url: str) -> None:
