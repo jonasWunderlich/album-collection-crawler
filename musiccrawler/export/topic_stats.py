@@ -36,7 +36,7 @@ class ListLimits:
 
 # Es gibt nur 15 Genres, die dürfen ausführlicher sein als Styles, Länder und Städte.
 DEFAULT_LIMITS: Dict[str, ListLimits] = {
-    "genre": ListLimits(max_styles=100, max_typical_styles=25, max_artists=50, max_labels=50, max_countries=40, max_cities=50),
+    "genre": ListLimits(max_styles=100, max_typical_styles=25, max_artists=50, max_labels=50, max_countries=0, max_cities=0),
     "style": ListLimits(),
     "country": ListLimits(),
     "city": ListLimits(),
