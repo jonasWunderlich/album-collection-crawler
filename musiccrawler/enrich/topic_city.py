@@ -5,18 +5,23 @@ In library.json ist das Land meist das Herkunftsland des Künstlers, die Stadt d
 oder das Album aufgenommen hat. Beides muss nicht zusammenpassen: eine kanadische Band, die in Sydney aufnimmt,
 meint Sydney in Australien und nicht Sydney in Nova Scotia. Das Land ist deshalb nur ein Hinweis, keine Bedingung.
 
-    choose(name, country_qid)   bester Treffer der Wikidata-Suche:
+    choose(name, country_qid, state)
+                                bester Treffer der Wikidata-Suche:
                                   - Name oder Alias passt genau, Koordinaten vorhanden
+                                  - steht ein Bundesstaat dabei ("Portland, ME"), gewinnen Orte, deren
+                                    Beschreibung ihn nennt ("city in Cumberland County, Maine, ...")
                                   - bekanntere Orte zuerst (Anzahl Wikipedia-Sprachversionen)
                                   - liegt der Ort im Land der Alben, zählt er COUNTRY_BONUS-mal so viel
 
 RESOLVER_VERSION steht in entity.json -> wikidata.resolver. Städte, die eine ältere Version per Suche
-zugeordnet hat, werden einmal neu zugeordnet (topic.py, recheck).
+zugeordnet hat, werden einmal neu zugeordnet (topic.py, recheck). Ebenso Städte, deren Bundesstaat
+(wikidata.stateHint) noch nicht bei der Zuordnung berücksichtigt wurde.
 """
 
 import re
 from typing import Any, Dict, List, Tuple
 
+from ..core.cities import REGIONS, region_name
 from ..sources import wikidata
 
 RESOLVER_VERSION = 2
@@ -41,6 +46,21 @@ def score(entity: Dict[str, Any], country_qid: str) -> float:
     return known * (COUNTRY_BONUS if country_qid and country_qid in wikidata.claim_ids(entity, "P17") else 1.0)
 
 
+def in_state(entity: Dict[str, Any], state: str) -> bool:
+    """Nennt die Beschreibung (en/de) den Bundesstaat bzw. die Provinz?"""
+    wanted = region_name(state).lower()
+    if not wanted:
+        return False
+    longer = [n.lower() for n in REGIONS.values() if wanted in n.lower() and n.lower() != wanted]  # West Virginia, Arkansas
+    for text in wikidata.descriptions(entity).values():
+        text = text.lower()
+        for other in longer:
+            text = text.replace(other, " ")
+        if re.search(rf"\b{re.escape(wanted)}\b", text):
+            return True
+    return False
+
+
 def candidates(name: str) -> List[str]:
     """QIDs aus der Wikidata-Suche (en, de), ohne Doppelte, in Suchreihenfolge."""
     ids: List[str] = []
@@ -49,26 +69,28 @@ def candidates(name: str) -> List[str]:
     return list(dict.fromkeys(ids))
 
 
-def choose(name: str, country_qid: str = "") -> Tuple[str, str]:
+def choose(name: str, country_qid: str = "", state: str = "") -> Tuple[str, str]:
     """(QID, "search") des bekanntesten passenden Orts, ("", "") wenn keiner passt."""
     ids = candidates(name)
-    entities = wikidata.fetch_entities(ids, props="claims|labels|aliases|sitelinks") if ids else {}
+    entities = wikidata.fetch_entities(ids, props="claims|labels|aliases|descriptions|sitelinks") if ids else {}
     wanted = _norm(name)
-    best, best_score = "", 0.0
+    best, best_score = "", (False, 0.0)
     for qid in ids:  # bei Gleichstand gewinnt der frühere Suchtreffer
         entity = entities.get(qid) or {}
         if not wikidata.coordinates(entity) or wanted not in _names(entity):
             continue
-        value = score(entity, country_qid)
+        value = (in_state(entity, state), score(entity, country_qid))  # der Bundesstaat schlägt die Bekanntheit
         if value > best_score:
             best, best_score = qid, value
     return (best, "search") if best else ("", "")
 
 
-def needs_recheck(data: Dict[str, Any]) -> bool:
-    """Per Suche zugeordnet, aber mit einer älteren Logik (die das Land als Bedingung nahm)."""
+def needs_recheck(data: Dict[str, Any], state: str = "") -> bool:
+    """Per Suche zugeordnet, aber mit einer älteren Logik (Land als Bedingung) oder ohne den Bundesstaat."""
     facts = data.get("wikidata") or {}
-    return facts.get("matched_by") == "search" and facts.get("resolver", 1) < RESOLVER_VERSION
+    if facts.get("matched_by") != "search":
+        return False
+    return facts.get("resolver", 1) < RESOLVER_VERSION or facts.get("stateHint", "") != state
 
 
 # Was zu einer falsch zugeordneten Stadt gehört und beim Neuzuordnen wegfällt

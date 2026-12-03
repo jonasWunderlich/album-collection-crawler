@@ -1,0 +1,71 @@
+"""US-Bundesstaat/kanadische Provinz aus Städtenamen (core/cities.py) und als Hinweis beim Zuordnen (enrich/topic_city.py)."""
+
+from musiccrawler.core.cities import fix_library_cities, split_city
+from musiccrawler.core.library import normalize_album
+from musiccrawler.enrich import topic_city
+from musiccrawler.enrich.topic_ids import city_key, collect_topics
+
+
+def test_split_city():
+    assert split_city("Chicago, IL") == ("Chicago", "IL")
+    assert split_city("Chicago,IL") == ("Chicago", "IL")
+    assert split_city("Toronto, ON", "CA") == ("Toronto", "ON")
+    assert split_city("Chicago") == ("Chicago", "")
+    assert split_city("Brooklyn, New York") == ("Brooklyn, New York", "")  # kein Kürzel
+    assert split_city("London, UK") == ("London, UK", "")  # kein Bundesstaat
+    assert split_city("Washington, D.C.") == ("Washington, D.C.", "")
+    assert split_city("Berlin, DE", "DE") == ("Berlin", "")  # Land des Albums, nicht Delaware
+    assert split_city("Wilmington, DE", "US") == ("Wilmington", "DE")
+    assert split_city("Chicago, IL", "UK") == ("Chicago", "IL")  # britische Band in Chicago
+
+
+def test_same_city_with_and_without_state_shares_key():
+    assert city_key("Chicago, IL", "US") == city_key("Chicago", "US") == ("Chicago, US", "Chicago")
+
+
+def test_fix_library_cities():
+    albums = [{"city": "Portland, OR", "country": "US"}, {"city": "Berlin", "country": "DE"}, {"city": "Berlin, DE", "country": "DE"}]
+    assert fix_library_cities(albums) == 2
+    assert albums == [{"city": "Portland", "state": "OR", "country": "US"}, {"city": "Berlin", "country": "DE"}, {"city": "Berlin", "country": "DE"}]
+
+
+def test_normalize_album_keeps_state():
+    album = normalize_album({"artist": "X", "title": "Y", "country": "US", "city": "Chicago, IL"})
+    assert (album["city"], album["state"], album["raw"]["city"]) == ("Chicago", "IL", "Chicago, IL")
+
+
+def test_collect_topics_state_from_raw_or_field():
+    refs = collect_topics([{"country": "US", "city": "Portland, ME", "log_key": "a"}, {"country": "US", "city": "Portland", "state": "ME", "log_key": "b"},
+                           {"country": "US", "city": "Portland", "log_key": "c"}], types=["city"])
+    assert [(r.name, r.state, len(r.albums)) for r in refs] == [("Portland, US", "ME", 3)]
+
+
+def _city(qid, description, sitelinks):
+    return {"labels": {"en": {"value": "Portland"}}, "descriptions": {"en": {"value": description}},
+            "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 1.0, "longitude": 2.0}}}}]},
+            "sitelinks": {f"w{i}": {} for i in range(sitelinks)}}
+
+
+def test_choose_prefers_state_over_fame(monkeypatch):
+    entities = {"Q6106": _city("Q6106", "largest city in Oregon, United States", 120),
+                "Q49193": _city("Q49193", "city in and county seat of Cumberland County, Maine, United States", 60)}
+    monkeypatch.setattr(topic_city.wikidata, "search", lambda name, lang="en", limit=10: [{"id": q} for q in entities])
+    monkeypatch.setattr(topic_city.wikidata, "fetch_entities", lambda ids, props="": entities)
+    assert topic_city.choose("Portland") == ("Q6106", "search")
+    assert topic_city.choose("Portland", state="ME") == ("Q49193", "search")
+    assert topic_city.choose("Portland", state="OR") == ("Q6106", "search")
+
+
+def test_in_state_needs_whole_name():
+    wv = {"descriptions": {"en": {"value": "city in West Virginia, United States"}}}
+    ar = {"descriptions": {"en": {"value": "city in Arkansas, United States"}}}
+    assert topic_city.in_state(wv, "WV") and not topic_city.in_state(wv, "VA")
+    assert not topic_city.in_state(ar, "KS")
+
+
+def test_recheck_when_state_hint_is_new():
+    data = {"wikidata": {"matched_by": "search", "resolver": topic_city.RESOLVER_VERSION}}
+    assert not topic_city.needs_recheck(data)
+    assert topic_city.needs_recheck(data, "ME")
+    data["wikidata"]["stateHint"] = "ME"
+    assert not topic_city.needs_recheck(data, "ME")

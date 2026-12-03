@@ -169,12 +169,17 @@ class TopicEnricher:
         data = self.store.load(ref.type, ref.name)
         due = self.due_steps(ref, data)
         changed = data.get("raw") != ref.raw or data.get("album_count") != len(ref.albums) or data.get("country", "") != ref.country
-        if not due and not changed and not (ref.type == "city" and topic_city.needs_recheck(data)):
+        changed = changed or data.get("state", "") != ref.state
+        if not due and not changed and not (ref.type == "city" and topic_city.needs_recheck(data, ref.state)):
             return False
 
         data.update({"name": ref.name, "type": ref.type, "raw": ref.raw, "album_count": len(ref.albums)})
         if ref.type == "city":
             data["country"] = ref.country
+            if ref.state:
+                data["state"] = ref.state
+            else:
+                data.pop("state", None)
         data.setdefault("ids", {})
         if self._recheck_city(ref, data):
             changed = True
@@ -266,11 +271,11 @@ class TopicEnricher:
     def _resolve_city(self, ref: TopicRef) -> Tuple[str, str]:
         """Bekanntester Ort mit dem Namen; das Land der Alben ist nur ein Hinweis (enrich/topic_city.py)."""
         country_qid = self._country_qid(ref.country) if ref.country else ""
-        return topic_city.choose(ref.name.split(",")[0].strip(), country_qid)
+        return topic_city.choose(ref.name.split(",")[0].strip(), country_qid, ref.state)
 
     def _recheck_city(self, ref: TopicRef, data: Dict[str, Any]) -> bool:
         """Städte, die die alte Logik zugeordnet hat, einmal neu zuordnen. True, wenn sich etwas geändert hat."""
-        if ref.type != "city" or not topic_city.needs_recheck(data) or self._override(ref) is not None:
+        if ref.type != "city" or not topic_city.needs_recheck(data, ref.state) or self._override(ref) is not None:
             return False
         try:
             qid, _ = self._resolve_city(ref)
@@ -283,6 +288,7 @@ class TopicEnricher:
             topic_city.reset(data)
         else:
             data["wikidata"]["resolver"] = topic_city.RESOLVER_VERSION
+            data["wikidata"]["stateHint"] = ref.state
         return True
 
     def _resolve(self, ref: TopicRef, data: Dict[str, Any]) -> Tuple[str, str]:
@@ -323,6 +329,7 @@ class TopicEnricher:
         }
         if ref.type == "city" and matched_by == "search":
             facts["resolver"] = topic_city.RESOLVER_VERSION
+            facts["stateHint"] = ref.state
         coords = wikidata.coordinates(entity)
         if coords:
             facts["lat"], facts["lon"] = coords

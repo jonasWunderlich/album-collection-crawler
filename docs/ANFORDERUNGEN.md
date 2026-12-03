@@ -24,6 +24,11 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)
 - **library.json:** Versteckte Alben (`hidden: true`) werden entfernt. Jedes Album bekommt `urlCover`,
   `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo` und `urlTexts`.
+- **Bundesstaat bei Städten:** `"city": "Chicago, IL"` wird beim Einlesen zu `"city": "Chicago"` plus `"state": "IL"`
+  (library.json und cities.json). Abgetrennt wird nur ein gültiges Kürzel eines US-Bundesstaats (inkl. DC, PR) oder
+  einer kanadischen Provinz; ist das Kürzel das Land des Albums (z. B. „Berlin, DE“ bei DE), ist es kein Bundesstaat.
+  Städte mit und ohne Kürzel teilen sich einen Eintrag (`Chicago, US`). Beim Zuordnen gewinnt der Ort im genannten
+  Bundesstaat (Portland, ME statt Portland, OR); schon zugeordnete Städte mit Kürzel werden einmal neu geprüft.
 - **Datumsfelder:** `firstReleaseDate`, `releaseDate` und `releaseDateSource`, alle in camelCase.
   `releaseDate` liegt nie nach `firstReleaseDate`. (#5, #7, #9)
 - **Popularität:** `popularity` (0–100) gibt den Rang innerhalb der Bibliothek an. Sie wird aus Discogs have/want

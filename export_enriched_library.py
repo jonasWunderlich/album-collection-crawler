@@ -5,7 +5,8 @@ export_enriched_library.py - Export für die Quarkus-App.
 Schreibt in den Ordner config.json -> export.resources_dir:
 
     library.json         alle nicht versteckten Alben mit urlCover, Links aus den Logs und urlTexts;
-                         genre enthält nur die 15 Discogs-Hauptgenres, alles andere wandert nach style
+                         genre enthält nur die 15 Discogs-Hauptgenres, alles andere wandert nach style;
+                         city ohne Kürzel ("Chicago, IL" -> city "Chicago", state "IL")
     releaseYears.json    alle Jahre und Jahrzehnte
     albumArtists.json    alle Künstler mit Links, Texten, Orten, Lebensdaten, Genres, Styles, Tags, Bewertung
     publisher.json       alle Labels mit Links, Texten, Ort, Gründung, Label-Code, Mutter-/Sublabels, Bewertung
@@ -44,6 +45,7 @@ import sys
 from pathlib import Path
 
 from musiccrawler.core.config import load_config
+from musiccrawler.core.cities import fix_library_cities
 from musiccrawler.core.genres import fix_library_genres
 from musiccrawler.core.logging_setup import setup_logging
 from musiccrawler.export.album_artists import build_album_artists
@@ -108,6 +110,8 @@ def main() -> None:
 
     moved = fix_library_genres(albums)
     log.info("-> Genre/Style bei %d Alben umsortiert (Genres nur die 15 Discogs-Hauptgenres).", moved)
+    fixed = fix_library_cities(albums)
+    log.info("-> Stadt bei %d Alben bereinigt (\"Chicago, IL\" -> city \"Chicago\", state \"IL\").", fixed)
 
     crawl_lookup = load_crawled_year_data(Path("log"))
     counts = enrich_library(albums, crawl_lookup, cfg.get("cover_base_dir", "cover"))
