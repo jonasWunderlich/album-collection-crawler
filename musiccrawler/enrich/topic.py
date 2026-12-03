@@ -54,7 +54,7 @@ from ..sources import discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
 from . import topic_area, topic_city, topic_places
 from .entity import set_images, set_links, set_texts
-from .topic_ids import TOPIC_TYPES, TopicRef, iso_code
+from .topic_ids import TOPIC_TYPES, TopicRef, city_query, iso_code
 from .step_status import StepSwitch, error_status, is_due, is_not_found_error, result_status, retry_after_days, status_map, step_record, today
 
 log = logging.getLogger(__name__)
@@ -278,7 +278,7 @@ class TopicEnricher:
     def _resolve_city(self, ref: TopicRef) -> Tuple[str, str]:
         """Bekanntester Ort mit dem Namen; das Land der Alben ist nur ein Hinweis (enrich/topic_city.py)."""
         country_qid = self._country_qid(ref.country) if ref.country else ""
-        return topic_city.choose(ref.name.split(",")[0].strip(), country_qid, ref.state)
+        return topic_city.choose(city_query(ref), country_qid, ref.state)  # Stadt und state getrennt
 
     def _recheck_city(self, ref: TopicRef, data: Dict[str, Any]) -> bool:
         """Städte, die die alte Logik zugeordnet hat, einmal neu zuordnen. True, wenn sich etwas geändert hat."""
@@ -395,7 +395,7 @@ class TopicEnricher:
                 "de": lambda label: (f"Musik in {label}", f"Musik {label}s", f"Musik der {label}"),
             }
             for lang in self.settings.languages:
-                label = labels.get(lang) or (ref.name.split(",")[0] if lang == "en" else "")
+                label = labels.get(lang) or (city_query(ref) if lang == "en" else "")
                 for title in candidates.get(lang, lambda _: ())(label) if label else ():
                     article = wikipedia.fetch_article(lang, title)
                     if article:
@@ -438,7 +438,7 @@ class TopicEnricher:
             qid = data["ids"].get("wikidata")
             if not qid:
                 return self._checked(data, "wikidata")
-            area = topic_area.city_area(qid, ref.name.split(",")[0].strip(), facts.get("countryIso") or iso_code(ref.country),
+            area = topic_area.city_area(qid, city_query(ref), facts.get("countryIso") or iso_code(ref.country),
                                         (facts.get("lat"), facts.get("lon")))
         if not area:
             data.pop("area", None)

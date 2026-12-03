@@ -24,11 +24,13 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)
 - **library.json:** Versteckte Alben (`hidden: true`) werden entfernt. Jedes Album bekommt `urlCover`,
   `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo` und `urlTexts`.
-- **Bundesstaat bei Städten:** `"city": "Chicago, IL"` wird beim Einlesen zu `"city": "Chicago"` plus `"state": "IL"`
-  (library.json und cities.json). Abgetrennt wird nur ein gültiges Kürzel eines US-Bundesstaats (inkl. DC, PR) oder
-  einer kanadischen Provinz; ist das Kürzel das Land des Albums (z. B. „Berlin, DE“ bei DE), ist es kein Bundesstaat.
-  Städte mit und ohne Kürzel teilen sich einen Eintrag (`Chicago, US`). Beim Zuordnen gewinnt der Ort im genannten
-  Bundesstaat (Portland, ME statt Portland, OR); schon zugeordnete Städte mit Kürzel werden einmal neu geprüft.
+- **Bundesstaat/Region bei Städten:** Steht im Stadtfeld ein Komma, ist der Teil davor die Stadt und der Teil danach
+  `state`: `"Chicago, IL"` → `"city": "Chicago"`, `"state": "IL"`; `"London, Greater London"` → `"city": "London"`,
+  `"state": "Greater London"` (library.json und cities.json). Ein Ländercode nach dem Komma ist kein state
+  („London, UK“, „Berlin, DE“ bei DE). Städte mit und ohne Zusatz teilen sich einen Eintrag (`Chicago, US`), die
+  Schlüssel und damit KI-Texte bleiben unverändert. Beim Zuordnen gewinnt ein Ort, dessen Beschreibung den state
+  nennt (Portland, ME statt Portland, OR); nennt ihn keiner, entscheidet die Bekanntheit. Schon zugeordnete Städte
+  mit Zusatz werden einmal neu geprüft. (#29)
 - **Datumsfelder:** `firstReleaseDate`, `releaseDate` und `releaseDateSource`, alle in camelCase.
   `releaseDate` liegt nie nach `firstReleaseDate`. (#5, #7, #9)
 - **Popularität:** `popularity` (0–100) gibt den Rang innerhalb der Bibliothek an. Sie wird aus Discogs have/want

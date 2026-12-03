@@ -1,18 +1,21 @@
 """
-Städtenamen aus library.json: Kürzel für US-Bundesstaat oder kanadische Provinz abtrennen.
+Städtenamen aus library.json: Teil nach dem Komma als Bundesstaat/Region (state) abtrennen.
 
-In library.json stehen US-Städte oft als "Chicago, IL". Gemeint ist die Stadt "Chicago", das Kürzel ist ein
-Hinweis, welcher gleichnamige Ort gemeint ist (Portland, OR oder Portland, ME).
+Regel: Steht im Stadtfeld ein Komma, ist der Teil davor die Stadt und der Teil danach der state.
 
-    split_city("Chicago, IL")          -> ("Chicago", "IL")
-    split_city("Toronto, ON")          -> ("Toronto", "ON")
-    split_city("Berlin, DE", "DE")     -> ("Berlin", "")     DE ist hier das Land des Albums, nicht Delaware
-    split_city("Brooklyn, New York")   -> ("Brooklyn, New York", "")   nur gültige Kürzel werden abgetrennt
+    split_city("Chicago, IL")              -> ("Chicago", "IL")
+    split_city("London, Greater London")   -> ("London", "Greater London")
+    split_city("Washington, D.C.")         -> ("Washington", "D.C.")
+    split_city("Chicago")                  -> ("Chicago", "")
 
-Abgetrennt wird nur ", " + ein gültiges Kürzel am Ende. Viele Kürzel sind zugleich Ländercodes (DE, IL, IN, ...):
-Ist das Kürzel das Land des Albums (und das Land nicht US/CA), ist es das Land und kein Bundesstaat.
+Ausnahme: Ein Ländercode nach dem Komma ist kein state. "Berlin, DE" bei einem deutschen Album oder
+"London, UK" ergibt nur die Stadt. Gültige Kürzel von US-Bundesstaaten und kanadischen Provinzen bleiben state,
+auch wenn sie zugleich Ländercodes sind (IL, IN, DE ...), außer das Kürzel ist das Land des Albums.
 
-fix_library_cities() schreibt das Ergebnis für den Export in die Alben: "city" ohne Kürzel, dazu "state".
+Der state ist ein Hinweis, welcher gleichnamige Ort gemeint ist (Portland, OR oder Portland, ME). Für bekannte
+Kürzel kennt region_name() den ausgeschriebenen Namen ("IL" -> "Illinois").
+
+fix_library_cities() schreibt das Ergebnis für den Export in die Alben: "city" ohne Zusatz, dazu "state".
 """
 
 import re
@@ -39,12 +42,13 @@ CA_PROVINCES = {
 
 REGIONS = {**US_STATES, **CA_PROVINCES}
 
-_SUFFIX = re.compile(r"^(.*\S)\s*,\s*([A-Z]{2})$")
+_CODE = re.compile(r"[A-Z]{2}")
 
 
-def region_name(code: str) -> str:
-    """'IL' -> 'Illinois', '' wenn unbekannt."""
-    return REGIONS.get((code or "").upper(), "")
+def region_name(state: str) -> str:
+    """'IL' -> 'Illinois', 'Greater London' -> 'Greater London': der Name, nach dem man suchen kann."""
+    state = (state or "").strip()
+    return REGIONS.get(state.upper(), "") if _CODE.fullmatch(state.upper()) and state.upper() in REGIONS else state
 
 
 def region_country(code: str) -> str:
@@ -53,16 +57,20 @@ def region_country(code: str) -> str:
 
 
 def split_city(value: Any, country: str = "") -> Tuple[str, str]:
-    """(Stadt, Kürzel) aus "Chicago, IL"; ohne gültiges Kürzel bleibt der Name, wie er ist."""
+    """(Stadt, state): alles vor dem ersten Komma ist die Stadt, der Rest der state (außer Ländercodes)."""
     text = str(value or "").strip()
-    match = _SUFFIX.match(text)
-    if not match:
+    if "," not in text:
         return text, ""
-    name, code = match.group(1), match.group(2)
+    name, rest = (part.strip() for part in text.split(",", 1))
+    if not name:
+        return text, ""
     country = (country or "").strip().upper()
-    if code == country and country not in ("US", "CA"):
-        return name, ""  # "Berlin, DE" bei einem deutschen Album: Land, nicht Delaware
-    return (name, code) if code in REGIONS else (text, "")
+    if _CODE.fullmatch(rest):
+        if rest == country and country not in ("US", "CA"):
+            return name, ""  # "Berlin, DE" bei einem deutschen Album: Land, nicht Delaware
+        if rest not in REGIONS:
+            return name, ""  # "London, UK": Ländercode, kein state
+    return name, rest
 
 
 def _first_country(album: Dict[str, Any]) -> str:

@@ -18,7 +18,7 @@ Von außen (Wikidata, Wikipedia, Last.fm, Discogs):
     genre/style   description, about, origin (Jahr, Länder), parentGenres, subgenres,
                   lastfmReach, discogsReleases, links, image
     country       code (wie in library.json), iso, flag, name, lat/lon, description, about, scene, links, image
-    city          name, country, countryIso, state ("IL", Kürzel aus library.json), region, lat/lon, description, about, scene, links, image
+    city          name, country, countryIso, state (Teil nach dem Komma in library.json: "IL", "Greater London"), region, lat/lon, description, about, scene, links, image
 
 Für Karten (country.cities, bounds, outline, boundsSource, city.venues, city.share): siehe export/topic_places.py.
 Die Zahlen aus der Sammlung kommen aus export/topic_stats.py.

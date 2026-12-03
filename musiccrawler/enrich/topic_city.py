@@ -8,8 +8,9 @@ meint Sydney in Australien und nicht Sydney in Nova Scotia. Das Land ist deshalb
     choose(name, country_qid, state)
                                 bester Treffer der Wikidata-Suche:
                                   - Name oder Alias passt genau, Koordinaten vorhanden
-                                  - steht ein Bundesstaat dabei ("Portland, ME"), gewinnen Orte, deren
-                                    Beschreibung ihn nennt ("city in Cumberland County, Maine, ...")
+                                  - steht ein state dabei ("Portland, ME", "London, Greater London"), gewinnen
+                                    Orte, deren Beschreibung ihn nennt ("city in Cumberland County, Maine, ...");
+                                    nennt ihn keine, entscheidet wie sonst die Bekanntheit
                                   - bekanntere Orte zuerst (Anzahl Wikipedia-Sprachversionen)
                                   - liegt der Ort im Land der Alben, zählt er COUNTRY_BONUS-mal so viel
 
@@ -47,7 +48,7 @@ def score(entity: Dict[str, Any], country_qid: str) -> float:
 
 
 def in_state(entity: Dict[str, Any], state: str) -> bool:
-    """Nennt die Beschreibung (en/de) den Bundesstaat bzw. die Provinz?"""
+    """Nennt die Beschreibung (en/de) den state (Kürzel ausgeschrieben: 'ME' -> 'Maine')?"""
     wanted = region_name(state).lower()
     if not wanted:
         return False
@@ -56,7 +57,7 @@ def in_state(entity: Dict[str, Any], state: str) -> bool:
         text = text.lower()
         for other in longer:
             text = text.replace(other, " ")
-        if re.search(rf"\b{re.escape(wanted)}\b", text):
+        if re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", text):
             return True
     return False
 
