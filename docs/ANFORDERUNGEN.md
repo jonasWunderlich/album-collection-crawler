@@ -66,8 +66,10 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
       `albums` und `share` (Gewichtung). Dazu `bounds` als Kartenausschnitt: das Kerngebiet des Landes aus
       Natural Earth (ohne Überseegebiete), nicht mehr das Rechteck um die Städte der Sammlung, und `outline`
       als vereinfachter GeoJSON-Umriss zum Einfärben. `boundsSource` sagt, woher `bounds` kommt.
-    - Stadtkarte: `city.venues` mit Koordinaten, Eröffnungs- und Schließjahr und `historic` (geschlossen), aus
-      Wikidata und MusicBrainz. Dazu `bounds` als echte Ausdehnung der Stadt aus OpenStreetMap (Nominatim, über die
+    - Stadtkarte: `city.venues` mit Koordinaten, Eröffnungs- und Schließjahr, `historic` (geschlossen), `type` und
+      `osm` (OSM-Element), aus OpenStreetMap (Overpass, innerhalb der Stadtgrenze) und MusicBrainz, bekannteste zuerst,
+      höchstens 150 pro Stadt in cities.json (alle in `entities/city/…`). Früher aus Wikidata, das lief ständig in
+      Timeouts/502. Dazu `bounds` als echte Ausdehnung der Stadt aus OpenStreetMap (Nominatim, über die
       OSM-Relation aus Wikidata; ohne Treffer ein Quadrat mit der Wikidata-Fläche), erweitert um die Konzertorte,
       und `outline` als Stadtumriss.
     - Weltkarte (Complete-Seite): cities.json mit `lat`/`lon`, `albums` und `share` (Anteil an der ganzen Sammlung).
@@ -97,7 +99,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Anzahl, Prozent, Restzeit und den aktuellen Eintrag, dazu die Tasten `s` (überspringen) und `q` (beenden).
   Ohne Terminal, ohne rich oder mit `NO_COLOR` bzw. `MUSICCRAWLER_PLAIN` bleibt die schlichte Ausgabe wie bisher.
 - **Genres, Styles, Länder und Städte:** eigene Phase „Genres, Styles & Orte“ mit den Schritten `wikidata`,
-  `wikipedia`, `scene`, `venues`, `area`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
+  `wikipedia`, `scene`, `area`, `venues`, `lastfm`, `discogs` und `images`, gespeichert unter `entities/<typ>/`, mit 45-Tage-Regel.
   Städte: In library.json ist das Land meist das Herkunftsland, die Stadt der aktuelle Ort oder Aufnahmeort; beides muss
   nicht zusammenpassen. Deshalb gewinnt der bekannteste Ort mit dem Namen (Sydney in Australien, nicht in Nova Scotia),
   das Land der Alben zählt nur doppelt. Von der alten Logik zugeordnete Städte werden einmal neu zugeordnet.
@@ -107,3 +109,9 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   (`"workers": 4` in config.json, `--workers N`, 1 = nacheinander). Die Limits pro Quelle gelten für alle Worker
   gemeinsam, MusicBrainz, Discogs und Bandcamp nur mit einer Anfrage gleichzeitig. Bei HTTP 429 pausiert die
   Quelle für alle Worker, so lange wie `Retry-After` verlangt. Das Discogs-Restkontingent wird beachtet. (#15)
+- **Konzertorte aus OpenStreetMap:** Der Schritt `venues` holt Konzertorte über die Overpass API
+  (`amenity=music_venue`, `nightclub`, `concert_hall`, Theater mit Musikprogramm, geschlossene über `disused:`/`was:`)
+  innerhalb der Stadtrelation aus dem Schritt `area` (läuft deshalb davor), sonst in einem Rechteck von höchstens
+  ±15 km. Overpass-Regeln: eine Abfrage nach der anderen, 2 s Abstand, 60 s Serverlimit (Client bricht nach 80 s ab),
+  bei 429 Pause für alle Worker, nach 3 Fehlern in Folge 30 min Ruhe; dann `error` und beim nächsten Lauf nachholen,
+  das Skript hängt nie. Städte mit Konzertorten aus der alten Wikidata-Abfrage werden einmal neu geholt.

@@ -7,15 +7,6 @@ def capture_query(monkeypatch):
     return queries
 
 
-def test_venues_query_starts_with_classes(monkeypatch):
-    queries = capture_query(monkeypatch)
-    wikidata_places.venues("Q64")
-    query = queries[0]
-    assert 'hint:Query hint:optimizer "None"' in query
-    assert "geof:distance" not in query and "P131+" not in query  # beides lief in den Timeout
-    assert query.index("VALUES ?class") < query.index("?item wdt:P31 ?type") < query.index("?item wdt:P131 wd:Q64")
-
-
 def test_sparql_endpoint_runs_one_query_at_a_time():
     host = "query.wikidata.org"
     assert rate_limit._setting(host, rate_limit.HOST_MAX_PARALLEL, rate_limit.DEFAULT_MAX_PARALLEL) == 1

@@ -15,11 +15,12 @@ Schritte in dieser Reihenfolge, jeder nutzt die Ergebnisse der vorherigen:
                "Music of ..." (en) und "Musik in ..." (de), falls es sie gibt
     scene      nur Länder und Städte: was den Ort musikalisch ausmacht, aus Wikidata, nach Bekanntheit:
                Bands, die hier gegründet wurden, Genres/Szenen von hier, Labels mit Sitz hier, Konzertorte
-    venues     nur Städte: Konzertorte mit Koordinaten, bestehende und geschlossene, für die Karte
-               (Wikidata und MusicBrainz-Places der Area, zusammengeführt)
     area       nur Länder und Städte: echte Ausdehnung und Umriss für die Karte
                  country  Natural Earth (einmal geladen, dann aus dem Cache)
                  city     OpenStreetMap/Nominatim (max. 1 Anfrage pro Sekunde), sonst Fläche aus Wikidata
+    venues     nur Städte: Konzertorte mit Koordinaten, bestehende und geschlossene, für die Karte
+               (OpenStreetMap/Overpass innerhalb der Stadtrelation aus "area", sonst im Rechteck um die Stadt,
+               ergänzt um die MusicBrainz-Places der Area)
     lastfm     Reichweite und Beschreibung des Tags (nur genre/style, braucht API-Key)
     discogs    Anzahl der Releases mit diesem Genre/Style (nur genre/style, braucht DISCOGS_TOKEN)
     images     ein Bild herunterladen (webp)
@@ -27,7 +28,7 @@ Schritte in dieser Reihenfolge, jeder nutzt die Ergebnisse der vorherigen:
 Aufteilung:
     topic_ids.py     welche Themen es gibt (Schlüssel, Ländercodes, Städte mit Land)
     topic.py         Einstellungen und die Schritte pro Thema (diese Datei)
-    topic_places.py  Szene und Konzertorte eines Orts
+    topic_places.py  Szene und Konzertorte eines Orts (Konzertorte: sources/overpass.py)
     topic_area.py    Ausdehnung und Umriss eines Orts
     topic_phase.py   die Phase mit Workern und Fortschrittsbalken
 
@@ -58,7 +59,7 @@ from .step_status import StepSwitch, error_status, is_due, is_not_found_error, r
 
 log = logging.getLogger(__name__)
 
-STEPS = ("wikidata", "wikipedia", "scene", "venues", "area", "lastfm", "discogs", "images")
+STEPS = ("wikidata", "wikipedia", "scene", "area", "venues", "lastfm", "discogs", "images")  # area vor venues: Stadtrelation
 GENRE_ONLY_STEPS = {"lastfm", "discogs"}
 PLACE_ONLY_STEPS = {"scene", "area"}
 CITY_ONLY_STEPS = {"venues"}
@@ -161,8 +162,13 @@ class TopicEnricher:
             if not (name in GENRE_ONLY_STEPS and ref.type not in ("genre", "style"))
             and not (name in PLACE_ONLY_STEPS and ref.type not in ("country", "city"))
             and not (name in CITY_ONLY_STEPS and ref.type != "city")
-            and is_due(self.settings.steps[name], status.get(name))
+            and (is_due(self.settings.steps[name], status.get(name)) or self._outdated(name, data))
         ]
+
+    def _outdated(self, step: str, data: Dict[str, Any]) -> bool:
+        """Konzertorte aus der alten Wikidata-Abfrage einmal über OpenStreetMap neu holen."""
+        return (step == "venues" and self.settings.steps[step].enabled and bool(data.get("status", {}).get(step))
+                and data.get("venuesVersion", 1) < topic_places.VERSION)
 
     def enrich(self, ref: TopicRef) -> bool:
         """Führt alle fälligen Schritte aus. True, wenn entity.json neu geschrieben wurde."""
@@ -199,7 +205,7 @@ class TopicEnricher:
                 changed = True
             if name == "wikidata" and found:
                 # neuer Wikidata-Eintrag: Schritte, die mangels Grundlage nichts fanden, gleich erneut versuchen
-                for later in ("wikipedia", "scene", "venues", "area", "images"):
+                for later in ("wikipedia", "scene", "area", "venues", "images"):
                     if (step_record(status.get(later)) or {}).get("status") == "not_found":
                         del status[later]
                 due = list(dict.fromkeys(due + self.due_steps(ref, data)))
@@ -404,11 +410,13 @@ class TopicEnricher:
         return any(data["scene"].values())
 
     def _venues(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
-        qid = data["ids"].get("wikidata")
-        if not qid:
-            return self._checked(data, "wikidata")
         facts = data.get("wikidata") or {}
-        data["venues"] = topic_places.venues(qid, data["ids"].get("musicbrainzArea"), (facts.get("lat"), facts.get("lon")))
+        center = (facts.get("lat"), facts.get("lon"))
+        area = data.get("area") if (data.get("area") or {}).get("bounds") else None
+        if None in center and not area:  # ohne Ort keine Suche; nach "wikidata"/"area" erneut
+            return self._checked(data, "wikidata")
+        data["venues"] = topic_places.venues(area, center, data["ids"].get("musicbrainzArea"))
+        data["venuesVersion"] = topic_places.VERSION
         log.info("  → Konzertorte %s: %d (%d geschlossen)", ref.name, len(data["venues"]), sum(v["historic"] for v in data["venues"]))
         return bool(data["venues"])
 

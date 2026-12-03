@@ -37,8 +37,8 @@
         "wikidata": { "enabled": true, "full": false },
         "wikipedia": { "enabled": true, "full": false },
         "scene": { "enabled": true, "full": false },
-        "venues": { "enabled": true, "full": false },
         "area": { "enabled": true, "full": false },
+        "venues": { "enabled": true, "full": false },
         "lastfm": { "enabled": true, "full": false },
         "discogs": { "enabled": true, "full": false },
         "images": { "enabled": true, "full": false }
