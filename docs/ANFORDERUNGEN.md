@@ -61,6 +61,8 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   - Aus der Sammlung: Albenzahl, Künstlerzahl, erstes/letztes Jahr, Jahrzehnte, `myRating`, `popularity`
     (Durchschnitt), Top-Künstler und -Labels, gewichtete Genres/Styles/Länder/Städte (`albums`, `share`) und
     `typicalStyles` (Styles, die hier deutlich häufiger sind als in der ganzen Sammlung)
+  - Genres haben längere Listen (Standard: 100 Styles, 25 typische Styles, 50 Künstler, 50 Labels, 40 Länder,
+    50 Städte), einstellbar pro Typ unter `export.topics.limits`. Städte in den Listen mit `name`, `key`, `country`.
   - Von außen: Beschreibung und Texte (de + en), bei Orten zuerst der Artikel zur Musikgeschichte
     („Music of …“, „Musik in …“), Links, Bild
   - genre/style: Entstehung (Jahr, Länder), Über- und Untergenres, Last.fm-Reichweite, Discogs-Link und -Releasezahl
@@ -89,7 +91,8 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   world.json und ohne Einrückung. Enthält Kennzahlen (`totals`: Alben, Anteil an der Sammlung, Künstler, Labels,
   Länder, Städte, `myRating`, `popularity`), alle Genres, die häufigsten Styles, `typicalStyles`, Länder (`code`),
   Städte (`key`), Labels, Künstler und `highlights` (wichtigste Alben nach eigener Bewertung und `popularity`).
-  Jahrzehnte haben dazu die Alben pro Jahr. Dazu `text`: ein KI-generierter Text (Claude API, `claude-opus-5-5`) zur
+  Jahrzehnte haben dazu die Alben pro Jahr und längere Listen (Standard: 50 Styles, 20 typische Styles, 25 Länder,
+  30 Städte, 30 Labels, 30 Künstler; `export.periods.decade`). Dazu `text`: ein KI-generierter Text (Claude API, `claude-opus-5-5`) zur
   Bedeutung des Jahres/Jahrzehnts in der Musikgeschichte, mit Bezug auf die Alben der Sammlung, und `textSource`
   (`type: "ai"`, Modell, Datum). Die Texte liegen als Cache in `export/period-texts` und werden nur neu erzeugt, wenn
   sich die Datenlage hinter dem Prompt ändert. API-Key über `ANTHROPIC_API_KEY` (`.env`), Einstellungen unter

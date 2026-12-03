@@ -54,6 +54,11 @@ def test_build_periods():
     assert d1980["years"] == [{"year": 1980, "albums": 3, "share": 1.0}]
     assert len(items["decade"][1990]) == 1
     assert len(build_periods(ALBUMS, PeriodSettings(max_highlights=1))[0][1]["highlights"]) == 1
+    years, decades, _ = build_periods(ALBUMS, PeriodSettings(max_artists=1), PeriodSettings(max_artists=2, max_styles=1))
+    assert all(len(y["artists"]) <= 1 for y in years) and max(len(d["artists"]) for d in decades) == 2
+    assert all(len(d["styles"]) <= 1 for d in decades)
+    decade = PeriodSettings.decade_from_config({"max_artists": 5, "decade": {"max_labels": 0}})
+    assert decade.max_artists == 30 and decade.max_labels == 0  # Jahrzehnte haben eigene, längere Grenzen
 
 
 def test_prompt_mentions_collection():

@@ -55,6 +55,7 @@ from musiccrawler.export.album_artists import build_album_artists
 from musiccrawler.export.popularity import add_popularity
 from musiccrawler.export.publishers import build_publishers
 from musiccrawler.export.topics import build_topics
+from musiccrawler.export.topic_stats import limits_from_config
 from musiccrawler.export.world import WorldSettings, build_world
 from musiccrawler.export.periods import PeriodSettings, build_periods
 from musiccrawler.export.period_texts import TextCache, TextSettings, add_period_texts
@@ -173,7 +174,8 @@ def main() -> None:
     topics = {}
     if topics_cfg.get("enabled", True) and not args.no_topics:
         files = {"genre": "genres.json", "style": "styles.json", "country": "countries.json", "city": "cities.json", **topics_cfg.get("files", {})}
-        topics = build_topics(albums, image_prefix=entities_prefix if images_exported else "", types=files)
+        topics = build_topics(albums, image_prefix=entities_prefix if images_exported else "", types=files,
+                              limits=limits_from_config(topics_cfg.get("limits")))
         for topic_type, entries in topics.items():
             log.info("Speichere %d Einträge in '%s'...", len(entries), out_dir / files[topic_type])
             write_json(out_dir / files[topic_type], entries)
@@ -203,7 +205,7 @@ def main() -> None:
 
 def export_periods(albums, out_dir: Path, periods_cfg: dict, args: argparse.Namespace) -> None:
     """year.json und decade.json, mit KI-Texten aus dem Cache bzw. neu über die Claude API."""
-    years, decades, items = build_periods(albums, PeriodSettings.from_config(periods_cfg))
+    years, decades, items = build_periods(albums, PeriodSettings.from_config(periods_cfg), PeriodSettings.decade_from_config(periods_cfg))
     texts_cfg = periods_cfg.get("texts", {})
     text_settings = TextSettings.from_config(texts_cfg)
     if text_settings.enabled:

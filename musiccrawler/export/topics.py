@@ -10,6 +10,9 @@ und was die eigene Sammlung darüber verrät. Zahlen aus der Sammlung:
                                      ("lift" 3.2 = dreimal so häufig), mindestens 3 Alben
     topArtists, topLabels            nach Albenzahl
 
+Wie lang die Listen werden, steht in topic_stats.DEFAULT_LIMITS (Genres ausführlicher, es gibt nur 15) und
+lässt sich pro Typ über export.topics.limits in config.json ändern ({"genre": {"max_styles": 100}}, 0 = alle).
+
 Von außen (Wikidata, Wikipedia, Last.fm, Discogs):
 
     genre/style   description, about, origin (Jahr, Länder), parentGenres, subgenres,
@@ -32,7 +35,7 @@ from typing import Any, Dict, Iterable, List, Optional
 from ..core.entities import EntityStore
 from ..enrich.topic_ids import TOPIC_TYPES, album_state, album_topics, city_parts, flag, iso_code
 from . import topic_places as places
-from .topic_stats import Stats, typical, weighted
+from .topic_stats import DEFAULT_LIMITS, ListLimits, Stats, typical, weighted
 
 
 def _about(data: Dict[str, Any], place: bool) -> List[Dict[str, Any]]:
@@ -76,6 +79,7 @@ class _Context:
     city_names: Dict[str, str]
     cities: places.CityPoints
     city_states: Dict[str, Counter]
+    limits: Dict[str, ListLimits]
 
 
 def _entry(topic_type: str, key: str, stats: Stats, data: Dict[str, Any], image_base: str, ctx: _Context) -> Dict[str, Any]:
@@ -88,24 +92,25 @@ def _entry(topic_type: str, key: str, stats: Stats, data: Dict[str, Any], image_
         "links": _links(data),
         **_image(data, image_base),
     }
-    own = stats.summary()
+    limits = ctx.limits.get(topic_type) or ListLimits()
+    own = stats.summary(limits.max_artists, limits.max_labels)
     lists = {
         "genres": weighted(related["genre"], stats.albums),
-        "styles": weighted(related["style"], stats.albums, 15),
-        "typicalStyles": typical(related["style"], stats.albums, ctx.overall["style"], ctx.album_count),
+        "styles": weighted(related["style"], stats.albums, limits.max_styles),
+        "typicalStyles": typical(related["style"], stats.albums, ctx.overall["style"], ctx.album_count, limits.max_typical_styles),
     }
     if topic_type in ("genre", "style"):
-        return _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, ctx)
+        return _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, ctx, limits)
     if topic_type == "country":
         return _country_entry(key, wd, data, common, own, lists, related, stats, ctx)
     return _city_entry(key, wd, data, common, own, lists, stats, ctx)
 
 
-def _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, ctx) -> Dict[str, Any]:
+def _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, ctx, limits) -> Dict[str, Any]:
     if topic_type == "style":
         own_lists = {"genres": lists["genres"], "relatedStyles": lists["styles"]}
     else:
-        own_lists = {"styles": lists["styles"]}
+        own_lists = {"styles": lists["styles"], "typicalStyles": lists["typicalStyles"]}
     return {
         "name": key,
         **common,
@@ -116,8 +121,8 @@ def _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, 
         "discogsReleases": (data.get("discogs") or {}).get("releases"),
         **own,
         **own_lists,
-        "countries": weighted(related["country"], stats.albums, key="code"),
-        "cities": ctx.cities.weighted(related["city"], stats.albums),
+        "countries": weighted(related["country"], stats.albums, limits.max_countries, key="code"),
+        "cities": ctx.cities.weighted(related["city"], stats.albums, limits.max_cities),
     }
 
 
@@ -172,6 +177,7 @@ def build_topics(
     store: Optional[EntityStore] = None,
     image_prefix: str = "",
     types: Iterable[str] = TOPIC_TYPES,
+    limits: Optional[Dict[str, ListLimits]] = None,
 ) -> Dict[str, List[Dict[str, Any]]]:
     """{"genre": [...], "style": [...], "country": [...], "city": [...]}, jeweils nach Albenzahl sortiert."""
     store = store or EntityStore()
@@ -195,7 +201,8 @@ def build_topics(
                 entry.add(item, topics)
                 if raw not in entry.raw:
                     entry.raw.append(raw)
-    ctx = _Context(len(albums), overall, city_names, places.CityPoints(stats["city"], city_names, store), city_states)
+    ctx = _Context(len(albums), overall, city_names, places.CityPoints(stats["city"], city_names, store), city_states,
+                   {**DEFAULT_LIMITS, **(limits or {})})
 
     result: Dict[str, List[Dict[str, Any]]] = {}
     for topic_type in types:

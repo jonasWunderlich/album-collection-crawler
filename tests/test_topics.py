@@ -184,7 +184,7 @@ def test_build_topics(tmp_path, sources):
     assert la["raw"] == ["Los Angeles, CA", "Los Angeles"] and la["albums"] == 2 and la["state"] == "CA"
 
     uk = next(c for c in topics["country"] if c["code"] == "UK")
-    assert uk["iso"] == "GB" and uk["flag"] == "🇬🇧" and uk["cities"] == [{"name": "Manchester", "key": "Manchester, UK", "lat": 53.48, "lon": -2.24, "albums": 3, "share": 1.0}]
+    assert uk["iso"] == "GB" and uk["flag"] == "🇬🇧" and uk["cities"] == [{"name": "Manchester", "key": "Manchester, UK", "country": "UK", "lat": 53.48, "lon": -2.24, "albums": 3, "share": 1.0}]
     assert uk["bounds"] == [[50.0, -8.2], [58.6, 1.8]] and uk["boundsSource"] == "naturalEarth"  # ohne die Falklandinseln
     assert len(uk["outline"]["coordinates"]) == 3  # der Umriss ist vollständig
 
@@ -201,6 +201,16 @@ def test_build_topics(tmp_path, sources):
 
     rock = next(g for g in topics["genre"] if g["name"] == "Rock")
     assert rock["albums"] == 5 and rock["styles"][0]["name"] == "Post-Punk" and "relatedStyles" not in rock
+    assert "typicalStyles" in rock and rock["cities"][0]["country"] == "UK"
+    assert len(rock["topArtists"]) == 5  # Genres bekommen längere Listen als Styles, Länder und Städte
+
+    from musiccrawler.export.topic_stats import ListLimits, limits_from_config
+    short = build_topics(ALBUMS, EntityStore(tmp_path), types=("genre", "style"),
+                         limits={"genre": ListLimits(max_styles=1, max_artists=2, max_cities=1)})
+    short_rock = next(g for g in short["genre"] if g["name"] == "Rock")
+    assert len(short_rock["styles"]) == 1 and len(short_rock["topArtists"]) == 2 and len(short_rock["cities"]) == 1
+    limits = limits_from_config({"genre": {"max_styles": 0}, "style": {"max_artists": 3}})
+    assert limits["genre"].max_styles == 0 and limits["genre"].max_artists == 50 and limits["style"].max_artists == 3
 
 
 def test_build_world(tmp_path, sources):

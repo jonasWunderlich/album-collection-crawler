@@ -1,7 +1,7 @@
 """
 Orte für Karten im Frontend: Städte mit Koordinaten und Gewichtung, Konzertorte, Szene, Kartenausschnitte.
 
-    country.cities   alle Städte des Landes: {"name", "key" (= cities.json key, für den Link), "lat", "lon", "albums", "share"}
+    country.cities   alle Städte des Landes: {"name", "key" (= cities.json key, für den Link), "country", "lat", "lon", "albums", "share"}
     country.bounds   Kartenausschnitt [[süd, west], [nord, ost]]: das Kerngebiet des Landes (Natural Earth),
                      ohne Daten dazu der Ausschnitt um die Städte
     country.outline  Umriss als GeoJSON-MultiPolygon ([länge, breite]) zum Einfärben, oder null
@@ -36,21 +36,23 @@ class CityPoints:
         self._points: Dict[str, Dict[str, Any]] = {}
         for key in keys:
             wd = (store.load("city", key) if key in index else {}).get("wikidata") or {}
-            self._points[key] = {"name": city_names.get(key, key), "key": key, "lat": wd.get("lat"), "lon": wd.get("lon")}
+            self._points[key] = {"name": city_names.get(key, key), "key": key, "country": city_parts(key)[1],
+                                 "lat": wd.get("lat"), "lon": wd.get("lon")}
 
     @staticmethod
     def _unknown(key: str) -> Dict[str, Any]:
-        return {"name": city_parts(key)[0], "key": key, "lat": None, "lon": None}
+        name, country = city_parts(key)
+        return {"name": name, "key": key, "country": country, "lat": None, "lon": None}
 
     def point(self, key: str) -> Dict[str, Any]:
         return dict(self._points.get(key) or self._unknown(key))
 
     def weighted(self, counter: Counter, total: int, limit: Optional[int] = TOP) -> List[Dict[str, Any]]:
-        """Städte mit Gewichtung: [{"name", "key", "lat", "lon", "albums", "share"}]"""
+        """Städte mit Gewichtung: [{"name", "key", "country", "lat", "lon", "albums", "share"}]; limit 0 oder None: alle."""
         if not total:
             return []
         return [{**(self._points.get(key) or self._unknown(key)), "albums": n, "share": round(n / total, 3)}
-                for key, n in counter.most_common(limit)]
+                for key, n in counter.most_common(limit or None)]
 
 
 def collection_cities(albums: List[Dict[str, Any]], store: EntityStore) -> CityPoints:
