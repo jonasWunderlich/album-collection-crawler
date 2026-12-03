@@ -31,6 +31,7 @@ def test_collect_topics_merges_city_spellings():
     refs = {(r.type, r.name): r for r in collect_topics(ALBUMS)}
     la = refs[("city", "Los Angeles, US")]
     assert la.raw == ["Los Angeles, CA", "Los Angeles"] and la.country == "US" and len(la.albums) == 2
+    assert la.state == "CA"
     assert len(refs[("style", "Post-Punk")].albums) == 3
     assert ("country", "UK") in refs and ("genre", "Electronic") in refs
     assert [r.name for r in collect_topics(ALBUMS, ["city"], ["Manchester"])] == ["Manchester, UK"]
@@ -180,7 +181,7 @@ def test_build_topics(tmp_path, sources):
     assert manchester["decades"] == {"1980s": 2, "1990s": 1} and manchester["popularity"] == 70
 
     la = next(c for c in topics["city"] if c["name"] == "Los Angeles")
-    assert la["raw"] == ["Los Angeles, CA", "Los Angeles"] and la["albums"] == 2
+    assert la["raw"] == ["Los Angeles, CA", "Los Angeles"] and la["albums"] == 2 and la["state"] == "CA"
 
     uk = next(c for c in topics["country"] if c["code"] == "UK")
     assert uk["iso"] == "GB" and uk["flag"] == "🇬🇧" and uk["cities"] == [{"name": "Manchester", "key": "Manchester, UK", "lat": 53.48, "lon": -2.24, "albums": 3, "share": 1.0}]
