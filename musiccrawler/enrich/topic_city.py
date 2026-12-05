@@ -7,7 +7,10 @@ meint Sydney in Australien und nicht Sydney in Nova Scotia. Das Land ist deshalb
 
     choose(name, country_qid, state)
                                 bester Treffer der Wikidata-Suche:
-                                  - Name oder Alias passt genau, Koordinaten vorhanden
+                                  - nur Orte auf der Erde (keine Krater auf Mars oder Mond, wikidata.on_earth)
+                                    mit Erd-Koordinaten (globe Q2)
+                                  - Name oder Alias passt genau (auch in anderen Sprachen: "Lisboa" ist Lissabon;
+                                    zählt, wenn die Suche den Ort über genau diesen Namen gefunden hat)
                                   - steht ein state dabei ("Portland, ME", "London, Greater London"), gewinnen
                                     Orte, deren Beschreibung ihn nennt ("city in Cumberland County, Maine, ...");
                                     nennt ihn keine, entscheidet wie sonst die Bekanntheit
@@ -16,7 +19,8 @@ meint Sydney in Australien und nicht Sydney in Nova Scotia. Das Land ist deshalb
 
 RESOLVER_VERSION steht in entity.json -> wikidata.resolver. Städte, die eine ältere Version per Suche
 zugeordnet hat, werden einmal neu zugeordnet (topic.py, recheck). Ebenso Städte, deren Bundesstaat
-(wikidata.stateHint) noch nicht bei der Zuordnung berücksichtigt wurde.
+(wikidata.stateHint) noch nicht bei der Zuordnung berücksichtigt wurde. Version 3: Orte außerhalb der Erde
+ausgeschlossen; findet die neue Logik keinen Ort, wird die alte (falsche) Zuordnung trotzdem verworfen.
 """
 
 import re
@@ -25,7 +29,7 @@ from typing import Any, Dict, List, Tuple
 from ..core.cities import REGIONS, region_name
 from ..sources import wikidata
 
-RESOLVER_VERSION = 2
+RESOLVER_VERSION = 3
 COUNTRY_BONUS = 2.0
 SEARCH_LIMIT = 10
 LANGUAGES = ("en", "de")
@@ -62,23 +66,27 @@ def in_state(entity: Dict[str, Any], state: str) -> bool:
     return False
 
 
-def candidates(name: str) -> List[str]:
-    """QIDs aus der Wikidata-Suche (en, de), ohne Doppelte, in Suchreihenfolge."""
-    ids: List[str] = []
+def candidates(name: str) -> Dict[str, List[str]]:
+    """{QID: [Namen, über die die Suche ihn gefunden hat]} aus der Wikidata-Suche (en, de), in Suchreihenfolge."""
+    found: Dict[str, List[str]] = {}
     for lang in LANGUAGES:
-        ids += [c["id"] for c in wikidata.search(name, lang=lang, limit=SEARCH_LIMIT)]
-    return list(dict.fromkeys(ids))
+        for hit in wikidata.search(name, lang=lang, limit=SEARCH_LIMIT):
+            found.setdefault(hit["id"], []).extend(_norm(hit.get(key, "")) for key in ("label", "match") if hit.get(key))
+    return found
 
 
 def choose(name: str, country_qid: str = "", state: str = "") -> Tuple[str, str]:
     """(QID, "search") des bekanntesten passenden Orts, ("", "") wenn keiner passt."""
-    ids = candidates(name)
+    found = candidates(name)
+    ids = list(found)
     entities = wikidata.fetch_entities(ids, props="claims|labels|aliases|descriptions|sitelinks") if ids else {}
     wanted = _norm(name)
     best, best_score = "", (False, 0.0)
     for qid in ids:  # bei Gleichstand gewinnt der frühere Suchtreffer
         entity = entities.get(qid) or {}
-        if not wikidata.coordinates(entity) or wanted not in _names(entity):
+        if not wikidata.coordinates(entity):  # auch: nicht auf der Erde
+            continue
+        if wanted not in _names(entity) and wanted not in found[qid]:
             continue
         value = (in_state(entity, state), score(entity, country_qid))  # der Bundesstaat schlägt die Bekanntheit
         if value > best_score:

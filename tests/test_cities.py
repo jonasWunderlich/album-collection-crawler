@@ -96,3 +96,56 @@ def test_queries_get_city_and_state_separately(monkeypatch, tmp_path):
     monkeypatch.setattr(enricher, "_country_qid", lambda code: "")
     enricher._resolve_city(ref)
     assert calls == [("London", "Greater London")]
+
+
+MARS = "http://www.wikidata.org/entity/Q111"
+
+
+def _lisboa_fixtures():
+    """Marskrater Lisboa (Label 'Lisboa', Mars-Koordinate) und Lissabon (en/de-Labels ohne 'Lisboa')."""
+    crater = {"id": "Q3241578", "labels": {"en": {"value": "Lisboa"}}, "sitelinks": {f"w{i}": {} for i in range(8)},
+              "descriptions": {"en": {"value": "crater on Mars"}},
+              "claims": {"P376": [{"mainsnak": {"datavalue": {"value": {"id": "Q111"}}}}],
+                         "P625": [{"mainsnak": {"datavalue": {"value": {"latitude": -71.2, "longitude": -147.7, "globe": MARS}}}}]}}
+    lisbon = {"id": "Q597", "labels": {"en": {"value": "Lisbon"}, "de": {"value": "Lissabon"}},
+              "sitelinks": {f"w{i}": {} for i in range(250)},
+              "claims": {"P625": [{"mainsnak": {"datavalue": {"value": {
+                  "latitude": 38.7167, "longitude": -9.1333, "globe": "http://www.wikidata.org/entity/Q2"}}}}]}}
+    hits = [{"id": "Q3241578", "label": "Lisboa", "match": "Lisboa"}, {"id": "Q597", "label": "Lisbon", "match": "Lisboa"}]
+    return {"Q3241578": crater, "Q597": lisbon}, hits
+
+
+def test_coordinates_only_on_earth():
+    entities, _ = _lisboa_fixtures()
+    assert topic_city.wikidata.coordinates(entities["Q3241578"]) is None
+    assert topic_city.wikidata.coordinates(entities["Q597"]) == (38.7167, -9.1333)
+    no_globe = {"claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 1.0, "longitude": 2.0}}}}]}}
+    assert topic_city.wikidata.coordinates(no_globe) == (1.0, 2.0)  # ohne globe-Angabe: Erde
+    mars_globe_only = {"claims": {"P625": [{"mainsnak": {"datavalue": {"value": {"latitude": 1.0, "longitude": 2.0, "globe": MARS}}}}]}}
+    assert topic_city.wikidata.coordinates(mars_globe_only) is None
+
+
+def test_choose_lisboa_is_lisbon_not_mars_crater(monkeypatch):
+    entities, hits = _lisboa_fixtures()
+    monkeypatch.setattr(topic_city.wikidata, "search", lambda name, lang="en", limit=10: hits)
+    monkeypatch.setattr(topic_city.wikidata, "fetch_entities", lambda ids, props="": entities)
+    assert topic_city.choose("Lisboa") == ("Q597", "search")
+    # nur der Krater gefunden: lieber gar keine Stadt als eine auf dem Mars
+    monkeypatch.setattr(topic_city.wikidata, "search", lambda name, lang="en", limit=10: hits[:1])
+    assert topic_city.choose("Lisboa") == ("", "")
+
+
+def test_recheck_drops_mars_crater(monkeypatch, tmp_path):
+    from musiccrawler.core.entities import EntityStore
+    from musiccrawler.enrich.topic import TopicEnricher, TopicSettings
+
+    ref = collect_topics([{"country": "PT", "city": "Lisboa", "log_key": "a"}], types=["city"])[0]
+    enricher = TopicEnricher(TopicSettings.from_config({}), EntityStore(tmp_path), overrides={})
+    monkeypatch.setattr(enricher, "_country_qid", lambda code: "")
+    old = {"ids": {"wikidata": "Q3241578"}, "status": {"wikidata": "ok"}, "area": {"x": 1},
+           "wikidata": {"matched_by": "search", "resolver": 2, "lat": -71.2, "lon": -147.7}}
+    for found in ("Q597", ""):
+        data = {k: (dict(v) if isinstance(v, dict) else v) for k, v in old.items()}
+        monkeypatch.setattr(topic_city, "choose", lambda name, country_qid="", state="", q=found: (q, "search" if q else ""))
+        assert topic_city.needs_recheck(data) and enricher._recheck_city(ref, data)
+        assert "wikidata" not in data and "area" not in data and not data["ids"].get("wikidata") and data["status"] == {}
