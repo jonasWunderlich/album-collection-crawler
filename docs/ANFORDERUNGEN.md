@@ -36,7 +36,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Vorschau (Farben und Grobform, kann Transparenz) und blendet weich auf das echte Cover über. Gerechnet wird aus den
   lokalen Dateien (`export/thumb/…webp`, sonst Original), also ohne zusätzliche Anfragen an Quellen. Die Hashes liegen
   im Cache `export/thumbhash-cache.json` und werden nur neu gerechnet, wenn sich die Cover-Datei ändert.
-  (`musiccrawler/covers/thumbhash.py`, `musiccrawler/export/thumb_hashes.py`)
+  (`musiccrawler/covers/thumbhash.py`, `musiccrawler/export/thumb_hashes.py`, #44)
 - **Datumsfelder:** `firstReleaseDate`, `releaseDate` und `releaseDateSource`, alle in camelCase.
   `releaseDate` liegt nie nach `firstReleaseDate`. (#5, #7, #9)
 - **Popularität:** `popularity` (0–100) gibt den Rang innerhalb der Bibliothek an. Sie wird aus Discogs have/want
