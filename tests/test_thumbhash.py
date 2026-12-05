@@ -77,7 +77,7 @@ def test_library_gets_thumb_hash_from_local_cover_and_cache(tmp_path, monkeypatc
               {"urlCover": "cover/1990/none--y.webp"}, {}]
 
     counts = add_thumb_hashes(albums, settings)
-    assert counts == {"albums": 2, "computed": 2, "cached": 0, "missing": 2, "failed": 0}
+    assert counts == {"albums": 2, "computed": 2, "cached": 0, "missing": 2, "failed": 0, "skipped": 0}
     assert albums[0]["thumbHash"] and albums[1]["thumbHash"] and "thumbHash" not in albums[2]
 
     # zweiter Lauf: nichts neu rechnen
@@ -86,3 +86,16 @@ def test_library_gets_thumb_hash_from_local_cover_and_cache(tmp_path, monkeypatc
     again = [{"urlCover": "cover/1979/germs--gi.webp"}, {"urlCover": "cover/1981/wire--x.webp"}]
     assert add_thumb_hashes(again, settings)["cached"] == 2
     assert again[0]["thumbHash"] == albums[0]["thumbHash"]
+
+
+def test_new_hashes_in_one_process_with_broken_file(tmp_path):
+    settings = ThumbHashSettings(cache_file=str(tmp_path / "cache.json"), thumbs_dir=str(tmp_path / "thumb"),
+                                 originals_dir=str(tmp_path / "org"), workers=1)
+    (tmp_path / "thumb" / "2000").mkdir(parents=True)
+    Image.new("RGB", (50, 80), (10, 10, 10)).save(tmp_path / "thumb" / "2000" / "a--b.webp", "WEBP")
+    (tmp_path / "thumb" / "2000" / "c--d.webp").write_bytes(b"kein Bild")
+    albums = [{"urlCover": "cover/2000/a--b.webp"}, {"urlCover": "cover/2000/a--b.webp"}, {"urlCover": "cover/2000/c--d.webp"}]
+
+    counts = add_thumb_hashes(albums, settings)
+    assert (counts["computed"], counts["albums"], counts["failed"], counts["skipped"]) == (1, 2, 1, 0)
+    assert albums[0]["thumbHash"] == albums[1]["thumbHash"] and "thumbHash" not in albums[2]

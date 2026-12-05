@@ -96,6 +96,7 @@ def parse_args() -> argparse.Namespace:
                         help="Vorhandene KI-Texte neu schreiben (kostet Geld): ohne Angabe alle, sonst z. B. 1979 1980s")
     parser.add_argument("--max-period-texts", type=int, default=None, help="Höchstens so viele neue KI-Texte (statt export.periods.texts.max_per_run)")
     parser.add_argument("--no-thumb-hash", action="store_true", help="Kein thumbHash (unscharfe Cover-Vorschau) in library.json")
+    parser.add_argument("--thumb-hash-workers", type=int, default=None, help="Prozesse für neue ThumbHashes (0 = alle Kerne, statt export.thumb_hash.workers)")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -132,10 +133,15 @@ def main() -> None:
     log.info("-> %d Alben mit popularity (0-100), %d ohne Daten (null).", rated, len(albums) - rated)
 
     thumb_settings = ThumbHashSettings.from_config(cfg.get("thumb_hash"))
+    if args.thumb_hash_workers is not None:
+        thumb_settings.workers = args.thumb_hash_workers
     if thumb_settings.enabled and not args.no_thumb_hash:
         result = add_thumb_hashes(albums, thumb_settings)
         log.info("-> %d Alben mit thumbHash (%d neu berechnet, %d aus dem Cache), %d ohne lokales Cover, %d Fehler.",
                  result["albums"], result["computed"], result["cached"], result["missing"], result["failed"])
+        if result["skipped"]:
+            log.info("   %d Cover übersprungen; sie werden beim nächsten Export berechnet.", result["skipped"])
+        cancel.reset()  # die folgenden Schritte sollen nicht als abgebrochen gelten
 
     texts_cfg = cfg.get("album_texts", {})
     if texts_cfg.get("enabled", True) and not args.no_texts:

@@ -35,7 +35,9 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   [ThumbHash](https://evanw.github.io/thumbhash/) (Base64, ca. 25 Byte). Das Frontend malt daraus sofort eine unscharfe
   Vorschau (Farben und Grobform, kann Transparenz) und blendet weich auf das echte Cover über. Gerechnet wird aus den
   lokalen Dateien (`export/thumb/…webp`, sonst Original), also ohne zusätzliche Anfragen an Quellen. Die Hashes liegen
-  im Cache `export/thumbhash-cache.json` und werden nur neu gerechnet, wenn sich die Cover-Datei ändert.
+  im Cache `export/thumbhash-cache.json` und werden nur neu gerechnet, wenn sich die Cover-Datei ändert. Neue
+  Hashes laufen als Phase mit Fortschrittsbalken und Restzeit auf allen CPU-Kernen (`export.thumb_hash.workers`),
+  der Cache wird alle 500 Hashes zwischengespeichert; `s`/`q` brechen ab, der Rest folgt beim nächsten Export.
   (`musiccrawler/covers/thumbhash.py`, `musiccrawler/export/thumb_hashes.py`, #44)
 - **Datumsfelder:** `firstReleaseDate`, `releaseDate` und `releaseDateSource`, alle in camelCase.
   `releaseDate` liegt nie nach `firstReleaseDate`. (#5, #7, #9)
