@@ -299,7 +299,7 @@ def test_old_city_match_is_redone_once(tmp_path, places, monkeypatch):
     ref = next(r for r in collect_topics([{"country": "CA", "city": "Sydney", "log_key": "a"}], ["city"]))
     assert enricher.enrich(ref)
     city = store.load("city", "Sydney, CA")
-    assert city["ids"]["wikidata"] == "Q3130" and city["wikidata"]["resolver"] == 2 and "venues" not in city
+    assert city["ids"]["wikidata"] == "Q3130" and city["wikidata"]["resolver"] == places.RESOLVER_VERSION and "venues" not in city
     assert not enricher.enrich(ref)  # nur einmal
 
 

@@ -119,12 +119,17 @@ SPARQL_RETRY = RetryPolicy(
 
 
 def search(name: str, lang: str = "en", limit: int = 7) -> List[Dict[str, str]]:
-    """Kandidaten für einen Namen: [{'id': 'Q...', 'label': ..., 'description': ...}]"""
+    """
+    Kandidaten für einen Namen: [{'id': 'Q...', 'label': ..., 'description': ..., 'match': ...}]
+    'match' ist der Name, über den die Suche den Eintrag gefunden hat (Label oder Alias, auch in anderen
+    Sprachen als lang, z. B. 'Lisboa' für Lissabon).
+    """
     params = urllib.parse.urlencode(
         {"action": "wbsearchentities", "search": name, "language": lang, "uselang": lang, "type": "item", "limit": limit, "format": "json"}
     )
     return [
-        {"id": r.get("id", ""), "label": r.get("label", ""), "description": r.get("description", "")}
+        {"id": r.get("id", ""), "label": r.get("label", ""), "description": r.get("description", ""),
+         "match": (r.get("match") or {}).get("text", "")}
         for r in fetch_json(f"{API}?{params}", timeout=10).get("search", [])
         if r.get("id")
     ]
@@ -165,11 +170,28 @@ def claim_value(entity: Dict[str, Any], prop: str) -> str:
     return values[0] if values else ""
 
 
+EARTH = "Q2"
+
+
+def on_earth(entity: Dict[str, Any]) -> bool:
+    """Liegt der Eintrag auf der Erde? Nein bei 'befindet sich auf Himmelskörper' (P376) Mars, Mond, ...
+    (z. B. der Marskrater Lisboa statt Lissabon)."""
+    bodies = claim_ids(entity, "P376")
+    return not bodies or EARTH in bodies
+
+
+def _globe(value: Dict[str, Any]) -> str:
+    """QID des Himmelskörpers einer Koordinate; fehlt die Angabe, ist die Erde gemeint."""
+    return qid(str(value.get("globe") or "")) or EARTH
+
+
 def coordinates(entity: Dict[str, Any]) -> Optional[Tuple[float, float]]:
-    """(Breite, Länge) aus P625."""
+    """(Breite, Länge) aus P625, nur Koordinaten auf der Erde (globe Q2), nie Mars- oder Mondkoordinaten."""
+    if not on_earth(entity):
+        return None
     for claim in entity.get("claims", {}).get("P625", []):
         value = ((claim.get("mainsnak") or {}).get("datavalue") or {}).get("value")
-        if isinstance(value, dict) and "latitude" in value:
+        if isinstance(value, dict) and "latitude" in value and _globe(value) == EARTH:
             return round(float(value["latitude"]), 4), round(float(value["longitude"]), 4)
     return None
 

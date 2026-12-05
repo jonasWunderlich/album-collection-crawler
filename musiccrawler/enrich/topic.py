@@ -290,7 +290,7 @@ class TopicEnricher:
             log.warning("  ✗ Stadt %s nicht neu geprüft: %s", ref.name, exc)
             return False
         old = data["ids"].get("wikidata", "")
-        if qid and qid != old:
+        if qid != old:  # auch wenn keiner mehr passt: die alte Zuordnung war falsch (z. B. Marskrater)
             log.info("  → %s war %s, ist jetzt %s: alle Schritte laufen neu", ref.name, old, qid)
             topic_city.reset(data)
         else:
