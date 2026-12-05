@@ -5,20 +5,25 @@ Gerechnet wird aus den lokalen Cover-Dateien (kein Netzwerk): zuerst das Thumbna
 export/thumb/<jahr>/<name>.webp, sonst das Original album_covers/org/<jahr>/<name>.jpg.
 Die Hashes liegen in einem Cache (Standard: export/thumbhash-cache.json, außerhalb des Quarkus-Ordners)
 und werden nur neu gerechnet, wenn sich die Cover-Datei geändert hat (Größe oder Änderungszeit).
+Neue Hashes werden auf alle CPU-Kerne verteilt (export.thumb_hash.workers, 0 = alle), mit Fortschrittsbalken.
 """
 
 import json
 import logging
+import os
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
+from ..core.run_control import Phase
 from ..covers.paths import IMAGE_EXTENSIONS, ORIGINALS_DIR, THUMBS_DIR
 from ..covers.thumbhash import image_thumb_hash
 
 log = logging.getLogger(__name__)
 
 DEFAULT_CACHE_FILE = "export/thumbhash-cache.json"
+SAVE_EVERY = 500  # Cache zwischendurch speichern (alle so viele neu gerechneten Hashes)
 
 
 @dataclass
@@ -27,6 +32,7 @@ class ThumbHashSettings:
     cache_file: str = DEFAULT_CACHE_FILE
     thumbs_dir: str = str(THUMBS_DIR)
     originals_dir: str = str(ORIGINALS_DIR)
+    workers: int = 0  # Prozesse für die Berechnung, 0 = alle CPU-Kerne
 
     @classmethod
     def from_config(cls, cfg: Optional[Dict[str, Any]]) -> "ThumbHashSettings":
@@ -89,31 +95,72 @@ def find_cover_file(key: str, settings: ThumbHashSettings) -> Optional[Path]:
     return None
 
 
-def add_thumb_hashes(albums: List[Dict[str, Any]], settings: ThumbHashSettings) -> Dict[str, int]:
-    """Setzt thumbHash (Base64) bei allen Alben mit lokalem Cover. Gibt Zähler für die Ausgabe zurück."""
-    counts = {"albums": 0, "computed": 0, "cached": 0, "missing": 0, "failed": 0}
-    cache = ThumbHashCache(Path(settings.cache_file))
+def _compute(path: str) -> Tuple[str, str]:
+    """Im Worker-Prozess: (thumbHash, "") oder ("", Fehlermeldung)."""
     try:
-        for item in albums:
-            key = _cover_key(str(item.get("urlCover") or ""))
-            file = find_cover_file(key, settings) if key else None
-            if not file:
-                counts["missing"] += 1
-                continue
-            value = cache.get(key, file)
-            if value:
-                counts["cached"] += 1
-            else:
-                try:
-                    value = image_thumb_hash(file)
-                except Exception as exc:
-                    log.info("  ThumbHash nicht berechnet (%s): %s", file, exc)
-                    counts["failed"] += 1
-                    continue
-                cache.put(key, file, value)
-                counts["computed"] += 1
+        return image_thumb_hash(Path(path)), ""
+    except Exception as exc:  # ein kaputtes Bild soll die anderen nicht aufhalten
+        return "", str(exc) or type(exc).__name__
+
+
+def _worker_count(settings: ThumbHashSettings) -> int:
+    return max(1, int(settings.workers or 0) or os.cpu_count() or 1)
+
+
+def add_thumb_hashes(albums: List[Dict[str, Any]], settings: ThumbHashSettings) -> Dict[str, int]:
+    """
+    Setzt thumbHash (Base64) bei allen Alben mit lokalem Cover. Gibt Zähler für die Ausgabe zurück.
+
+    Erst kommt alles aus dem Cache, der Rest wird als Phase mit Fortschrittsbalken in mehreren Prozessen
+    gerechnet (s überspringt, q beendet: bis dahin Gerechnetes bleibt im Cache). Der Cache wird
+    zwischendurch gespeichert, ein Abbruch kostet also höchstens die letzten SAVE_EVERY Hashes.
+    """
+    counts = {"albums": 0, "computed": 0, "cached": 0, "missing": 0, "failed": 0, "skipped": 0}
+    cache = ThumbHashCache(Path(settings.cache_file))
+    todo: Dict[str, Tuple[Path, List[Dict[str, Any]]]] = {}  # gleiches Cover bei mehreren Alben nur einmal rechnen
+    for item in albums:
+        key = _cover_key(str(item.get("urlCover") or ""))
+        file = find_cover_file(key, settings) if key else None
+        if not file:
+            counts["missing"] += 1
+            continue
+        value = cache.get(key, file)
+        if value:
             item["thumbHash"] = value
+            counts["cached"] += 1
             counts["albums"] += 1
-    finally:
-        cache.save()  # auch bei Abbruch: bereits gerechnete Hashes behalten
+        else:
+            todo.setdefault(key, (file, []))[1].append(item)
+    if not todo:
+        return counts
+
+    workers = min(_worker_count(settings), len(todo))
+    keys = list(todo)
+    with Phase("ThumbHashes berechnen", total=len(keys), progress_seconds=10) as phase:
+        log.info("   %d Cover ohne ThumbHash im Cache, gerechnet wird mit %d Prozessen.", len(keys), workers)
+        executor = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
+        try:
+            paths = [str(todo[key][0]) for key in keys]
+            results = executor.map(_compute, paths, chunksize=16) if executor else map(_compute, paths)
+            for key, (value, error) in zip(keys, results):
+                file, items = todo[key]
+                phase.step(key)
+                if error:
+                    log.info("  ThumbHash nicht berechnet (%s): %s", file, error)
+                    counts["failed"] += 1
+                else:
+                    cache.put(key, file, value)
+                    counts["computed"] += 1
+                    for item in items:
+                        item["thumbHash"] = value
+                        counts["albums"] += 1
+                    if counts["computed"] % SAVE_EVERY == 0:
+                        cache.save()
+                if phase.stopped:
+                    break
+        finally:
+            if executor:
+                executor.shutdown(wait=True, cancel_futures=True)
+            cache.save()  # auch bei Abbruch: bereits gerechnete Hashes behalten
+    counts["skipped"] = len(keys) - counts["computed"] - counts["failed"]
     return counts

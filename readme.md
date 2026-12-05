@@ -1006,7 +1006,9 @@ Albums without Discogs and MusicBrainz data get `null`. Discogs numbers are for 
 turns it into a blurred preview right away (`thumbHashToDataURL` from the npm package `thumbhash`) and fades to the
 real cover once it has loaded. It is computed from the local cover files (`export/thumb/<year>/<name>.webp`, else
 `album_covers/org/...`), so no extra requests. Hashes are cached in `export/thumbhash-cache.json`
-(`export.thumb_hash.cache_file`) and only recomputed when the cover file changes. Albums without a local cover have
+(`export.thumb_hash.cache_file`, saved every 500 new hashes) and only recomputed when the cover file changes.
+New hashes run as a phase with a progress bar (`s` skips, `q` stops; skipped covers follow in the next export) on all
+CPU cores (`export.thumb_hash.workers` or `--thumb-hash-workers N`, 0 = all), about 15 ms per cover and core. Albums without a local cover have
 no `thumbHash`. Turn off with `--no-thumb-hash` or `export.thumb_hash.enabled: false`.
 
 `albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:

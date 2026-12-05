@@ -9,7 +9,7 @@ npm-Paket `thumbhash`: thumbHashToDataURL(Uint8Array aus Base64).
 import base64
 import math
 from pathlib import Path
-from typing import List, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 MAX_SIZE = 100  # ThumbHash rechnet auf höchstens 100x100 Pixeln
 
@@ -21,19 +21,19 @@ def _round(value: float) -> int:
 
 def _encode_channel(channel: Sequence[float], w: int, h: int, nx: int, ny: int) -> Tuple[float, List[float], float]:
     """DCT eines Kanals: konstanter Anteil (dc), normierte Wechselanteile (ac) und deren Skalierung."""
+    # getrennt gerechnet: erst pro Spalte cx die Zeilensummen, dann über y; gleiche Koeffizienten
+    # und Reihenfolge wie die Referenz, aber ein Vielfaches schneller in reinem Python
+    rows = [channel[y * w:(y + 1) * w] for y in range(h)]
+    row_sums: Dict[int, List[float]] = {}
     dc, ac, scale = 0.0, [], 0.0
     for cy in range(ny):
         fy = [math.cos(math.pi / h * cy * (y + 0.5)) for y in range(h)]
         cx = 0
         while cx * ny < nx * (ny - cy):
-            fx = [math.cos(math.pi / w * cx * (x + 0.5)) for x in range(w)]
-            f = 0.0
-            for y in range(h):
-                row = y * w
-                fyy = fy[y]
-                for x in range(w):
-                    f += channel[row + x] * fx[x] * fyy
-            f /= w * h
+            if cx not in row_sums:
+                fx = [math.cos(math.pi / w * cx * (x + 0.5)) for x in range(w)]
+                row_sums[cx] = [sum(v * c for v, c in zip(row, fx)) for row in rows]
+            f = sum(r * c for r, c in zip(row_sums[cx], fy)) / (w * h)
             if cx or cy:
                 ac.append(f)
                 scale = max(scale, abs(f))
