@@ -989,7 +989,8 @@ Each album in library.json gets:
         "releaseDate": "1979-10",
         "releaseDateSource": "musicbrainz",
         "urlTexts": "album-texts/1979/g/germs--gi.json",
-        "popularity": 93
+        "popularity": 93,
+        "thumbHash": "XekJNxq4h4iAd3h7d3iIiIh3iAu4R4AE"
     },
 
 `releaseDate` is the most precise date that matches the album's `releaseYear`: MusicBrainz `first-release-date`
@@ -1000,6 +1001,13 @@ It is never later than `firstReleaseDate`: if the chosen date is after the first
 data already crawled: Discogs have + want and rating votes, MusicBrainz rating votes (all `log10(1 + x)`), a Wikipedia
 article (+ languages) and the number of reviews (see `musiccrawler/export/popularity.py` for the weights).
 Albums without Discogs and MusicBrainz data get `null`. Discogs numbers are for the specific release, not the master.
+
+`thumbHash` is a [ThumbHash](https://evanw.github.io/thumbhash/) of the cover (Base64, about 25 bytes): the frontend
+turns it into a blurred preview right away (`thumbHashToDataURL` from the npm package `thumbhash`) and fades to the
+real cover once it has loaded. It is computed from the local cover files (`export/thumb/<year>/<name>.webp`, else
+`album_covers/org/...`), so no extra requests. Hashes are cached in `export/thumbhash-cache.json`
+(`export.thumb_hash.cache_file`) and only recomputed when the cover file changes. Albums without a local cover have
+no `thumbHash`. Turn off with `--no-thumb-hash` or `export.thumb_hash.enabled: false`.
 
 `albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
 

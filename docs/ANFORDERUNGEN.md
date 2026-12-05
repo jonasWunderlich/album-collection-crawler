@@ -31,6 +31,12 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Schlüssel und damit KI-Texte bleiben unverändert. Beim Zuordnen gewinnt ein Ort, dessen Beschreibung den state
   nennt (Portland, ME statt Portland, OR); nennt ihn keiner, entscheidet die Bekanntheit. Schon zugeordnete Städte
   mit Zusatz werden einmal neu geprüft. (#29)
+- **Cover-Vorschau (`thumbHash`):** Jedes Album mit lokalem Cover bekommt in library.json einen
+  [ThumbHash](https://evanw.github.io/thumbhash/) (Base64, ca. 25 Byte). Das Frontend malt daraus sofort eine unscharfe
+  Vorschau (Farben und Grobform, kann Transparenz) und blendet weich auf das echte Cover über. Gerechnet wird aus den
+  lokalen Dateien (`export/thumb/…webp`, sonst Original), also ohne zusätzliche Anfragen an Quellen. Die Hashes liegen
+  im Cache `export/thumbhash-cache.json` und werden nur neu gerechnet, wenn sich die Cover-Datei ändert.
+  (`musiccrawler/covers/thumbhash.py`, `musiccrawler/export/thumb_hashes.py`)
 - **Datumsfelder:** `firstReleaseDate`, `releaseDate` und `releaseDateSource`, alle in camelCase.
   `releaseDate` liegt nie nach `firstReleaseDate`. (#5, #7, #9)
 - **Popularität:** `popularity` (0–100) gibt den Rang innerhalb der Bibliothek an. Sie wird aus Discogs have/want

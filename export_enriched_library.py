@@ -4,7 +4,7 @@ export_enriched_library.py - Export für die Quarkus-App.
 
 Schreibt in den Ordner config.json -> export.resources_dir:
 
-    library.json         alle nicht versteckten Alben mit urlCover, Links aus den Logs und urlTexts;
+    library.json         alle nicht versteckten Alben mit urlCover, thumbHash, Links aus den Logs und urlTexts;
                          genre enthält nur die 15 Discogs-Hauptgenres, alles andere wandert nach style;
                          city ohne Kürzel ("Chicago, IL" -> city "Chicago", state "IL")
     releaseYears.json    alle Jahre und Jahrzehnte
@@ -25,6 +25,8 @@ Nicht in das Quarkus-Projekt, sondern in eigene Ordner (relativ zum Crawler-Ordn
                          -> config.json -> export.album_texts.out_dir (Standard: export/album-texts)
     period-texts/...     Cache der KI-Texte zu Jahren/Jahrzehnten; vorhandene Texte nur mit --refresh-period-texts neu
                          -> config.json -> export.periods.texts.cache_dir (Standard: export/period-texts)
+    thumbhash-cache.json ThumbHashes der Cover, nur neu gerechnet, wenn sich die Cover-Datei ändert
+                         -> config.json -> export.thumb_hash.cache_file (Standard: export/thumbhash-cache.json)
     entities/...         Künstler und Labels: index.json pro Attribut + eine Datei pro Eintrag, Bilder
                          -> config.json -> export.entities.out_dir (Standard: export/entities)
 
@@ -63,6 +65,7 @@ from musiccrawler.sources.claude import ClaudeSettings, ClaudeWriter
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
 from musiccrawler.export.files import write_json
+from musiccrawler.export.thumb_hashes import ThumbHashSettings, add_thumb_hashes
 from musiccrawler.export.library import enrich_library, load_crawled_year_data, visible_albums, years_and_decades
 
 log = logging.getLogger("export")
@@ -92,6 +95,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--refresh-period-texts", nargs="*", metavar="ZEITRAUM", default=None,
                         help="Vorhandene KI-Texte neu schreiben (kostet Geld): ohne Angabe alle, sonst z. B. 1979 1980s")
     parser.add_argument("--max-period-texts", type=int, default=None, help="Höchstens so viele neue KI-Texte (statt export.periods.texts.max_per_run)")
+    parser.add_argument("--no-thumb-hash", action="store_true", help="Kein thumbHash (unscharfe Cover-Vorschau) in library.json")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
@@ -126,6 +130,12 @@ def main() -> None:
     log.info("-> %d Alben wurden mit Crawl-Daten angereichert.", counts["enriched"])
     rated = add_popularity(albums, crawl_lookup)
     log.info("-> %d Alben mit popularity (0-100), %d ohne Daten (null).", rated, len(albums) - rated)
+
+    thumb_settings = ThumbHashSettings.from_config(cfg.get("thumb_hash"))
+    if thumb_settings.enabled and not args.no_thumb_hash:
+        result = add_thumb_hashes(albums, thumb_settings)
+        log.info("-> %d Alben mit thumbHash (%d neu berechnet, %d aus dem Cache), %d ohne lokales Cover, %d Fehler.",
+                 result["albums"], result["computed"], result["cached"], result["missing"], result["failed"])
 
     texts_cfg = cfg.get("album_texts", {})
     if texts_cfg.get("enabled", True) and not args.no_texts:
