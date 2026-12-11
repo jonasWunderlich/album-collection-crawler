@@ -5,6 +5,8 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ## Offen
 
+- **SQLite-Datenbank für Detailseiten (Konzept):** Der Export baut zusätzlich `export/music.db`, die das
+  Quarkus-Backend read-only für Detail-Endpunkte nutzt. Entwurf und offene Fragen: [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md).
 - **Last.fm-Hörzahlen pro Album:** Listener und Playcount je Album über Last.fm `album.getInfo` crawlen. Wie die
   anderen Schritte gilt dabei die 45-Tage-Regel (`retryAfterDays`) für „nicht gefunden“. Die Werte fließen
   anschließend in `popularity` ein, als stärkstes Signal.
