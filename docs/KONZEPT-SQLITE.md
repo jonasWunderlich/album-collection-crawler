@@ -1,6 +1,19 @@
 # Konzept: Crawl-Daten als SQLite-Datenbank für Quarkus
 
 > Status: **Entwurf zur Abstimmung**, noch keine Umsetzung. Offene Fragen stehen am Ende.
+> Welche Daten es überhaupt gibt und was genutzt wird: [DATENKATALOG.md](DATENKATALOG.md).
+
+## Entscheidungen (Jonas, 2026-12-11)
+
+- **Eine SQLite-Datei ersetzt alle exportierten JSONs** (library, albumArtists, publisher, genres, styles,
+  countries, cities, world, releaseYears, year, decade). Umsetzung auf einem eigenen Branch, erst nach Abstimmung.
+- **Die DB-Datei kommt in den Quarkus-Ordner** (`export.resources_dir`), wo heute die JSONs liegen.
+- **Jahre und Jahrzehnte** (inkl. KI-Texte) kommen mit in die DB.
+- **Zusätzlich pro Album** (bisher nur gesammelt, nicht exportiert):
+  Tracklist mit Dauer und Gastmusikern, Credits (Produzent, Musiker …), Format, Release-Land, Notizen,
+  Videos (Discogs), Typ (MusicBrainz), alle Links (u. a. RateYourMusic), Wikipedia en + de, Reviews, Bandcamp-Text.
+- **Neu zu crawlen:** Spotify- und Apple-Music-Links (siehe Datenkatalog 1.5).
+- **Keine neuen Kennzahlen:** `communityRating`/`communityVotes` bleiben wie bisher berechnet.
 
 ## Ziel
 
@@ -28,9 +41,10 @@ SQLite-Datei bündelt das, ist indiziert abfragbar und bleibt trotzdem **eine Da
 3. **Keine doppelte Logik.** Die bestehenden Exporter (`export/library.py`, `album_artists.py`, `publishers.py`,
    `topics.py`, `periods.py` …) liefern schon fertige Python-Dicts. Der DB-Schritt schreibt genau diese Dicts in
    Tabellen, statt Kennzahlen wie `popularity`, `communityRating` oder `typicalStyles` neu zu berechnen.
-4. **Die JSONs bleiben vorerst** (DB ergänzt sie). Später kann man entscheiden, welche JSONs wegfallen.
-5. **Ablage im Crawler-Ordner**, nicht im Quarkus-Ordner (Regel: dort nur die freigegebenen JSONs):
-   `export/music.db`, konfigurierbar über `export.database.file`. Quarkus bekommt den absoluten Pfad.
+4. **Die DB ersetzt die JSONs** (entschieden). Die JSON-Exporter bleiben als Rechenlogik erhalten, schreiben aber
+   keine Dateien mehr in den Quarkus-Ordner.
+5. **Ablage im Quarkus-Ordner** (entschieden), Dateiname konfigurierbar über `export.database.file`.
+   Achtung: SQLite kann keine Datei *innerhalb* eines JARs öffnen, siehe offene Frage 1.
 6. **Python-Standardbibliothek** (`sqlite3`), keine neue Abhängigkeit.
 
 ## Schlüssel
@@ -184,11 +198,11 @@ musiccrawler/export/database/
 
 Ablauf in `export_enriched_library.py` als letzter Schritt (nach allen JSONs, die Dicts sind dann im Speicher):
 
-1. Exporter laufen wie heute und liefern ihre Dicts (die JSON-Dateien werden weiter geschrieben).
+1. Exporter laufen wie heute und liefern ihre Dicts, schreiben aber keine JSON-Dateien mehr in den Quarkus-Ordner.
 2. `database.writer.build(path, library=…, artists=…, labels=…, topics=…, periods=…, texts_dir=…, entities_dir=…)`
    - Album-Texte und Tracks kommen aus `export/album-texts/…`, Entity-Texte/Bilder/Venues aus `export/entities/…`
      (die vollständigen Listen, nicht nur die gekürzten aus den JSONs).
-3. Schreiben nach `music.db.tmp`, `checks.py` laufen lassen, bei Erfolg `os.replace` auf `music.db`.
+3. Schreiben nach `music.db.tmp`, `checks.py` laufen lassen, bei Erfolg `os.replace` auf `<resources_dir>/music.db`.
    Schlägt etwas fehl, bleibt die alte DB unverändert.
 4. Optionen: `export.database.enabled`, `export.database.file`, `--no-database`, `--database-out FILE`.
 
@@ -206,7 +220,7 @@ Fremdschlüssel und dass zweimal Bauen dieselben Inhalte ergibt.
 
 ```properties
 quarkus.datasource.db-kind=sqlite
-quarkus.datasource.jdbc.url=jdbc:sqlite:/Users/za_jonas/repos/hss/crawler/export/music.db
+quarkus.datasource.jdbc.url=jdbc:sqlite:${MUSIC_DB_PATH}   (Pfad je nach Antwort auf offene Frage 1)
 quarkus.datasource.jdbc.max-size=4
 quarkus.datasource.jdbc.max-lifetime=5M        # Verbindungen erneuern -> neue DB nach Export wird gesehen
 quarkus.hibernate-orm.dialect=org.hibernate.community.dialect.SQLiteDialect
@@ -246,12 +260,11 @@ kommen.
 
 ## Offene Fragen
 
-1. Für welche Detailseite zuerst: **Album**, Künstler, Label, Stadt …? (Bestimmt, was in Phase 1 rein muss.)
-2. **Ergänzen oder ersetzen:** Sollen die JSONs vorerst bleiben (Vorschlag) oder direkt durch die DB ersetzt werden?
-3. **Wo läuft Quarkus produktiv** und wie kommt die Datei dorthin (gleicher Rechner, Deploy, Docker)? Davon hängen
-   Pfad und Neu-Laden nach dem Export ab.
-4. Nutzt das Backend schon **Hibernate/Panache** oder liest es die JSONs direkt (Jackson)? Ohne ORM wäre schlankes
+1. **DB im Quarkus-Ordner und JAR:** Liegt die Datei unter `src/main/resources`, wird sie ins JAR gepackt, und
+   SQLite kann sie dort nicht öffnen. Entweder kopiert Quarkus sie beim Start in eine echte Datei (z. B. `/tmp`),
+   oder sie liegt in einem eigenen Ordner neben den Resources (z. B. `src/main/data/`) und Quarkus bekommt den Pfad.
+2. **Wo läuft Quarkus produktiv** und wie kommt die Datei dorthin (gleicher Rechner, Deploy, Docker)?
+3. Nutzt das Backend schon **Hibernate/Panache** oder liest es die JSONs direkt (Jackson)? Ohne ORM wäre schlankes
    JDBC/Agroal eine Alternative.
-5. Sollen **vollständige Texte** (alle Wikipedia-Artikel, Reviews, Lyrics) in die DB oder nur Zusammenfassungen
-   (wie `--entity-texts summary`)? Vollständig macht die Datei größer, ist aber nur eine Datei.
-6. Spalten in der DB lieber `snake_case` (Vorschlag) oder camelCase wie in den JSONs?
+4. Welche **weiteren Detailseiten** neben dem Album (Künstler, Label, Stadt …) kommen und brauchen eigene Endpunkte?
+5. Spalten in der DB lieber `snake_case` (Vorschlag) oder camelCase wie in den JSONs?

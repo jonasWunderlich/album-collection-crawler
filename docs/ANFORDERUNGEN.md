@@ -5,8 +5,13 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ## Offen
 
-- **SQLite-Datenbank für Detailseiten (Konzept):** Der Export baut zusätzlich `export/music.db`, die das
-  Quarkus-Backend read-only für Detail-Endpunkte nutzt. Entwurf und offene Fragen: [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md).
+- **SQLite-Datenbank statt JSONs (Konzept):** Der Export schreibt nur noch eine SQLite-Datei in den Quarkus-Ordner,
+  die alle bisherigen JSONs ersetzt und pro Album zusätzlich Tracklist, Credits, Format, Release-Land, Notizen,
+  Videos, Typ, Links, Wikipedia, Reviews und Bandcamp-Text enthält. Entwurf und offene Fragen:
+  [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md).
+- **Spotify-, Apple-Music- und RateYourMusic-Links pro Album** crawlen (Quellen siehe [DATENKATALOG.md](DATENKATALOG.md)).
+- **Datenkatalog pflegen:** [DATENKATALOG.md](DATENKATALOG.md) listet, was gesammelt und was davon exportiert wird;
+  jede Änderung an Crawl-Schritten oder Exportfeldern wird dort nachgetragen.
 - **Last.fm-Hörzahlen pro Album:** Listener und Playcount je Album über Last.fm `album.getInfo` crawlen. Wie die
   anderen Schritte gilt dabei die 45-Tage-Regel (`retryAfterDays`) für „nicht gefunden“. Die Werte fließen
   anschließend in `popularity` ein, als stärkstes Signal.
