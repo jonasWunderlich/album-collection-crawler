@@ -45,6 +45,7 @@
     },
     "export": {
         "resources_dir": "/Users/za_jonas/repos/hss/Quarkus/src/main/resources",
+        "database": { "enabled": true, "file": "/Users/za_jonas/repos/hss/Quarkus/src/main/data/music.db", "fields_file": "export_fields.json", "json": false },
         "library_file": "library.json",
         "years_file": "releaseYears.json",
         "cover_base_dir": "cover",

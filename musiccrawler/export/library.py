@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List
 
-from ..core.naming import generate_cover_url
+from ..core.naming import generate_cover_url, get_cover_stem
 
 log = logging.getLogger(__name__)
 
@@ -183,3 +183,11 @@ def enrich_library(albums: List[Dict[str, Any]], crawl_lookup: Dict[str, Dict[st
         if not item.get("releaseDate"):
             item.update(release_date(item, crawl_info))
     return counts
+
+
+def album_key(album_item: Dict[str, Any]) -> str:
+    """Eindeutige Adresse eines Albums: '<releaseYear>/<cover-stem>', wie der Cover-Pfad ('1979/germs--gi')."""
+    artist = album_item.get("albumArtist") or album_item.get("artist")
+    title = album_item.get("title") or album_item.get("album")
+    year = str(album_item.get("releaseYear") or album_item.get("year") or "").strip() or "0000"
+    return f"{year}/{get_cover_stem(artist, title)}"

@@ -214,9 +214,13 @@ Jede Quelle ist ein eigenes Modul in `musiccrawler/sources/`, das nur abfragt un
 
 ## 📦 Der Export
 
-`export_enriched_library.py` liest Sammlung und Ablagen, wertet aus und schreibt die Dateien für die
-Quarkus-App. Er crawlt nicht selbst (bis auf die optionalen KI-Texte) und schreibt eine Datei nur, wenn sich ihr
-Inhalt geändert hat.
+`export_enriched_library.py` liest Sammlung und Ablagen, wertet aus und schreibt **eine SQLite-Datenbank** für die
+Quarkus-App (`export.database.file`, z. B. `<Quarkus>/src/main/data/music.db`). Er crawlt nicht selbst (bis auf die
+optionalen KI-Texte). Die Datenbank enthält alles, was früher in den JSON-Dateien unten stand, und pro Album
+zusätzlich Details wie Tracklist, Credits, Notizen, Videos, Links, Wikipedia, Reviews und Bandcamp-Text. Welche
+Details mit welchen Begrenzungen hineinkommen, steht in [`export_fields.json`](export_fields.json). Aufbau der
+Datenbank für die App: [docs/SQLITE-SCHNITTSTELLE.md](docs/SQLITE-SCHNITTSTELLE.md). Mit `--json` entstehen
+zusätzlich die alten JSON-Dateien (nur geschrieben, wenn sich ihr Inhalt geändert hat).
 
 ```mermaid
 flowchart TB
@@ -224,7 +228,7 @@ flowchart TB
 
     EXP{{"<b>📦 Export</b><br/>export_enriched_library.py"}}
 
-    Q["<b>☕ Quarkus-Ordner</b><br/><sub>export.resources_dir</sub><br/><br/>library.json<br/>releaseYears.json<br/>albumArtists.json<br/>publisher.json<br/>genres.json<br/>styles.json<br/>countries.json<br/>cities.json<br/>world.json<br/>year.json<br/>decade.json"]
+    Q["<b>☕ Quarkus-Projekt</b><br/><sub>export.database.file</sub><br/><br/>music.db (SQLite)<br/><sub>mit --json zusätzlich die JSON-Dateien in export.resources_dir</sub>"]
 
     CF["<b>📁 Crawler-Ordner</b><br/><sub>export/</sub><br/><br/>album-texts/<br/>entities/<br/>period-texts/ (KI-Cache)<br/>thumbhash-cache.json"]
 
@@ -233,10 +237,11 @@ flowchart TB
     EXP --> CF
 ```
 
-In den Quarkus-Ordner kommen bewusst nur JSON-Dateien. Große Datenmengen wie Texte und Bilder bleiben im
-Crawler-Ordner, die App verweist über Pfade wie `urlTexts` darauf.
+Bilder bleiben Dateien im Crawler-Ordner, in der Datenbank steht nur der Pfad. Jede frühere JSON-Datei ist eine
+Tabelle (`library.json` → `album`, `albumArtists.json` → `artist`, `publisher.json` → `label`, …); von `year.json` /
+`decade.json` bleiben nur die KI-Texte (`periodText`), die Zusammenfassungen rechnet die App selbst.
 
-| Datei | Inhalt |
+| Datei (mit `--json`) | Inhalt |
 |---|---|
 | `library.json` | alle sichtbaren Alben, ergänzt um Links (`urlCover`, `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo`, `urlTexts`), Daten (`firstReleaseDate`, `releaseDate`), `popularity` und `thumbHash` |
 | `albumArtists.json` | ein Eintrag pro Künstler: Typ, Mitglieder, Orte, Lebensdaten, Genres, Texte, Bild, `myRating`, `communityRating`, Stadt mit Koordinaten |
@@ -391,7 +396,8 @@ ANTHROPIC_API_KEY=...                            # nur für die KI-Texte
 | `python generate_site.py --no-crawler --no-covers` | nur aus vorhandenen Daten rendern |
 | `python crawl_entities.py --type city --step venues` | gezielt Künstler, Labels oder Themen nachholen |
 | `python crawl_entities.py --name "Germs" --force` | einen Eintrag komplett neu abfragen |
-| `python export_enriched_library.py` | alle JSON-Dateien für die Quarkus-App |
+| `python export_enriched_library.py` | die SQLite-Datenbank für die Quarkus-App (`--json`: zusätzlich die JSON-Dateien) |
+| `python analyze_database.py` | was in der music.db wie viel Platz braucht (Tabellen, Spalten, größte Alben) |
 | `python export_enriched_library.py --refresh-period-texts 1979` | einen KI-Text bewusst neu schreiben |
 | `python download_covers.py` | interaktiver Cover-Download für Listen in `lists/*.txt` |
 | `python summarize_missing_metadata.py` | Übersicht, wo Discogs- oder MusicBrainz-Daten fehlen |

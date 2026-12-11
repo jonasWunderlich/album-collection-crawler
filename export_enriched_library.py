@@ -2,7 +2,13 @@
 """
 export_enriched_library.py - Export für die Quarkus-App.
 
-Schreibt in den Ordner config.json -> export.resources_dir:
+Standard: eine SQLite-Datenbank (config.json -> export.database.file, z. B. <Quarkus>/src/main/data/music.db) mit
+allem, was früher in den JSON-Dateien stand, plus den Album-Details aus export_fields.json (Tracks, Credits, Notizen,
+Videos, Links, Wikipedia, Reviews, Bandcamp …). Tabellen: album, artist, label, genre, style, country, city,
+periodText (KI-Texte zu Jahren/Jahrzehnten), overview (world), meta, columnInfo. Siehe docs/KONZEPT-SQLITE.md.
+
+Mit --json (oder export.database.json: true, oder ohne Datenbank) zusätzlich wie früher als JSON-Dateien in
+config.json -> export.resources_dir:
 
     library.json         alle nicht versteckten Alben mit urlCover, thumbHash, Links aus den Logs und urlTexts;
                          genre enthält nur die 15 Discogs-Hauptgenres, alles andere wandert nach style;
@@ -38,6 +44,8 @@ Beispiele:
     python export_enriched_library.py --no-entities --no-texts      # nur library.json wie früher
     python export_enriched_library.py --entity-texts summary          # Künstler/Labels nur mit Zusammenfassungen
     python export_enriched_library.py --out /tmp/export-test
+    python export_enriched_library.py --json                         # Datenbank + die alten JSON-Dateien
+    python export_enriched_library.py --no-database                  # nur die alten JSON-Dateien
 """
 
 import argparse
@@ -65,6 +73,9 @@ from musiccrawler.sources.claude import ClaudeSettings, ClaudeWriter
 from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import TEXT_MODES, export_entities
 from musiccrawler.export.files import write_json
+from musiccrawler.export.database import writer as database_writer
+from musiccrawler.export.database.tables import album_rows, overview_rows, period_text_rows
+from musiccrawler.export.fields.config import FieldsConfigError, load_fields
 from musiccrawler.export.thumb_hashes import ThumbHashSettings, add_thumb_hashes
 from musiccrawler.export.library import enrich_library, load_crawled_year_data, visible_albums, years_and_decades
 
@@ -98,6 +109,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--no-thumb-hash", action="store_true", help="Kein thumbHash (unscharfe Cover-Vorschau) in library.json")
     parser.add_argument("--thumb-hash-workers", type=int, default=None, help="Prozesse für neue ThumbHashes (0 = alle Kerne, statt export.thumb_hash.workers)")
     parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
+    parser.add_argument("--no-database", action="store_true", help="Keine SQLite-Datenbank, nur die JSON-Dateien wie früher")
+    parser.add_argument("--database-out", type=Path, default=None, help="Datei der Datenbank (statt export.database.file)")
+    parser.add_argument("--fields", type=Path, default=None, help="Feld-Konfiguration der Album-Details (statt export.database.fields_file)")
+    parser.add_argument("--json", action="store_true", help="Zusätzlich die JSON-Dateien wie früher schreiben")
     parser.add_argument("--verbose", "-v", action="store_true", help="Ausführliche Ausgabe")
     return parser.parse_args()
 
@@ -109,9 +124,24 @@ def main() -> None:
     cfg = config.get("export", {})
 
     out_dir = args.out or Path(cfg.get("resources_dir", "export/app"))
-    if not out_dir.parent.exists():
-        log.error("Zielordner %s existiert nicht (config.json -> export.resources_dir oder --out).", out_dir.parent)
+    db_cfg = cfg.get("database", {})
+    use_database = db_cfg.get("enabled", True) and not args.no_database
+    write_files = not use_database or args.json or bool(db_cfg.get("json", False))
+    db_file = database_file(args, db_cfg, out_dir)
+    check_dir = out_dir if write_files else db_file.parent
+    if not check_dir.parent.exists():
+        log.error("Zielordner %s existiert nicht (config.json -> export.resources_dir / export.database.file oder --out).", check_dir.parent)
         sys.exit(1)
+    field_specs = []
+    if use_database:
+        fields_file = args.fields or Path(db_cfg.get("fields_file", "export_fields.json"))
+        try:
+            field_specs = load_fields(fields_file)
+        except FieldsConfigError as exc:
+            log.error("%s", exc)
+            sys.exit(1)
+        if not field_specs:
+            log.info("Hinweis: %s nicht gefunden, Alben ohne zusätzliche Details.", fields_file)
     library_path = args.library or Path(config.get("library_path", "library.json"))
 
     log.info("Lese Hauptdatei '%s'...", library_path)
@@ -166,17 +196,20 @@ def main() -> None:
         )
         log.info("-> %d Künstler/Labels (%d Dateien und %d Bilder neu oder geändert) in %s/", result["entities"], result["written"], result["images"], entities_out)
 
-    output_data = albums if isinstance(library, list) else {"albums": albums}
-    library_file = out_dir / cfg.get("library_file", "library.json")
-    log.info("Speichere bereinigtes JSON (%d Alben) in '%s'...", len(albums), library_file)
-    write_json(library_file, output_data)
+    if write_files:
+        output_data = albums if isinstance(library, list) else {"albums": albums}
+        library_file = out_dir / cfg.get("library_file", "library.json")
+        log.info("Speichere bereinigtes JSON (%d Alben) in '%s'...", len(albums), library_file)
+        write_json(library_file, output_data)
 
+    artists, publishers, world, years, decades = [], [], {}, [], []
     artists_cfg = cfg.get("album_artists", {})
     if artists_cfg.get("enabled", True) and not args.no_album_artists:
         artists = build_album_artists(albums, image_prefix=entities_prefix if images_exported else "", crawl_lookup=crawl_lookup)
-        artists_file = out_dir / artists_cfg.get("file", "albumArtists.json")
-        log.info("Speichere %d Künstler in '%s'...", len(artists), artists_file)
-        write_json(artists_file, artists)
+        if write_files:
+            artists_file = out_dir / artists_cfg.get("file", "albumArtists.json")
+            log.info("Speichere %d Künstler in '%s'...", len(artists), artists_file)
+            write_json(artists_file, artists)
         missing = [a["name"] for a in artists if not a.get("discogsId")]
         if missing:
             log.info("-> %d von %d Künstlern ohne discogsId, z. B.: %s", len(missing), len(artists), ", ".join(missing[:10]))
@@ -184,9 +217,10 @@ def main() -> None:
     publishers_cfg = cfg.get("publishers", {})
     if publishers_cfg.get("enabled", True) and not args.no_publishers:
         publishers = build_publishers(albums, image_prefix=entities_prefix if images_exported else "", crawl_lookup=crawl_lookup)
-        publishers_file = out_dir / publishers_cfg.get("file", "publisher.json")
-        log.info("Speichere %d Labels in '%s'...", len(publishers), publishers_file)
-        write_json(publishers_file, publishers)
+        if write_files:
+            publishers_file = out_dir / publishers_cfg.get("file", "publisher.json")
+            log.info("Speichere %d Labels in '%s'...", len(publishers), publishers_file)
+            write_json(publishers_file, publishers)
 
     topics_cfg = cfg.get("topics", {})
     topics = {}
@@ -195,10 +229,12 @@ def main() -> None:
         topics = build_topics(albums, image_prefix=entities_prefix if images_exported else "", types=files,
                               limits=limits_from_config(topics_cfg.get("limits")))
         for topic_type, entries in topics.items():
-            log.info("Speichere %d Einträge in '%s'...", len(entries), out_dir / files[topic_type])
-            write_json(out_dir / files[topic_type], entries)
+            if write_files:
+                log.info("Speichere %d Einträge in '%s'...", len(entries), out_dir / files[topic_type])
+                write_json(out_dir / files[topic_type], entries)
 
     world_cfg = cfg.get("world", {})
+    topics_exported = dict(topics)  # world braucht Länder/Städte, auch wenn die Themen selbst aus sind
     if world_cfg.get("enabled", True) and not args.no_world:
         if not {"country", "city"} <= topics.keys():
             topics = {**build_topics(albums, types=("country", "city")), **topics}
@@ -206,23 +242,63 @@ def main() -> None:
         if args.max_cities is not None:
             settings.max_cities = args.max_cities
         world = build_world(albums, topics, settings)
-        world_file = out_dir / world_cfg.get("file", "world.json")
-        log.info("Speichere Weltansicht (%d Länder, %d von %d Städten) in '%s'...",
-                 len(world["countries"]), len(world["cities"]), world["totals"]["cities"], world_file)
-        write_json(world_file, world, indent=None)
+        if write_files:
+            world_file = out_dir / world_cfg.get("file", "world.json")
+            log.info("Speichere Weltansicht (%d Länder, %d von %d Städten) in '%s'...",
+                     len(world["countries"]), len(world["cities"]), world["totals"]["cities"], world_file)
+            write_json(world_file, world, indent=None)
 
     periods_cfg = cfg.get("periods", {})
     if periods_cfg.get("enabled", True) and not args.no_periods:
-        export_periods(albums, out_dir, periods_cfg, args)
+        years, decades = export_periods(albums, out_dir, periods_cfg, args, write_files)
 
-    years_file = out_dir / cfg.get("years_file", "releaseYears.json")
-    log.info("Speichere Jahre & Jahrzehnte in '%s'...", years_file)
-    write_json(years_file, years_and_decades(albums))
+    if write_files:
+        years_file = out_dir / cfg.get("years_file", "releaseYears.json")
+        log.info("Speichere Jahre & Jahrzehnte in '%s'...", years_file)
+        write_json(years_file, years_and_decades(albums))
+
+    if use_database:
+        export_database(db_file, albums, crawl_lookup, field_specs, artists, publishers, topics_exported, world, years, decades)
     log.info("Fertig!")
 
 
-def export_periods(albums, out_dir: Path, periods_cfg: dict, args: argparse.Namespace) -> None:
-    """year.json und decade.json, mit KI-Texten aus dem Cache bzw. neu über die Claude API."""
+def database_file(args: argparse.Namespace, db_cfg: dict, out_dir: Path) -> Path:
+    """--database-out, sonst export.database.file; mit --out landet die Datei dort, sonst neben dem resources-Ordner in data/."""
+    if args.database_out:
+        return args.database_out
+    configured = db_cfg.get("file")
+    if args.out:
+        return args.out / Path(configured or "music.db").name
+    return Path(configured) if configured else out_dir.parent / "data" / "music.db"
+
+
+def export_database(db_file: Path, albums, crawl_lookup, field_specs, artists, publishers, topics, world, years, decades) -> None:
+    """Schreibt alle Tabellen in eine neue Datei und ersetzt die alte erst, wenn alles geklappt hat."""
+    log.info("Baue Datenbank '%s' (Album-Details: %d von %d Attributen an)...",
+             db_file, sum(1 for s in field_specs if s.enabled), len(field_specs))
+    data = {
+        "album": album_rows(albums, crawl_lookup, field_specs),
+        "artist": artists,
+        "label": publishers,
+        "genre": topics.get("genre", []),
+        "style": topics.get("style", []),
+        "country": topics.get("country", []),
+        "city": topics.get("city", []),
+        "periodText": period_text_rows(years, decades),
+        "overview": overview_rows(world),
+    }
+    try:
+        counts = database_writer.build(db_file, data, extra_columns={"album": {s.name: s.kind for s in field_specs}},
+                                       expected_counts={"album": len(albums)})
+    except Exception as exc:
+        log.error("Datenbank nicht geschrieben, die alte Datei bleibt: %s", exc)
+        sys.exit(1)
+    size = db_file.stat().st_size / 1024 / 1024
+    log.info("-> %s (%.1f MB): %s", db_file.name, size, ", ".join(f"{name} {count}" for name, count in counts.items()))
+
+
+def export_periods(albums, out_dir: Path, periods_cfg: dict, args: argparse.Namespace, write_files: bool = True):
+    """year.json und decade.json, mit KI-Texten aus dem Cache bzw. neu über die Claude API. Gibt (years, decades) zurück."""
     years, decades, items = build_periods(albums, PeriodSettings.from_config(periods_cfg), PeriodSettings.decade_from_config(periods_cfg))
     texts_cfg = periods_cfg.get("texts", {})
     text_settings = TextSettings.from_config(texts_cfg)
@@ -255,10 +331,12 @@ def export_periods(albums, out_dir: Path, periods_cfg: dict, args: argparse.Name
                     log.info("   %d davon mit geänderter Datenlage; neu schreiben nur mit --refresh-period-texts.",
                              counts["outdated"])
         cancel.reset()  # die folgenden Schritte sollen nicht als abgebrochen gelten
-    for name, default, entries in (("year_file", "year.json", years), ("decade_file", "decade.json", decades)):
-        path = out_dir / periods_cfg.get(name, default)
-        log.info("Speichere %d Einträge in '%s'...", len(entries), path)
-        write_json(path, entries, indent=None)
+    if write_files:
+        for name, default, entries in (("year_file", "year.json", years), ("decade_file", "decade.json", decades)):
+            path = out_dir / periods_cfg.get(name, default)
+            log.info("Speichere %d Einträge in '%s'...", len(entries), path)
+            write_json(path, entries, indent=None)
+    return years, decades
 
 
 if __name__ == "__main__":

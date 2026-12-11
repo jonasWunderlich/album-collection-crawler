@@ -5,6 +5,17 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ## Offen
 
+- **music.db verkleinern (später, nach Sichtung auf der Webseite):** Erster echter Export (2026-12-11): 641 MB bei
+  53.480 Alben, fast alles lange Texte (`artist.about` 143 MB, `album.wikipedia` 61 MB, `album.reviews` 30 MB).
+  Für die Performance unkritisch (große Spalten stehen am Zeilenende), kostet nur Platz und Kopierzeit. Jonas will
+  die Texte erst auf der Webseite sehen und dann entscheiden. Ideen, gemessen mit `python analyze_database.py`:
+  Paket A nur über `export_fields.json` (~110–125 MB): Wikipedia nur `summary` (~60 MB), Reviews `maxChars` 1000,
+  Track-Gastmusiker weg, Videos `maxItems` 5, Bandcamp `maxChars` 2000. Paket B braucht Code (Regeln auch für
+  Künstler/Labels/Orte, ~125–165 MB): `about`-Texte von Künstlern, Labels, Städten, Styles kürzen oder nur
+  Zusammenfassungen.
+- **Spotify-, Apple-Music- und RateYourMusic-Links pro Album** crawlen (Quellen siehe [DATENKATALOG.md](DATENKATALOG.md)).
+- **Datenkatalog pflegen:** [DATENKATALOG.md](DATENKATALOG.md) listet, was gesammelt und was davon exportiert wird;
+  jede Änderung an Crawl-Schritten oder Exportfeldern wird dort nachgetragen.
 - **Last.fm-Hörzahlen pro Album:** Listener und Playcount je Album über Last.fm `album.getInfo` crawlen. Wie die
   anderen Schritte gilt dabei die 45-Tage-Regel (`retryAfterDays`) für „nicht gefunden“. Die Werte fließen
   anschließend in `popularity` ein, als stärkstes Signal.
@@ -19,6 +30,15 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ### Export (`export_enriched_library.py`)
 
+- **SQLite-Datenbank statt JSON-Dateien:** Der Export schreibt eine Datei `music.db` ins Quarkus-Projekt neben
+  `resources` (`export.database.file`), die alle bisherigen JSONs ersetzt: eine Tabelle pro früherer Datei, Spalten
+  wie die JSON-Felder, Listen/Objekte als JSON-Text, Verknüpfung über Namen. Jahre/Jahrzehnte nur noch als KI-Texte
+  (`periodText`), die Zusammenfassungen rechnet Quarkus. Pro Album zusätzlich Details, gesteuert über
+  `export_fields.json` (an/aus, Regeln wie `maxItems`, `maxChars`, `fields`): an sind Typ, Release-Land, Tracklist,
+  Discogs-Credits, Bandcamp-Credits (getrennt), Notizen, Videos, Links, Wikipedia, Reviews, Bandcamp-Text; aus
+  (vorerst) secondaryTypes, Labels, Format, Bandcamp-Tags, Firmen, MusicBrainz-Genres. `--json` schreibt
+  zusätzlich die alten Dateien. Aufbau für die App: [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNITTSTELLE.md),
+  Konzept: [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md), [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md). (#48)
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
   `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`, `year.json`, `decade.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)
