@@ -1,6 +1,8 @@
 # Konzept: Crawl-Daten als SQLite-Datenbank für Quarkus
 
-> Status: **Entwurf zur Abstimmung**, noch keine Umsetzung. Offene Fragen stehen am Ende.
+> Status: **umgesetzt in #48** (Jonas 2026-12-11). Aufbau für die App: [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNITTSTELLE.md).
+> Abweichungen vom Entwurf: Spalten haben feste Typen in `export/database/schema.py` (Tabelle `columnInfo`),
+> `releaseYears` gibt es nicht mehr (Quarkus: `SELECT DISTINCT releaseYear`), Module `export/fields/` statt `album_details.py`.
 > Welche Daten es überhaupt gibt und was genutzt wird: [DATENKATALOG.md](DATENKATALOG.md).
 > Beispiel eines Albums mit allen Details: [KONZEPT-SQLITE-BEISPIEL.md](KONZEPT-SQLITE-BEISPIEL.md).
 

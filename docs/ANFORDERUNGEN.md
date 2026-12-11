@@ -5,10 +5,6 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ## Offen
 
-- **SQLite-Datenbank statt JSONs (Konzept):** Der Export schreibt nur noch eine SQLite-Datei in den Quarkus-Ordner,
-  die alle bisherigen JSONs ersetzt und pro Album zusätzlich Tracklist, Credits, Format, Release-Land, Notizen,
-  Videos, Typ, Links, Wikipedia, Reviews und Bandcamp-Text enthält. Entwurf und offene Fragen:
-  [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md).
 - **Spotify-, Apple-Music- und RateYourMusic-Links pro Album** crawlen (Quellen siehe [DATENKATALOG.md](DATENKATALOG.md)).
 - **Datenkatalog pflegen:** [DATENKATALOG.md](DATENKATALOG.md) listet, was gesammelt und was davon exportiert wird;
   jede Änderung an Crawl-Schritten oder Exportfeldern wird dort nachgetragen.
@@ -26,6 +22,15 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ### Export (`export_enriched_library.py`)
 
+- **SQLite-Datenbank statt JSON-Dateien:** Der Export schreibt eine Datei `music.db` ins Quarkus-Projekt neben
+  `resources` (`export.database.file`), die alle bisherigen JSONs ersetzt: eine Tabelle pro früherer Datei, Spalten
+  wie die JSON-Felder, Listen/Objekte als JSON-Text, Verknüpfung über Namen. Jahre/Jahrzehnte nur noch als KI-Texte
+  (`periodText`), die Zusammenfassungen rechnet Quarkus. Pro Album zusätzlich Details, gesteuert über
+  `export_fields.json` (an/aus, Regeln wie `maxItems`, `maxChars`, `fields`): an sind Typ, Release-Land, Tracklist,
+  Discogs-Credits, Bandcamp-Credits (getrennt), Notizen, Videos, Links, Wikipedia, Reviews, Bandcamp-Text; aus
+  (vorerst) secondaryTypes, Labels, Format, Bandcamp-Tags, Firmen, MusicBrainz-Genres. `--json` schreibt
+  zusätzlich die alten Dateien. Aufbau für die App: [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNITTSTELLE.md),
+  Konzept: [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md), [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md). (#48)
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
   `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`, `year.json`, `decade.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)

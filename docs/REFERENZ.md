@@ -275,7 +275,32 @@ Collects information about artists and labels, see "Artists and labels (entities
 
 ### export_enriched_library.py
 
-Builds everything the Quarkus app needs and writes it to `config.json -> export.resources_dir`
+Builds everything the Quarkus app needs as **one SQLite database** (`config.json -> export.database.file`, e.g.
+`<Quarkus>/src/main/data/music.db`; with `--out DIR` it goes to `DIR/music.db`, or `--database-out FILE`).
+The structure for the app is described in [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNITTSTELLE.md), the concept in
+[KONZEPT-SQLITE.md](KONZEPT-SQLITE.md).
+
+- One table per former JSON file, one row per entry, one column per field (camelCase as in the JSON). Lists and
+  objects are stored as JSON text; `columnInfo` lists every column with its kind (`text`, `integer`, `real`,
+  `boolean`, `json`). Known columns and their kinds are fixed in `musiccrawler/export/database/schema.py`; a field an
+  exporter adds later still gets a column.
+- Tables: `album` (library.json + album details, key `<releaseYear>/<cover stem>`), `artist`, `label`, `genre`,
+  `style`, `country`, `city`, `periodText` (only the AI texts of year/decade; the summaries are computed by the app),
+  `overview` (world.json as a whole), `meta` (`schemaVersion`, `exportedAt`, counts), `columnInfo`.
+- Linked by name as in the JSON files (`album.albumArtist` -> `artist.name`, …), no ID links.
+- The database is rebuilt from scratch on every export into `music.db.tmp`, checked (integrity, album count, valid
+  JSON) and then renamed over the old file. If anything fails, the old file stays.
+- **Album details** (tracks, credits, Bandcamp credits, notes, videos, links, Wikipedia, reviews, Bandcamp text,
+  type, release country …) are controlled by [`export_fields.json`](../export_fields.json): per attribute `enabled`,
+  `source`, optional `pick` (`first`, `richest`, `merge`), `fallback`, `rules` (`fields`, `rename`, `filter`,
+  `stripDiscogsNumber`, `maxItems`, `maxChars`, `joinAsText`) and a free `note`. Switched-off attributes keep their
+  column (empty). Typos stop the export with a clear message. Code: `musiccrawler/export/fields/` (sources, rules,
+  config, album), `musiccrawler/export/database/` (schema, rows, tables, writer, checks).
+
+Options: `--no-database` (only JSON files as before), `--json` or `export.database.json: true` (database and JSON
+files), `--database-out FILE`, `--fields FILE` (instead of `export.database.fields_file`).
+
+With `--json` (or without database) the former JSON files are written to `config.json -> export.resources_dir`
 (or `--out DIR`). Files are only written when their content changed.
 
     library.json                              visible albums (hidden: true removed), enriched as below

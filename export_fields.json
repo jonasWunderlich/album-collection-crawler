@@ -1,0 +1,81 @@
+{
+    "about": "Welche Album-Details in die Datenbank kommen und wie sie gekürzt/umgeformt werden. Erklärung: docs/KONZEPT-FELDKONFIGURATION.md",
+    "album": {
+        "type": {
+            "enabled": true, "source": "musicbrainz.primary-type",
+            "note": "Album, EP, Single, Compilation, Live, Soundtrack (MusicBrainz)"
+        },
+        "secondaryTypes": {
+            "enabled": false, "source": "musicbrainz.secondary-types",
+            "note": "Jonas 2026-12-11: raus"
+        },
+        "releaseCountry": {
+            "enabled": true, "source": "discogs.country",
+            "note": "Land der eingetragenen Discogs-Pressung"
+        },
+        "labels": {
+            "enabled": false, "source": "discogs.labels",
+            "rules": {"stripDiscogsNumber": true, "maxItems": 5},
+            "note": "Jonas 2026-12-11: vorerst raus. Labels + Katalognummer der eingetragenen Pressung"
+        },
+        "format": {
+            "enabled": false, "source": "discogs.formats",
+            "rules": {"fields": ["name", "descriptions"], "joinAsText": ", "},
+            "note": "Jonas 2026-12-11: vorerst raus. Mit joinAsText wird daraus \"Vinyl, LP, Album\""
+        },
+        "tracks": {
+            "enabled": true, "source": "discogs.tracklist", "fallback": "albumTexts.bandcamp.tracks",
+            "rules": {"fields": ["position", "title", "duration", "credits"], "stripDiscogsNumber": true, "maxItems": 0},
+            "note": "Jonas 2026-12-11: testweise drin, ggf. später reduzieren (maxItems, credits weglassen)"
+        },
+        "credits": {
+            "enabled": true, "source": "discogs.extraartists",
+            "rules": {"stripDiscogsNumber": true, "maxItems": 0},
+            "note": "Discogs-Credits als Liste [{name, role}]"
+        },
+        "bandcampCredits": {
+            "enabled": true, "source": "albumTexts.bandcamp.credits",
+            "note": "Jonas 2026-12-11: getrennt von den Discogs-Credits, Freitext; das Frontend zeigt beide Formen"
+        },
+        "notes": {
+            "enabled": true, "source": "discogs.notes",
+            "rules": {"maxChars": 0}
+        },
+        "videos": {
+            "enabled": true, "source": "discogs.videos",
+            "rules": {"fields": ["url", "title", "duration"], "maxItems": 0}
+        },
+        "links": {
+            "enabled": true, "source": ["musicbrainz.relations", "ids"], "pick": "merge",
+            "note": "Spotify, Apple Music usw. erscheinen hier automatisch, sobald sie gecrawlt sind"
+        },
+        "wikipedia": {
+            "enabled": true, "source": "albumTexts.wikipedia",
+            "rules": {"fields": ["lang", "title", "url", "summary", "text", "license"]}
+        },
+        "reviews": {
+            "enabled": true, "source": "albumTexts.reviews",
+            "rules": {"rename": {"rating_max": "ratingMax"}}
+        },
+        "bandcamp": {
+            "enabled": true, "source": "albumTexts.bandcamp",
+            "rules": {"fields": ["about"]},
+            "note": "Credits und Tags sind eigene Attribute (bandcampCredits, bandcampTags)"
+        },
+        "bandcampTags": {
+            "enabled": false, "source": "albumTexts.bandcamp.tags",
+            "note": "Jonas 2026-12-11: erst mal raus, später testweise"
+        },
+        "companies": {
+            "enabled": false, "source": "discogs.companies",
+            "note": "Jonas 2026-12-11: raus (Studio, Presswerk …)"
+        },
+        "musicbrainzGenres": {
+            "enabled": false, "source": "musicbrainz.genres",
+            "note": "Jonas 2026-12-11: raus, nur eigene Genres/Styles aus library.json"
+        },
+        "annotation": {
+            "enabled": false, "source": "musicbrainz.annotation"
+        }
+    }
+}
