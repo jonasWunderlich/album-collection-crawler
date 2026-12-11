@@ -7,7 +7,10 @@
 
 - **Eine SQLite-Datei ersetzt alle exportierten JSONs** (library, albumArtists, publisher, genres, styles,
   countries, cities, world, releaseYears, year, decade). Umsetzung auf einem eigenen Branch, erst nach Abstimmung.
-- **Die DB-Datei kommt in den Quarkus-Ordner** (`export.resources_dir`), wo heute die JSONs liegen.
+- **Die DB-Datei kommt ins Quarkus-Projekt, aber in einen eigenen Ordner neben `resources`** (z. B.
+  `src/main/data/music.db`, konfigurierbar). Grund: alles unter `resources` wird ins JAR gepackt, und SQLite kann
+  keine Datei im JAR öffnen. So lassen sich App und Musikdaten unabhängig voneinander aktualisieren: neuer Export
+  = neue Datei, ohne Neubau von Quarkus.
 - **Jahre und Jahrzehnte** (inkl. KI-Texte) kommen mit in die DB.
 - **Zusätzlich pro Album** (bisher nur gesammelt, nicht exportiert):
   Tracklist mit Dauer und Gastmusikern, Credits (Produzent, Musiker …), Format, Release-Land, Notizen,
@@ -43,8 +46,8 @@ SQLite-Datei bündelt das, ist indiziert abfragbar und bleibt trotzdem **eine Da
    Tabellen, statt Kennzahlen wie `popularity`, `communityRating` oder `typicalStyles` neu zu berechnen.
 4. **Die DB ersetzt die JSONs** (entschieden). Die JSON-Exporter bleiben als Rechenlogik erhalten, schreiben aber
    keine Dateien mehr in den Quarkus-Ordner.
-5. **Ablage im Quarkus-Ordner** (entschieden), Dateiname konfigurierbar über `export.database.file`.
-   Achtung: SQLite kann keine Datei *innerhalb* eines JARs öffnen, siehe offene Frage 1.
+5. **Ablage im Quarkus-Projekt, Ordner neben `resources`** (entschieden): neue Config `export.database.file`,
+   z. B. `/Users/za_jonas/repos/hss/Quarkus/src/main/data/music.db`. Quarkus liest den Pfad aus der Konfiguration.
 6. **Python-Standardbibliothek** (`sqlite3`), keine neue Abhängigkeit.
 
 ## Schlüssel
@@ -220,7 +223,7 @@ Fremdschlüssel und dass zweimal Bauen dieselben Inhalte ergibt.
 
 ```properties
 quarkus.datasource.db-kind=sqlite
-quarkus.datasource.jdbc.url=jdbc:sqlite:${MUSIC_DB_PATH}   (Pfad je nach Antwort auf offene Frage 1)
+quarkus.datasource.jdbc.url=jdbc:sqlite:${MUSIC_DB_PATH}   (z. B. .../Quarkus/src/main/data/music.db)
 quarkus.datasource.jdbc.max-size=4
 quarkus.datasource.jdbc.max-lifetime=5M        # Verbindungen erneuern -> neue DB nach Export wird gesehen
 quarkus.hibernate-orm.dialect=org.hibernate.community.dialect.SQLiteDialect
@@ -260,11 +263,8 @@ kommen.
 
 ## Offene Fragen
 
-1. **DB im Quarkus-Ordner und JAR:** Liegt die Datei unter `src/main/resources`, wird sie ins JAR gepackt, und
-   SQLite kann sie dort nicht öffnen. Entweder kopiert Quarkus sie beim Start in eine echte Datei (z. B. `/tmp`),
-   oder sie liegt in einem eigenen Ordner neben den Resources (z. B. `src/main/data/`) und Quarkus bekommt den Pfad.
-2. **Wo läuft Quarkus produktiv** und wie kommt die Datei dorthin (gleicher Rechner, Deploy, Docker)?
-3. Nutzt das Backend schon **Hibernate/Panache** oder liest es die JSONs direkt (Jackson)? Ohne ORM wäre schlankes
+1. **Wo läuft Quarkus produktiv** und wie kommt die Datei dorthin (gleicher Rechner, Deploy, Docker)?
+2. Nutzt das Backend schon **Hibernate/Panache** oder liest es die JSONs direkt (Jackson)? Ohne ORM wäre schlankes
    JDBC/Agroal eine Alternative.
-4. Welche **weiteren Detailseiten** neben dem Album (Künstler, Label, Stadt …) kommen und brauchen eigene Endpunkte?
-5. Spalten in der DB lieber `snake_case` (Vorschlag) oder camelCase wie in den JSONs?
+3. Welche **weiteren Detailseiten** neben dem Album (Künstler, Label, Stadt …) kommen und brauchen eigene Endpunkte?
+4. Spalten in der DB lieber `snake_case` (Vorschlag) oder camelCase wie in den JSONs?
