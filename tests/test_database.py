@@ -115,3 +115,10 @@ def test_export_script_json_flag_writes_both(tmp_path):
     app = _run_export(tmp_path, "--json")
     assert (app / "data" / "music.db").exists()
     assert (app / "resources" / "library.json").exists() and (app / "resources" / "world.json").exists()
+
+
+def test_size_report(tmp_path):
+    from musiccrawler.export.database.report import report
+    path, _ = build(tmp_path)
+    text = report(path, top=5, albums=2)
+    assert "Größte Spalten" in text and "artist.about[].text" in text and "1979/germs--gi" in text

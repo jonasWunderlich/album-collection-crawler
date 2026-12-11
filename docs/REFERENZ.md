@@ -297,6 +297,9 @@ The structure for the app is described in [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNI
   column (empty). Typos stop the export with a clear message. Code: `musiccrawler/export/fields/` (sources, rules,
   config, album), `musiccrawler/export/database/` (schema, rows, tables, writer, checks).
 
+Size report of a finished database (read only): `python analyze_database.py [music.db] [--top 40] [--albums 30]`
+lists size per table, the largest columns, the long texts inside json columns and the largest albums.
+
 Options: `--no-database` (only JSON files as before), `--json` or `export.database.json: true` (database and JSON
 files), `--database-out FILE`, `--fields FILE` (instead of `export.database.fields_file`).
 

@@ -397,6 +397,7 @@ ANTHROPIC_API_KEY=...                            # nur für die KI-Texte
 | `python crawl_entities.py --type city --step venues` | gezielt Künstler, Labels oder Themen nachholen |
 | `python crawl_entities.py --name "Germs" --force` | einen Eintrag komplett neu abfragen |
 | `python export_enriched_library.py` | die SQLite-Datenbank für die Quarkus-App (`--json`: zusätzlich die JSON-Dateien) |
+| `python analyze_database.py` | was in der music.db wie viel Platz braucht (Tabellen, Spalten, größte Alben) |
 | `python export_enriched_library.py --refresh-period-texts 1979` | einen KI-Text bewusst neu schreiben |
 | `python download_covers.py` | interaktiver Cover-Download für Listen in `lists/*.txt` |
 | `python summarize_missing_metadata.py` | Übersicht, wo Discogs- oder MusicBrainz-Daten fehlen |
