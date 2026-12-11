@@ -1,6 +1,8 @@
 # Beispiel: ein Album mit allen Details
 
 > Zum Entscheiden, was in die Album-Details kommt. Gehört zu [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md).
+> **Jonas' Entscheidungen (2026-12-11) stehen in [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md)**
+> (secondaryTypes, labels, format, Bandcamp-Tags, Firmen, MusicBrainz-Genres vorerst aus; Rest an).
 > Das Beispiel zeigt **die Struktur**; Inhalte sind zur Veranschaulichung gewählt und gekürzt (`…`), nicht aus
 > deinen echten Crawl-Daten. Felder in camelCase. Pro Block: woher es kommt, wie groß es ungefähr ist und was zu
 > entscheiden ist.

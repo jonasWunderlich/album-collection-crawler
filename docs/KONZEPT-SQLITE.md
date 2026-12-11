@@ -15,7 +15,14 @@
 - **Die DB-Datei kommt ins Quarkus-Projekt, in einen eigenen Ordner neben `resources`** (z. B.
   `src/main/data/music.db`, konfigurierbar). Alles unter `resources` wird ins JAR gepackt, und SQLite kann keine Datei
   im JAR öffnen. So lassen sich App und Musikdaten unabhängig voneinander aktualisieren.
-- **Jahre und Jahrzehnte** (inkl. KI-Texte) kommen mit in die DB.
+- **Jahre und Jahrzehnte:** die Zusammenfassungen (Zahlen, Top-Listen, Highlights) berechnet Quarkus beim Start
+  selbst aus der Albumtabelle. In die DB kommen nur noch die **KI-Texte** pro Jahr/Jahrzehnt, denn die kann Quarkus
+  nicht selbst erzeugen (und sie kosten Geld).
+- **Welche Album-Details mit welchen Regeln** steht in einer eigenen Datei `export_fields.json` (an/aus,
+  Begrenzungen, Umformungen), siehe [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md).
+- **Genres/Styles:** nur die eigenen aus library.json, keine MusicBrainz-Community-Genres.
+- **Neue Links** (Spotify, Apple Music …) und Last.fm-Hörzahlen brauchen kein neues Attribut: Links sind weitere
+  Einträge in `links`, Hörzahlen fließen in `popularity` ein.
 - **Zusätzlich pro Album** (bisher nur gesammelt, nicht exportiert): Tracklist mit Dauer und Gastmusikern, Credits,
   Format, Release-Land, Notizen, Videos (Discogs), Typ (MusicBrainz), alle Links (u. a. RateYourMusic), Wikipedia
   en + de, Reviews, Bandcamp-Text. Was davon wie detailliert rein soll, wird anhand des
@@ -51,9 +58,8 @@
 | `style` | styles.json | `name` | ein Style |
 | `country` | countries.json | `code` (wie in library.json, z. B. `UK`) | ein Land |
 | `city` | cities.json | `key` (z. B. `Manchester, UK`) | eine Stadt |
-| `year` | year.json | `year` | ein Jahr |
-| `decade` | decade.json | `decade` | ein Jahrzehnt |
-| `overview` | world.json, releaseYears.json | `name` (`world`, `releaseYears`) | ganze Datei als JSON in Spalte `content` |
+| `periodText` | `text`/`textSource` aus year.json, decade.json | `period` (`1979`, `1970s`) + `lang` | ein KI-Text |
+| `overview` | world.json | `name` (`world`) | ganze Datei als JSON in Spalte `content` (offen: auch in Quarkus berechnen?) |
 | `meta` | – | `key` | `schemaVersion`, `exportedAt`, `albumCount` |
 
 Der Album-`key` ist keine Verknüpfungs-ID, sondern nur die eindeutige Adresse für den Detail-Endpunkt
@@ -74,13 +80,11 @@ CREATE TABLE album (
   owned INTEGER, wishlist INTEGER, favorite INTEGER, fan INTEGER, reissue INTEGER, tino INTEGER, wire INTEGER,
   video TEXT, urlCover TEXT, thumbHash TEXT, urlWikipedia TEXT, urlArtist TEXT, urlAlbum TEXT, urlVideo TEXT,
   discogs_artist_id TEXT, discogs_release_id TEXT,
-  -- neu: Details (Inhalt siehe KONZEPT-SQLITE-BEISPIEL.md)
-  type TEXT, secondaryTypes TEXT,          -- "Album", JSON ["Live"]
-  format TEXT,                             -- JSON
-  labels TEXT,                             -- JSON [{"name","catno"}]
-  releaseCountry TEXT, notes TEXT,
-  tracks TEXT, credits TEXT, videos TEXT, links TEXT,
-  wikipedia TEXT, reviews TEXT, bandcamp TEXT
+  -- neu: Details, gesteuert über export_fields.json (aus = Spalte bleibt leer)
+  type TEXT, releaseCountry TEXT, notes TEXT,
+  tracks TEXT, credits TEXT, creditsText TEXT, videos TEXT, links TEXT,   -- JSON (creditsText: Bandcamp-Text)
+  wikipedia TEXT, reviews TEXT, bandcamp TEXT,
+  labels TEXT, format TEXT, bandcampTags TEXT  -- vorerst aus
 );
 CREATE INDEX album_year ON album(releaseYear);
 ```
@@ -124,9 +128,8 @@ prüft, dass jedes Feld, das ein Exporter liefert, eine Spalte hat, damit beim E
 Neue Module, Aufgaben getrennt:
 
 ```
-musiccrawler/export/album_details.py   NEU: baut die neuen Album-Details aus Log-Eintrag + Album-Texten
-                                        (tracks, credits, format, labels, videos, links, wikipedia, reviews, bandcamp …)
-                                        reine Funktionen, kein Schreiben
+musiccrawler/export/fields/            NEU: baut die Album-Details nach export_fields.json
+                                        (Details in KONZEPT-FELDKONFIGURATION.md), reine Funktionen, kein Schreiben
 musiccrawler/export/database/
   schema.py        Tabellen und Spalten (eine Liste pro Tabelle), Schema-Version, CREATE-Anweisungen
   rows.py          Eintrag (dict) -> Zeile: einfache Werte direkt, Listen/Objekte als JSON-Text
@@ -137,7 +140,7 @@ musiccrawler/export/database/
 `export_enriched_library.py`:
 
 1. Wie heute: Library laden, anreichern (Cover, Datum, popularity, thumbHash), Künstler, Labels, Themen, Welt,
-   Jahre/Jahrzehnte berechnen. **Neu:** pro Album `album_details.build(...)` dazu.
+   Jahre/Jahrzehnte berechnen. **Neu:** pro Album die Details nach `export_fields.json`.
 2. Statt der JSON-Dateien: `database.writer.build(file, albums=…, artists=…, labels=…, genres=…, …)`.
 3. Schreiben nach `music.db.tmp`, `checks.py`, bei Erfolg `os.replace` auf `export.database.file`.
 4. Optionen: `export.database.file`, `--database-out FILE`. Übergangsweise `--json` für die alten JSON-Dateien,
@@ -146,7 +149,7 @@ musiccrawler/export/database/
 Bilder und Cover bleiben Dateien, in der DB steht nur der Pfad.
 
 Tests: `tests/test_database.py` baut die DB aus `tests/fixtures/` und prüft Zeilenzahlen, Spalten gegen
-Exporter-Felder und dass zweimal Bauen dieselben Inhalte ergibt; `tests/test_album_details.py` prüft das Umformen
+Exporter-Felder und dass zweimal Bauen dieselben Inhalte ergibt; `tests/test_export_fields.py` prüft Regeln und Umformen
 der Discogs-/MusicBrainz-Daten.
 
 ## Quarkus-Anbindung
@@ -193,6 +196,5 @@ zusammenpassen.
 
 ## Offene Fragen
 
-1. Welche Album-Details wie ausführlich? Siehe [Beispiel](KONZEPT-SQLITE-BEISPIEL.md), dort steht pro Block die Frage.
-2. Reihenfolge: zuerst die DB mit allen heutigen Daten (Quarkus kann umstellen), dann die neuen Album-Details, dann
+1. Reihenfolge: zuerst die DB mit allen heutigen Daten (Quarkus kann umstellen), dann die neuen Album-Details, dann
    der Crawl für Spotify/Apple Music?
