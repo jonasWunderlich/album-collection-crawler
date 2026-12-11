@@ -17,6 +17,8 @@
   Videos (Discogs), Typ (MusicBrainz), alle Links (u. a. RateYourMusic), Wikipedia en + de, Reviews, Bandcamp-Text.
 - **Neu zu crawlen:** Spotify- und Apple-Music-Links (siehe Datenkatalog 1.5).
 - **Keine neuen Kennzahlen:** `communityRating`/`communityVotes` bleiben wie bisher berechnet.
+- **Quarkus:** Native Image auf dem Raspberry Pi, DB als Datei daneben, Zugriff mit schlichtem JDBC (kein ORM).
+  Detail-Endpunkte für Alben, Interpreten, Labels, Städte usw. fragen die DB direkt ab.
 
 ## Ziel
 
@@ -37,7 +39,7 @@ SQLite-Datei bündelt das, ist indiziert abfragbar und bleibt trotzdem **eine Da
 ## Grundentscheidungen (Vorschlag)
 
 1. **Der Crawler erzeugt die DB, Quarkus liest nur.** Das Schema gehört dem Python-Export, Quarkus legt nie
-   Tabellen an (`database.generation=none`) und öffnet die Datei read-only.
+   Tabellen an und öffnet die Datei read-only.
 2. **Die DB wird bei jedem Export komplett neu gebaut** (in eine Temp-Datei, danach atomar umbenannt). Damit ist
    der Import automatisch idempotent: kein Upsert, keine Migrationen, keine Altlasten. Bei ein paar tausend Alben
    dauert das Sekunden.
@@ -69,7 +71,7 @@ Zusätzlich bekommt jede Tabelle `slug` (URL-tauglich, aus `core/entities.make_s
 ## Schema (Entwurf)
 
 Spaltennamen in der DB in `snake_case` (SQL-üblich), in Quarkus/JSON wieder camelCase. Wahlweise geht auch
-camelCase in der DB; Vorschlag ist snake_case, weil Hibernate das ohne Quoting sauber abbildet.
+camelCase in der DB; Vorschlag ist snake_case (SQL-üblich), das Mapping macht der JDBC-Code ohnehin von Hand.
 
 ### Kern
 
@@ -214,26 +216,52 @@ Fremdschlüssel und dass zweimal Bauen dieselben Inhalte ergibt.
 
 ## Quarkus-Anbindung
 
-**Treiber:** Quarkiverse-Extension [`io.quarkiverse.jdbc:quarkus-jdbc-sqlite`](https://docs.quarkiverse.io/quarkus-jdbc-sqlite/dev/index.html)
-(nutzt den xerial-Treiber `sqlite-jdbc`). Wer Native Image braucht: [`quarkus-jdbc-sqlite4j`](https://quarkus.io/blog/sqlite4j-pure-java-sqlite/)
-(reines Java, ohne native Bibliothek).
+### Heute (Stand Jonas, 2026-12-11)
 
-**Dialekt:** `org.hibernate.community.dialect.SQLiteDialect` aus `org.hibernate.orm:hibernate-community-dialects`
-(Version passend zur Hibernate-Version von Quarkus).
+Jeder Service (Alben, Interpreten, Labels, Städte …) ist `@Startup`, liest beim Start seine JSON komplett mit
+Jackson (`objectMapper.readValue`) und baut Indizes im Speicher (nach Name, ID …). Die Dateien kommen über einen
+konfigurierten Pfad (z. B. `library.json.path`) oder aus dem Classpath, im Native Image per
+`quarkus.native.resources.includes`. Danach läuft alles aus dem RAM. Produktiv läuft Quarkus als **Native Image auf
+einem Raspberry Pi**.
+
+### Mit SQLite (entschieden)
+
+- Die `.db` liegt **außerhalb des Native Image als normale Datei auf dem Pi**, Pfad über
+  `quarkus.datasource.jdbc.url`. Neuer Crawler-Export = Datei austauschen + Neustart, kein Neubau.
+  Lokal schreibt der Export sie in den Quarkus-Projektordner neben `resources` (z. B. `src/main/data/music.db`).
+- **AlbumService bleibt `@Startup`**, liest aber per `SELECT` nur die Spalten für die Listen und baut daraus
+  dieselben Indizes wie heute. Filter, Sortierung und Suche bleiben unverändert.
+- **Detail-Endpunkte und Interpreten, Labels, Städte usw.:** keine Initialisierung mehr, jeder Aufruf macht eine
+  einfache SQL-Abfrage per Schlüssel über eine Verbindung aus dem Agroal-Pool.
+- **Zugriff mit schlichtem JDBC, kein ORM** (Hibernate wäre für reines Lesen Ballast, gerade im Native Image).
+  Damit entfällt der Hibernate-Dialekt.
+
+Folgen fürs Schema:
+
+- Die Listenspalten, die AlbumService beim Start braucht, liegen direkt in `album` (keine Joins nötig), Mehrfachwerte
+  für die Liste (Künstler-, Label-, Genre-, Style-Namen) zusätzlich als fertige JSON-Spalte, damit der Start mit einem
+  einzigen `SELECT` auskommt. Die Verbindungstabellen bleiben für die Detail-Abfragen.
+- Die vorberechneten Zusammenfassungen (`stats`) als JSON-Text lassen sich mit Jackson direkt durchreichen.
+
+### Treiber
+
+| Treiber | Pro | Contra |
+|---------|-----|--------|
+| [`quarkus-jdbc-sqlite`](https://docs.quarkiverse.io/quarkus-jdbc-sqlite/dev/index.html) (xerial `sqlite-jdbc`) | liest die Datei direkt von der Platte, nur benötigte Seiten im RAM; bringt eine native Bibliothek für Linux aarch64 mit | native Bibliothek muss im Native Image funktionieren (vor Umsetzung auf dem Pi testen) |
+| [`quarkus-jdbc-sqlite4j`](https://quarkus.io/blog/sqlite4j-pure-java-sqlite/) | reines Java, laut Quarkus problemlos als Native Image | **kopiert die ganze DB beim Öffnen in den RAM**; mit allen Texten kann das auf dem Pi zu viel sein |
+
+Vorschlag: xerial-Treiber; zuerst ein kleiner Native-Build-Test auf dem Pi. Falls der scheitert, sqlite4j, dann aber
+die DB-Größe im Blick behalten (ggf. Volltexte in eine zweite DB-Datei auslagern).
 
 ```properties
 quarkus.datasource.db-kind=sqlite
-quarkus.datasource.jdbc.url=jdbc:sqlite:${MUSIC_DB_PATH}   (z. B. .../Quarkus/src/main/data/music.db)
+quarkus.datasource.jdbc.url=jdbc:sqlite:/pfad/auf/dem/pi/music.db
+quarkus.datasource.jdbc.min-size=1
 quarkus.datasource.jdbc.max-size=4
-quarkus.datasource.jdbc.max-lifetime=5M        # Verbindungen erneuern -> neue DB nach Export wird gesehen
-quarkus.hibernate-orm.dialect=org.hibernate.community.dialect.SQLiteDialect
-quarkus.hibernate-orm.database.generation=none # Schema gehört dem Crawler
 ```
 
 Read-only öffnen (Treiber-Option `open_mode`/`readOnly`; genaue Property beim Umsetzen prüfen).
-
-**Zugriff:** Panache-Entities mit `@Immutable` für `album`, `artist`, `label`, … und `@ManyToMany` über die
-Beziehungstabellen. Für den Detail-Endpunkt eine DTO-Projektion statt Lazy-Loading, damit es wenige Abfragen bleiben.
+Beim Start prüft Quarkus `meta.schemaVersion` und bricht mit klarer Meldung ab, wenn Crawler und App nicht zusammenpassen.
 
 **Endpunkt (Beispiel Album):** `GET /api/albums/{year}/{slug}` liefert
 
@@ -263,8 +291,6 @@ kommen.
 
 ## Offene Fragen
 
-1. **Wo läuft Quarkus produktiv** und wie kommt die Datei dorthin (gleicher Rechner, Deploy, Docker)?
-2. Nutzt das Backend schon **Hibernate/Panache** oder liest es die JSONs direkt (Jackson)? Ohne ORM wäre schlankes
-   JDBC/Agroal eine Alternative.
-3. Welche **weiteren Detailseiten** neben dem Album (Künstler, Label, Stadt …) kommen und brauchen eigene Endpunkte?
-4. Spalten in der DB lieber `snake_case` (Vorschlag) oder camelCase wie in den JSONs?
+1. **Reihenfolge der Umsetzung** (Vorschlag): Phase 1 DB mit allen heutigen JSON-Daten (Quarkus kann umstellen),
+   Phase 2 die neuen Albumfelder (Tracks, Credits, Format, Texte …), Phase 3 neuer Crawl-Schritt für Spotify-/Apple-Music-Links.
+2. Spalten in der DB lieber `snake_case` (Vorschlag) oder camelCase wie in den JSONs?
