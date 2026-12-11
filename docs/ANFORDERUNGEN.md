@@ -5,6 +5,14 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ## Offen
 
+- **music.db verkleinern (später, nach Sichtung auf der Webseite):** Erster echter Export (2026-12-11): 641 MB bei
+  53.480 Alben, fast alles lange Texte (`artist.about` 143 MB, `album.wikipedia` 61 MB, `album.reviews` 30 MB).
+  Für die Performance unkritisch (große Spalten stehen am Zeilenende), kostet nur Platz und Kopierzeit. Jonas will
+  die Texte erst auf der Webseite sehen und dann entscheiden. Ideen, gemessen mit `python analyze_database.py`:
+  Paket A nur über `export_fields.json` (~110–125 MB): Wikipedia nur `summary` (~60 MB), Reviews `maxChars` 1000,
+  Track-Gastmusiker weg, Videos `maxItems` 5, Bandcamp `maxChars` 2000. Paket B braucht Code (Regeln auch für
+  Künstler/Labels/Orte, ~125–165 MB): `about`-Texte von Künstlern, Labels, Städten, Styles kürzen oder nur
+  Zusammenfassungen.
 - **Spotify-, Apple-Music- und RateYourMusic-Links pro Album** crawlen (Quellen siehe [DATENKATALOG.md](DATENKATALOG.md)).
 - **Datenkatalog pflegen:** [DATENKATALOG.md](DATENKATALOG.md) listet, was gesammelt und was davon exportiert wird;
   jede Änderung an Crawl-Schritten oder Exportfeldern wird dort nachgetragen.
