@@ -250,8 +250,16 @@ Folgen fürs Schema:
 | [`quarkus-jdbc-sqlite`](https://docs.quarkiverse.io/quarkus-jdbc-sqlite/dev/index.html) (xerial `sqlite-jdbc`) | liest die Datei direkt von der Platte, nur benötigte Seiten im RAM; bringt eine native Bibliothek für Linux aarch64 mit | native Bibliothek muss im Native Image funktionieren (vor Umsetzung auf dem Pi testen) |
 | [`quarkus-jdbc-sqlite4j`](https://quarkus.io/blog/sqlite4j-pure-java-sqlite/) | reines Java, laut Quarkus problemlos als Native Image | **kopiert die ganze DB beim Öffnen in den RAM**; mit allen Texten kann das auf dem Pi zu viel sein |
 
-Vorschlag: xerial-Treiber; zuerst ein kleiner Native-Build-Test auf dem Pi. Falls der scheitert, sqlite4j, dann aber
-die DB-Größe im Blick behalten (ggf. Volltexte in eine zweite DB-Datei auslagern).
+**Gesetzt: xerial** (Pi 4, Linux aarch64, 64-Bit; Jonas 2026-12-11). **Fallback: sqlite4j**, dann die DB-Größe im
+Blick behalten (ggf. Volltexte in eine zweite DB-Datei auslagern).
+
+Test vor der Umsetzung (Mini-Native-Build):
+
+1. Im Quarkus-Projekt die Abhängigkeit `io.quarkiverse.jdbc:quarkus-jdbc-sqlite` hinzufügen, Datasource wie unten.
+2. Ein Test-Endpunkt `GET /api/db-check`, der per JDBC `SELECT sqlite_version()` ausführt und das Ergebnis liefert.
+3. Native Image für aarch64 bauen (wie bisher für den Pi), auf den Pi kopieren, starten, Endpunkt aufrufen.
+4. Kommt eine Versionsnummer zurück, läuft xerial. Fehler wie `UnsatisfiedLinkError` oder „No native library found
+   for os.name=Linux, os.arch=aarch64“ heißen: Fallback sqlite4j.
 
 ```properties
 quarkus.datasource.db-kind=sqlite
