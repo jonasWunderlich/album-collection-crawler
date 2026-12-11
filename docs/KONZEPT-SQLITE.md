@@ -82,7 +82,7 @@ CREATE TABLE album (
   discogs_artist_id TEXT, discogs_release_id TEXT,
   -- neu: Details, gesteuert über export_fields.json (aus = Spalte bleibt leer)
   type TEXT, releaseCountry TEXT, notes TEXT,
-  tracks TEXT, credits TEXT, creditsText TEXT, videos TEXT, links TEXT,   -- JSON (creditsText: Bandcamp-Text)
+  tracks TEXT, credits TEXT, bandcampCredits TEXT, videos TEXT, links TEXT,   -- JSON; bandcampCredits: Freitext
   wikipedia TEXT, reviews TEXT, bandcamp TEXT,
   labels TEXT, format TEXT, bandcampTags TEXT  -- vorerst aus
 );

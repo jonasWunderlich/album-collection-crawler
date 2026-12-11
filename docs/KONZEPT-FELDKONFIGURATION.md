@@ -52,9 +52,13 @@ Mit deinen Entscheidungen vom 2026-12-11 befüllt:
       "note": "Jonas 2026-12-11: testweise drin, ggf. später reduzieren (maxItems, credits weglassen)"
     },
     "credits": {
-      "enabled": true, "source": ["discogs.extraartists", "bandcamp.credits"],
-      "rules": {"pick": "richest", "stripDiscogsNumber": true, "maxItems": 0},
-      "note": "pick: discogs | bandcamp | richest (die Quelle mit mehr Angaben) | first (erste vorhandene)"
+      "enabled": true, "source": "discogs.extraartists",
+      "rules": {"fields": ["name", "role"], "stripDiscogsNumber": true, "maxItems": 0},
+      "note": "Discogs-Credits als Liste [{name, role}]"
+    },
+    "bandcampCredits": {
+      "enabled": true, "source": "albumTexts.bandcamp.credits",
+      "note": "Jonas 2026-12-11: getrennt von den Discogs-Credits, Freitext; das Frontend stellt beide Formen dar"
     },
     "notes": {
       "enabled": true, "source": "discogs.notes",
@@ -78,7 +82,7 @@ Mit deinen Entscheidungen vom 2026-12-11 befüllt:
     "bandcamp": {
       "enabled": true, "source": "albumTexts.bandcamp",
       "rules": {"fields": ["about"]},
-      "note": "credits gehen in \"credits\" (siehe pick), tags separat"
+      "note": "Credits und Tags sind eigene Attribute (bandcampCredits, bandcampTags)"
     },
     "bandcampTags": {
       "enabled": false, "source": "albumTexts.bandcamp.tags",
@@ -120,10 +124,9 @@ Bewusst kein frei programmierbares Regelwerk, sondern wenige Bausteine, die der 
 Ein unbekannter Regelname oder ein Tippfehler im Attributnamen bricht den Export mit klarer Meldung ab, damit
 nichts still falsch läuft.
 
-**Zu `pick` bei den Credits:** Discogs-Credits sind strukturiert (`name`, `role`), Bandcamp-Credits sind ein
-freier Text. `richest` vergleicht deshalb die Zahl der Discogs-Einträge mit den Zeilen des Bandcamp-Texts.
-Gewinnt Bandcamp, steht der Text in `creditsText` statt einer Liste in `credits`. Quarkus muss beide Formen anzeigen
-können, oder wir stellen auf `discogs` mit `fallback` Bandcamp, dann ist klar, welche Form kommt.
+**Credits (Jonas, 2026-12-11):** zwei getrennte Attribute. `credits` sind die Discogs-Credits als Liste
+(`name`, `role`), `bandcampCredits` der Freitext von Bandcamp. Beide kommen mit, wenn vorhanden; das Frontend zeigt
+die jeweilige Form passend an. `pick` bleibt als Regel für spätere Fälle verfügbar.
 
 ## Analysebericht
 
