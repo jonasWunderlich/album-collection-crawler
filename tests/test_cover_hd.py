@@ -74,3 +74,30 @@ def test_reports_missing_encoder(tmp_path, monkeypatch):
     _jpg(tmp_path / "org" / "1979" / "germs--gi.jpg")
     with pytest.raises(RuntimeError, match="brew install libavif"):
         build_cover_hd(settings)
+
+
+@pytest.mark.skipif(not shutil.which("avifenc"), reason="avifenc fehlt")
+def test_uses_sips_when_pillow_is_broken(tmp_path, monkeypatch):
+    """Jonas' venv: Pillow komplett kaputt ("PIL._imaging uses unknown slot ID 85"), CMYK-JPG und WebP-als-.jpg."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    sips = bin_dir / "sips"  # Ersatz für macOS sips: -s format png <src> --out <dest>
+    sips.write_text(
+        "#!/usr/bin/env python3\nimport sys\nfrom PIL import Image\n"
+        "Image.open(sys.argv[4]).convert('RGB').save(sys.argv[6], 'PNG')\n"
+    )
+    sips.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+
+    def broken(*_args):
+        raise SystemError("module PIL._imaging uses unknown slot ID 85")
+
+    monkeypatch.setattr(hd, "_pillow_to_png", broken)
+    monkeypatch.setattr(hd, "avif_problem", lambda: "SystemError: module PIL._avif uses unknown slot ID 85")
+    settings = _settings(tmp_path)
+    org = tmp_path / "org" / "2024"
+    org.mkdir(parents=True)
+    Image.new("CMYK", (32, 32), (0, 100, 200, 0)).save(org / "cmyk.jpg", "JPEG")
+    Image.new("RGB", (32, 32), (9, 9, 9)).save(org / "fake--webp.jpg", "WEBP")
+    counts = build_cover_hd(settings)
+    assert counts["converted"] == 2, hd.failed_list_file(settings).read_text() if counts["failed"] else ""
