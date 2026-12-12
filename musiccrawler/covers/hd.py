@@ -4,12 +4,16 @@ Hochaufgelöste Cover für die Detailansicht: album_covers/org/<jahr>/<stem>.jpg
 - Quelle bleibt unverändert (JPG, höchstens MAX_ORIGINAL_WIDTH breit); die Auflösung wird nicht verkleinert.
 - Vorhandene AVIFs werden nicht neu gerechnet. Ausnahme: die Quelle ist neuer als das AVIF (Cover ersetzt)
   oder es wird ausdrücklich `force` gesetzt (z. B. nach einer geänderten Qualität).
+- Encoder: Pillow (AVIF im Wheel), sonst avifenc aus libavif (macOS: brew install libavif).
 - Gerechnet wird auf allen CPU-Kernen (workers, 0 = alle), als Phase mit Fortschrittsbalken (s/q wie überall).
 - Geschrieben wird erst in <stem>.avif.part und dann umbenannt: ein Abbruch hinterlässt keine halben Dateien.
 """
 
 import logging
 import os
+import shutil
+import subprocess
+import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,7 +46,7 @@ class CoverHdSettings:
 def avif_problem() -> Optional[str]:
     """None, wenn Pillow AVIF schreiben kann, sonst der Grund (z. B. der Importfehler von PIL._avif)."""
     try:
-        from PIL import _avif  # noqa: F401  (fehlt, wenn Pillow ohne libavif aus dem Quellcode gebaut wurde)
+        from PIL import _avif  # noqa: F401  (fehlt/bricht bei Pillow ohne libavif oder unpassendem Python-Build)
 
         return None
     except Exception as exc:
@@ -51,6 +55,28 @@ def avif_problem() -> Optional[str]:
 
 def avif_supported() -> bool:
     return avif_problem() is None
+
+
+def avifenc_path() -> Optional[str]:
+    """Kommandozeilen-Encoder aus libavif (macOS: brew install libavif), Ausweichweg ohne Pillow-AVIF."""
+    return shutil.which("avifenc")
+
+
+def choose_encoder() -> str:
+    """'pillow' oder 'avifenc'; RuntimeError mit Reparaturhinweis, wenn keiner geht."""
+    problem = avif_problem()
+    if problem is None:
+        return "pillow"
+    if avifenc_path():
+        log.info("   Pillow ohne AVIF (%s), nehme avifenc.", problem)
+        return "avifenc"
+    import PIL
+
+    raise RuntimeError(
+        f"Pillow {PIL.__version__} kann kein AVIF schreiben ({problem}) und avifenc fehlt. "
+        "Am einfachsten: brew install libavif (bringt avifenc mit). Alternativ ein Pillow-Wheel, "
+        "das zur Python-Version passt: python -m pip install --force-reinstall --no-cache-dir --only-binary :all: Pillow"
+    )
 
 
 def target_for(source: Path, settings: CoverHdSettings) -> Path:
@@ -76,21 +102,46 @@ def needs_update(source: Path, target: Path, force: bool = False) -> bool:
     return source.stat().st_mtime > target.stat().st_mtime
 
 
-def convert(source: Path, target: Path, quality: int, speed: int) -> None:
+def convert(source: Path, target: Path, quality: int, speed: int, encoder: str = "pillow") -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if encoder == "avifenc":
+        _convert_avifenc(source, target, quality, speed)
+        return
     from PIL import Image
 
-    target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
     with Image.open(source) as image:
         image.convert("RGB").save(part, "AVIF", quality=quality, speed=speed)
     os.replace(part, target)
 
 
-def _convert_job(job: Tuple[str, str, int, int]) -> Tuple[int, str]:
+def _convert_avifenc(source: Path, target: Path, quality: int, speed: int) -> None:
+    """avifenc liest JPG/PNG direkt; andere Formate gehen erst über PNG. Geschrieben wird im Temp-Ordner."""
+    with tempfile.TemporaryDirectory(prefix="cover-hd-") as tmp:
+        src = source
+        if source.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+            from PIL import Image
+
+            src = Path(tmp) / "source.png"
+            with Image.open(source) as image:
+                image.convert("RGB").save(src, "PNG")
+        out = Path(tmp) / "out.avif"
+        result = subprocess.run(
+            [avifenc_path() or "avifenc", "-q", str(quality), "-s", str(speed), "-y", "420", "-j", "1", str(src), str(out)],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode != 0 or not out.is_file():
+            lines = (result.stderr or result.stdout or "").strip().splitlines()
+            raise RuntimeError(lines[-1] if lines else f"avifenc exit {result.returncode}")
+        shutil.move(str(out), str(target))
+
+
+def _convert_job(job: Tuple[str, str, int, int, str]) -> Tuple[int, str]:
     """Im Worker-Prozess: (Bytes, "") oder (0, Fehlermeldung)."""
-    source, target, quality, speed = job
+    source, target, quality, speed, encoder = job
     try:
-        convert(Path(source), Path(target), quality, speed)
+        convert(Path(source), Path(target), quality, speed, encoder)
         return Path(target).stat().st_size, ""
     except Exception as exc:  # ein kaputtes Bild soll die anderen nicht aufhalten
         Path(target + ".part").unlink(missing_ok=True)
@@ -107,20 +158,12 @@ def build_cover_hd(settings: CoverHdSettings, force: bool = False) -> Dict[str, 
     counts["existing"] = len(sources) - len(todo)
     if not todo:
         return counts
-    problem = avif_problem()
-    if problem:
-        import PIL
-
-        raise RuntimeError(
-            f"Pillow {PIL.__version__} kann kein AVIF schreiben ({problem}). Meist wurde Pillow ohne libavif "
-            "aus dem Quellcode gebaut; das fertige Wheel bringt AVIF mit: "
-            "python -m pip install --force-reinstall --no-cache-dir --only-binary :all: Pillow"
-        )
+    encoder = choose_encoder()
 
     workers = min(max(1, int(settings.workers or 0) or os.cpu_count() or 1), len(todo))
-    jobs = [(str(s), str(t), int(settings.quality), int(settings.speed)) for s, t in todo]
+    jobs = [(str(s), str(t), int(settings.quality), int(settings.speed), encoder) for s, t in todo]
     with Phase("Hochaufgelöste Cover (AVIF)", total=len(jobs), progress_seconds=10) as phase:
-        log.info("   %d Cover umwandeln (Qualität %d), mit %d Prozessen.", len(jobs), settings.quality, workers)
+        log.info("   %d Cover umwandeln (Qualität %d, %s), mit %d Prozessen.", len(jobs), settings.quality, encoder, workers)
         executor = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
         try:
             results = executor.map(_convert_job, jobs, chunksize=8) if executor else map(_convert_job, jobs)
