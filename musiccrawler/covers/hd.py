@@ -126,25 +126,60 @@ def _sniff(path: Path) -> str:
     return "other"
 
 
-def _convert_avifenc(source: Path, target: Path, quality: int, speed: int) -> None:
-    """avifenc liest nur echte JPG/PNG; alles andere geht erst über Pillow nach PNG. Geschrieben wird im Temp-Ordner."""
-    with tempfile.TemporaryDirectory(prefix="cover-hd-") as tmp:
-        src = source
-        if _sniff(source) == "other":
-            from PIL import Image
+def _pillow_to_png(source: Path, dest: Path) -> None:
+    from PIL import Image
 
-            src = Path(tmp) / "source.png"
-            with Image.open(source) as image:
-                image.convert("RGB").save(src, "PNG")
+    with Image.open(source) as image:
+        image.convert("RGB").save(dest, "PNG")
+
+
+def _to_png(source: Path, dest: Path) -> None:
+    """Bild als PNG für avifenc: erst Pillow, sonst macOS `sips` (kann WebP, GIF, CMYK-JPG, HEIC …)."""
+    try:
+        _pillow_to_png(source, dest)
+        return
+    except Exception as exc:  # Pillow fehlt/kaputt (z. B. "unknown slot ID 85") oder kann das Bild nicht lesen
+        pillow_error = f"{type(exc).__name__}: {exc}"
+    sips = shutil.which("sips")
+    if not sips:
+        raise RuntimeError(f"nach PNG nicht möglich (Pillow: {pillow_error}; sips fehlt)")
+    result = subprocess.run([sips, "-s", "format", "png", str(source), "--out", str(dest)], capture_output=True, text=True)
+    if result.returncode != 0 or not dest.is_file():
+        lines = (result.stderr or result.stdout or "").strip().splitlines()
+        raise RuntimeError(f"nach PNG nicht möglich (Pillow: {pillow_error}; sips: {lines[-1] if lines else result.returncode})")
+
+
+def _run_avifenc(src: Path, out: Path, quality: int, speed: int) -> str:
+    """'' bei Erfolg, sonst die letzte Zeile der Fehlermeldung."""
+    result = subprocess.run(
+        [avifenc_path() or "avifenc", "-q", str(quality), "-s", str(speed), "-y", "420", "-j", "1", str(src), str(out)],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 0 and out.is_file():
+        return ""
+    lines = (result.stderr or result.stdout or "").strip().splitlines()
+    return lines[-1] if lines else f"avifenc exit {result.returncode}"
+
+
+def _convert_avifenc(source: Path, target: Path, quality: int, speed: int) -> None:
+    """
+    avifenc liest nur JPG/PNG, und manche JPGs auch nicht (z. B. CMYK: "Couldn't read unknown file").
+    Dann geht das Bild erst nach PNG (Pillow oder sips) und noch einmal durch avifenc. Geschrieben wird im Temp-Ordner.
+    """
+    with tempfile.TemporaryDirectory(prefix="cover-hd-") as tmp:
         out = Path(tmp) / "out.avif"
-        result = subprocess.run(
-            [avifenc_path() or "avifenc", "-q", str(quality), "-s", str(speed), "-y", "420", "-j", "1", str(src), str(out)],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode != 0 or not out.is_file():
-            lines = (result.stderr or result.stdout or "").strip().splitlines()
-            raise RuntimeError(lines[-1] if lines else f"avifenc exit {result.returncode}")
+        error = "kein JPG/PNG"
+        if _sniff(source) != "other":
+            error = _run_avifenc(source, out, quality, speed)
+            if not error:
+                shutil.move(str(out), str(target))
+                return
+        png = Path(tmp) / "source.png"
+        _to_png(source, png)
+        retry = _run_avifenc(png, out, quality, speed)
+        if retry:
+            raise RuntimeError(f"{error}; über PNG: {retry}")
         shutil.move(str(out), str(target))
 
 
