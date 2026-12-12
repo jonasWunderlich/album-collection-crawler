@@ -231,6 +231,11 @@ It is save in the original format but in a smaller size (1200px/1200px).
 
 A smaller variant (400px/400px) in the webp format for the actually usage is put at ***export/thumb/{{releaseYear}}/{{generatedCoverFilename}}.webp***.
 
+For the album detail view, `export_cover_hd.py` converts the high-resolution covers (`album_covers/org`, up to 1400px)
+to AVIF at ***export/cover-hd/{{releaseYear}}/{{generatedCoverFilename}}.avif*** (`export.cover_hd`: quality 65, all CPU
+cores). Existing AVIFs are only rebuilt when the source is newer or with `--force`. On the server they live in
+`cover/hd/`, so the frontend loads `/cover/hd/<album key>.avif`.
+
 Then the original json with the additional metadata and the cover file ist used to build the static page.
 
 ***Pages***

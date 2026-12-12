@@ -1,5 +1,5 @@
 python-dotenv
-Pillow
+Pillow>=11.3  # AVIF für export_cover_hd.py
 thefuzz
 questionary
 rich
