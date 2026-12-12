@@ -3,9 +3,11 @@ import os
 import pytest
 from PIL import Image
 
+import shutil
+
+import musiccrawler.covers.hd as hd
 from musiccrawler.covers.hd import CoverHdSettings, avif_supported, build_cover_hd, find_sources, target_for
 
-pytestmark = pytest.mark.skipif(not avif_supported(), reason="Pillow ohne AVIF")
 
 
 def _settings(tmp_path):
@@ -17,6 +19,7 @@ def _jpg(path, color=(200, 40, 40)):
     Image.new("RGB", (64, 64), color).save(path, "JPEG")
 
 
+@pytest.mark.skipif(not avif_supported(), reason="Pillow ohne AVIF")
 def test_converts_and_skips_existing(tmp_path):
     settings = _settings(tmp_path)
     _jpg(tmp_path / "org" / "1979" / "germs--gi.jpg")
@@ -34,6 +37,7 @@ def test_converts_and_skips_existing(tmp_path):
     assert build_cover_hd(settings, force=True)["converted"] == 1
 
 
+@pytest.mark.skipif(not avif_supported(), reason="Pillow ohne AVIF")
 def test_reconverts_replaced_source(tmp_path):
     settings = _settings(tmp_path)
     source = tmp_path / "org" / "2001" / "a--b.jpg"
@@ -43,3 +47,25 @@ def test_reconverts_replaced_source(tmp_path):
     old = target.stat().st_mtime
     os.utime(target, (old - 100, old - 100))
     assert build_cover_hd(settings)["converted"] == 1
+
+
+@pytest.mark.skipif(not shutil.which("avifenc"), reason="avifenc fehlt")
+def test_falls_back_to_avifenc(tmp_path, monkeypatch):
+    monkeypatch.setattr(hd, "avif_problem", lambda: "SystemError: module PIL._avif uses unknown slot ID 85")
+    settings = _settings(tmp_path)
+    _jpg(tmp_path / "org" / "1979" / "germs--gi.jpg")
+    Image.new("RGB", (32, 32), (0, 90, 200)).save(tmp_path / "org" / "1979" / "other.webp", "WEBP")
+    counts = build_cover_hd(settings)
+    assert counts["converted"] == 2 and counts["failed"] == 0
+    for name in ("germs--gi", "other"):
+        assert (tmp_path / "hd" / "1979" / f"{name}.avif").read_bytes()[4:12] == b"ftypavif"
+    assert not list((tmp_path / "hd").rglob("*.part"))
+
+
+def test_reports_missing_encoder(tmp_path, monkeypatch):
+    monkeypatch.setattr(hd, "avif_problem", lambda: "kaputt")
+    monkeypatch.setattr(hd, "avifenc_path", lambda: None)
+    settings = _settings(tmp_path)
+    _jpg(tmp_path / "org" / "1979" / "germs--gi.jpg")
+    with pytest.raises(RuntimeError, match="brew install libavif"):
+        build_cover_hd(settings)
