@@ -3,7 +3,8 @@ Bandcamp.
 
 - find_links(): sucht Album- und Künstler-/Label-Seite über die öffentliche Suche
 - fetch_cover(): lädt das Cover in hoher Auflösung von einer Albumseite
-- fetch_album_details(): Beschreibung, Credits, Tags, Tracks einer Albumseite
+- fetch_album_details(): Beschreibung, Credits, Tags, Tracks und ID einer Albumseite
+- fetch_item_ids(): nur die Bandcamp-ID (album_id bzw. track_id) einer Album- oder Track-Seite
 - fetch_band_details(): Bio, Ort und Bild einer Künstler- oder Label-Seite
 """
 
@@ -120,6 +121,32 @@ def _track(item: Dict) -> Dict:
     }
 
 
+def parse_item_ids(html: str) -> Dict[str, int]:
+    """
+    Bandcamp-ID einer Album- oder Track-Seite, z. B. für den Embedded Player:
+    {"album_id": 2497221679} bzw. {"track_id": 123} bei einer Track-Seite; {} wenn keine ID zu finden ist.
+
+    Quelle: <meta name="bc-page-properties"> (item_type "a"/"t", item_id),
+    sonst die Player-URL in og:video (".../EmbeddedPlayer/v=2/album=2497221679/...").
+    """
+    props = _first(r'<meta\s+name="bc-page-properties"\s+content="([^"]*)"', html)
+    if props:
+        try:
+            data = json.loads(html_lib.unescape(props))
+        except ValueError:
+            data = {}
+        key = {"a": "album_id", "t": "track_id"}.get(str(data.get("item_type", "")))
+        item_id = data.get("item_id")
+        if key and str(item_id).isdigit():
+            return {key: int(item_id)}
+
+    video = _first(r'<meta\s+property="og:video(?::secure_url)?"\s+content="([^"]*)"', html)
+    match = re.search(r"/(album|track)=(\d+)", video)
+    if match:
+        return {f"{match.group(1)}_id": int(match.group(2))}
+    return {}
+
+
 def parse_album_page(html: str, url: str = "") -> Dict:
     """
     Zieht Beschreibung, Credits, Tags, Erscheinungsdatum und Tracks (inkl. Lyrics,
@@ -145,6 +172,7 @@ def parse_album_page(html: str, url: str = "") -> Dict:
         "release_date": data.get("datePublished", ""),
         "image": data.get("image", "") if isinstance(data.get("image"), str) else "",
         "tracks": [_track(t) for t in tracks_data],
+        **parse_item_ids(html),
     }
 
 
@@ -157,6 +185,14 @@ def fetch_album_details(album_link: str) -> Optional[Dict]:
         return None
     page = fetch(album_link, timeout=15).body.decode("utf-8", errors="ignore")
     return parse_album_page(page, album_link) or None
+
+
+def fetch_item_ids(album_link: str) -> Optional[Dict[str, int]]:
+    """Lädt eine Bandcamp-Album- oder Track-Seite und gibt parse_item_ids() zurück (None ohne gültigen Link)."""
+    if not album_link or not album_link.startswith("http"):
+        return None
+    page = fetch(album_link, timeout=15).body.decode("utf-8", errors="ignore")
+    return parse_item_ids(page)
 
 
 # ── Künstler- und Label-Seiten ────────────────────────────────────────────

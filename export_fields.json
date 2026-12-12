@@ -59,8 +59,8 @@
         },
         "bandcamp": {
             "enabled": true, "source": "albumTexts.bandcamp",
-            "rules": {"fields": ["about"]},
-            "note": "Credits und Tags sind eigene Attribute (bandcampCredits, bandcampTags)"
+            "rules": {"fields": ["about", "albumId", "trackId"]},
+            "note": "Credits und Tags sind eigene Attribute (bandcampCredits, bandcampTags); albumId/trackId für den Embedded Player"
         },
         "bandcampTags": {
             "enabled": false, "source": "albumTexts.bandcamp.tags",

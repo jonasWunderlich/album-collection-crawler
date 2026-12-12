@@ -149,7 +149,7 @@ sich ändern, ohne dass sich das Schema ändert: das Frontend sollte jede dieser
 | `links` | json | `[{"portal": "rateyourmusic", "url": "…"}, {"portal": "wikipedia", "lang": "de", "url": "…"}, …]` | an |
 | `wikipedia` | json | `[{"lang": "en", "title": "…", "url": "…", "summary": "Einleitung", "text": "ganzer Artikel", "license": "CC BY-SA 4.0"}]` | an |
 | `reviews` | json | `[{"source": "Pitchfork", "url": "…", "title": "…", "author": "…", "date": "…", "rating": "9.0", "ratingMax": "10", "text": "…", "license": "…"}]` | an |
-| `bandcamp` | json | `{"about": "Beschreibungstext"}` | an |
+| `bandcamp` | json | `{"about": "Beschreibungstext", "albumId": 2497221679}` | an |
 | `secondaryTypes` | json | `["Live", "Compilation"]` | aus |
 | `labels` | json | `[{"name": "Slash", "catno": "SR 103"}]` | aus |
 | `format` | text | `"Vinyl, LP, Album"` | aus |
@@ -165,6 +165,10 @@ Hinweise:
 - `links.portal` ist ein kurzer Name: `rateyourmusic`, `allmusic`, `wikidata`, `wikipedia` (mit `lang`), `discogs`
   (Release), `discogsMaster`, `musicbrainz`, `bandcamp`, `youtube`, später `spotify`, `applemusic` …; unbekannte
   Seiten heißen nach ihrer Domain.
+- `bandcamp.albumId` (Zahl) ist die Bandcamp-ID des Albums, z. B. für den Embedded Player
+  (`https://bandcamp.com/EmbeddedPlayer/album=2497221679/…`). Ist die verlinkte Seite (`urlAlbum`) eine Track-Seite,
+  steht dort stattdessen `trackId` (Player-URL mit `track=…`). Ohne bekannte ID fehlt das Feld; `about` kann
+  ebenfalls fehlen, `bandcamp` ist dann z. B. nur `{"albumId": …}`.
 - `tracks[].duration` ist Text (`"2:21"`, kann leer sein). `position` ist bei Vinyl `A1`/`B2`, sonst `1`, `2`, …
 - `reviews[].text` ist fremder Text; für die öffentliche Seite besser kürzen und auf `url` verlinken.
 - Texte (`wikipedia[].text`, `reviews[].text`) können groß sein (bis ca. 100 KB): in der Liste nie mitladen.
@@ -251,3 +255,9 @@ Alternativ rechnet das Backend diese Zahlen in Java aus der Albumliste im Speich
    Zeile per Schlüssel ab und liest die json-Spalten mit den bisherigen DTO-Klassen.
 7. JSON-Ladecode, Pfad-Properties (`library.json.path` …) und `quarkus.native.resources.includes` für die JSONs
    entfernen.
+
+## Änderungen
+
+| Datum | Änderung | `schemaVersion` |
+|-------|----------|-----------------|
+| 2026-12-12 | `album.bandcamp` bekommt `albumId` bzw. `trackId` (Zahl) für den Bandcamp Embedded Player | bleibt 1 |

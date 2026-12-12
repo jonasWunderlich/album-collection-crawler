@@ -43,7 +43,8 @@ def sources(monkeypatch, tmp_path):
         "lang": lang, "title": title, "url": f"https://{lang}.wikipedia.org/wiki/x", "summary": "S", "license": "CC BY-SA 4.0",
         "text": "S\n\n== Critical reception ==\nLoved by critics." if lang == "en" else "S"})
     monkeypatch.setattr(module.bandcamp, "fetch_album_details", lambda link: calls.append("bandcamp") or {
-        "about": "About", "credits": "", "tracks": [{"position": 1, "title": "What We Do Is Secret", "duration": 41, "lyrics": "secret"}]})
+        "about": "About", "credits": "", "album_id": 2497221679, "tracks": [{"position": 1, "title": "What We Do Is Secret", "duration": 41, "lyrics": "secret"}]})
+    monkeypatch.setattr(module.bandcamp, "fetch_item_ids", lambda link: calls.append("bandcamp-id") or {})
     monkeypatch.setattr(module.lrclib, "fetch_lyrics", lambda artist, track, album, duration: calls.append(("lrclib", artist, track, duration)) or None)
     monkeypatch.setattr(module.reviews, "fetch_review", lambda url: calls.append("review") or {"source": "pitchfork.com", "url": url, "text": "Great"})
     return calls, tmp_path
@@ -55,10 +56,11 @@ def test_all_steps_write_texts_file_and_status(album, entry, sources):
 
     assert calls == ["wikidata", "wiki-en", "wiki-de", "bandcamp", ("lrclib", "Germs", "Communist Eyes", 141), "review"]
     assert {name: s["status"] for name, s in entry["texts"].items()} == {
-        "wikipedia": "found", "bandcamp": "found", "lyrics": "found", "reviews": "found"}
+        "wikipedia": "found", "bandcamp": "found", "bandcampId": "found", "lyrics": "found", "reviews": "found"}
 
     texts = json.loads((base / "1979" / "g" / "germs--gi.json").read_text())
     assert texts["album"] == "Germs - (GI)"
+    assert texts["bandcamp"]["album_id"] == 2497221679
     assert [a["lang"] for a in texts["wikipedia"]] == ["en", "de"]
     assert texts["lyrics"]["tracks"][0]["source"] == "Bandcamp"
     assert texts["lyrics"]["links"] == ["https://genius.com/albums/germs/gi"]
@@ -120,3 +122,29 @@ def test_http_404_counts_as_not_found(album, entry, sources, monkeypatch):
     cfg = {"albumTexts": {"wikipedia": {"enabled": False}, "lyrics": {"enabled": False}, "reviews": {"enabled": False}}}
     AlbumTextEnricher(AlbumTextSettings.from_config(cfg)).enrich(album, entry)
     assert entry["texts"]["bandcamp"]["status"] == "not_found"
+
+
+ONLY_BANDCAMP_ID = {"albumTexts": {s: {"enabled": False} for s in ("wikipedia", "bandcamp", "lyrics", "reviews")}}
+
+
+def test_bandcamp_id_is_backfilled_without_touching_texts(album, entry, sources, monkeypatch):
+    calls, base = sources
+    old = {"about": "Altes About", "credits": "C", "tracks": []}
+    store.save_texts(album, {"bandcamp": old, "wikipedia": [{"lang": "en", "text": "W"}]}, base)
+    entry["texts"] = {"bandcamp": {"status": "found", "checked": "2026-12-01"}}
+    monkeypatch.setattr(module.bandcamp, "fetch_item_ids", lambda link: calls.append("ids") or {"track_id": 42})
+
+    assert AlbumTextEnricher(AlbumTextSettings.from_config(ONLY_BANDCAMP_ID)).enrich(album, entry)
+    texts = json.loads((base / "1979" / "g" / "germs--gi.json").read_text())
+    assert calls == ["ids"]
+    assert texts["bandcamp"] == {**old, "track_id": 42}
+    assert texts["wikipedia"] == [{"lang": "en", "text": "W"}]
+    assert entry["texts"]["bandcampId"]["status"] == "found"
+
+
+def test_bandcamp_id_not_fetched_when_known(album, entry, sources, monkeypatch):
+    calls, base = sources
+    store.save_texts(album, {"bandcamp": {"about": "A", "album_id": 1}}, base)
+    monkeypatch.setattr(module.bandcamp, "fetch_item_ids", lambda link: calls.append("ids") or {})
+    AlbumTextEnricher(AlbumTextSettings.from_config(ONLY_BANDCAMP_ID)).enrich(album, entry)
+    assert calls == [] and entry["texts"]["bandcampId"]["status"] == "found"

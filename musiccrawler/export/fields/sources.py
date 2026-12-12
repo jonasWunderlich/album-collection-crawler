@@ -166,6 +166,10 @@ def tx_bandcamp(ctx: Context) -> Optional[Dict[str, Any]]:
     result = {k: data.get(k) for k in ("about", "credits", "tags", "release_date", "url") if data.get(k)}
     if "release_date" in result:
         result["releaseDate"] = result.pop("release_date")
+    # Bandcamp-ID für den Embedded Player: albumId (Albumseite) oder trackId (Track-Seite), fehlt sonst
+    for key, name in (("album_id", "albumId"), ("track_id", "trackId")):
+        if isinstance(data.get(key), int):
+            result[name] = data[key]
     return result or None
 
 
