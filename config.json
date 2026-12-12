@@ -50,6 +50,7 @@
         "years_file": "releaseYears.json",
         "cover_base_dir": "cover",
         "thumb_hash": { "enabled": true, "cache_file": "export/thumbhash-cache.json", "workers": 0 },
+        "cover_hd": { "enabled": true, "source_dir": "album_covers/org", "out_dir": "export/cover-hd", "quality": 65, "speed": 6, "workers": 0 },
         "album_texts": { "enabled": true, "out_dir": "export/album-texts", "url_prefix": "album-texts" },
         "album_artists": { "enabled": true, "file": "albumArtists.json" },
         "publishers": { "enabled": true, "file": "publisher.json" },
