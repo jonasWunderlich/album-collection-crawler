@@ -55,9 +55,14 @@ def test_falls_back_to_avifenc(tmp_path, monkeypatch):
     settings = _settings(tmp_path)
     _jpg(tmp_path / "org" / "1979" / "germs--gi.jpg")
     Image.new("RGB", (32, 32), (0, 90, 200)).save(tmp_path / "org" / "1979" / "other.webp", "WEBP")
+    # .jpg, das eigentlich WebP bzw. GIF ist: avifenc liest das nicht ("Couldn't read unknown file")
+    Image.new("RGB", (32, 32), (9, 9, 9)).save(tmp_path / "org" / "1979" / "fake--webp.jpg", "WEBP")
+    Image.new("RGB", (32, 32), (9, 9, 9)).save(tmp_path / "org" / "1979" / "fake--gif.jpg", "GIF")
+    (tmp_path / "org" / "1979" / "broken.jpg").write_bytes(b"not an image")
     counts = build_cover_hd(settings)
-    assert counts["converted"] == 2 and counts["failed"] == 0
-    for name in ("germs--gi", "other"):
+    assert counts["converted"] == 4 and counts["failed"] == 1
+    assert "broken.jpg" in hd.failed_list_file(settings).read_text(encoding="utf-8")
+    for name in ("germs--gi", "other", "fake--webp", "fake--gif"):
         assert (tmp_path / "hd" / "1979" / f"{name}.avif").read_bytes()[4:12] == b"ftypavif"
     assert not list((tmp_path / "hd").rglob("*.part"))
 
