@@ -39,13 +39,18 @@ class CoverHdSettings:
         return cls(**{k: cfg[k] for k in cls.__dataclass_fields__ if k in cfg})
 
 
-def avif_supported() -> bool:
+def avif_problem() -> Optional[str]:
+    """None, wenn Pillow AVIF schreiben kann, sonst der Grund (z. B. der Importfehler von PIL._avif)."""
     try:
-        from PIL import features
+        from PIL import _avif  # noqa: F401  (fehlt, wenn Pillow ohne libavif aus dem Quellcode gebaut wurde)
 
-        return bool(features.check("avif"))
-    except Exception:
-        return False
+        return None
+    except Exception as exc:
+        return f"{type(exc).__name__}: {exc}"
+
+
+def avif_supported() -> bool:
+    return avif_problem() is None
 
 
 def target_for(source: Path, settings: CoverHdSettings) -> Path:
@@ -102,8 +107,15 @@ def build_cover_hd(settings: CoverHdSettings, force: bool = False) -> Dict[str, 
     counts["existing"] = len(sources) - len(todo)
     if not todo:
         return counts
-    if not avif_supported():
-        raise RuntimeError("Pillow kann kein AVIF schreiben. Bitte Pillow >= 11.3 installieren: pip install -U Pillow")
+    problem = avif_problem()
+    if problem:
+        import PIL
+
+        raise RuntimeError(
+            f"Pillow {PIL.__version__} kann kein AVIF schreiben ({problem}). Meist wurde Pillow ohne libavif "
+            "aus dem Quellcode gebaut; das fertige Wheel bringt AVIF mit: "
+            "python -m pip install --force-reinstall --no-cache-dir --only-binary :all: Pillow"
+        )
 
     workers = min(max(1, int(settings.workers or 0) or os.cpu_count() or 1), len(todo))
     jobs = [(str(s), str(t), int(settings.quality), int(settings.speed)) for s, t in todo]
