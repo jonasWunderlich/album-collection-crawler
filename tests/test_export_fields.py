@@ -41,7 +41,7 @@ ENTRY = {
 TEXTS = {
     "wikipedia": [{"lang": "en", "title": "(GI)", "url": "https://en.wikipedia.org/wiki/GI_(album)", "summary": "S", "text": "T", "image": "i", "license": "CC"}],
     "reviews": [{"source": "Pitchfork", "rating": "9", "rating_max": "10", "text": "Great."}],
-    "bandcamp": {"about": "About", "credits": "Darby Crash - vocals", "tags": ["punk"], "tracks": [{"position": 1, "title": "Track", "duration": 125}]},
+    "bandcamp": {"about": "About", "credits": "Darby Crash - vocals", "tags": ["punk"], "album_id": 2497221679, "tracks": [{"position": 1, "title": "Track", "duration": 125}]},
 }
 ALBUM = {"title": "(GI)", "albumArtist": ["Germs"], "discogs_release_id": "374364",
          "urlAlbum": "https://feedingtuberecords.bandcamp.com/track/germs-gi"}
@@ -84,7 +84,7 @@ def test_texts_rules():
     result = details()
     assert "image" not in result["wikipedia"][0]
     assert result["reviews"][0]["ratingMax"] == "10" and "rating_max" not in result["reviews"][0]
-    assert result["bandcamp"] == {"about": "About"}
+    assert result["bandcamp"] == {"about": "About", "albumId": 2497221679}
     assert result["videos"] == [{"url": "https://www.youtube.com/watch?v=x", "title": "Lexicon Devil", "duration": 104}]
 
 

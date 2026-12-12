@@ -24,6 +24,16 @@ def test_bandcamp_album_page():
     assert details["publisher"] == "Feeding Tube Records"
     assert details["tracks"][0] == {"position": 1, "title": "What We Do Is Secret", "duration": 41, "lyrics": "What we do is secret"}
     assert details["tracks"][1]["duration"] == 141
+    assert details["album_id"] == 2497221679
+
+
+def test_bandcamp_item_ids():
+    video = '<meta property="og:video" content="https://bandcamp.com/EmbeddedPlayer/v=2/{}=123/size=large/">'
+    assert bandcamp.parse_item_ids(video.format("album")) == {"album_id": 123}
+    assert bandcamp.parse_item_ids(video.format("track")) == {"track_id": 123}
+    props = '<meta name="bc-page-properties" content="{&quot;item_type&quot;:&quot;t&quot;,&quot;item_id&quot;:77}">'
+    assert bandcamp.parse_item_ids(props + video.format("album")) == {"track_id": 77}
+    assert bandcamp.parse_item_ids("<html></html>") == {}
 
 
 def test_review_from_ld_json():

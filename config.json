@@ -12,6 +12,7 @@
         "max_tracks": 40,
         "wikipedia": { "enabled": true, "full": false },
         "bandcamp": { "enabled": true, "full": false },
+        "bandcampId": { "enabled": true, "full": false },
         "lyrics": { "enabled": false, "full": false },
         "reviews": { "enabled": true, "full": false }
     },

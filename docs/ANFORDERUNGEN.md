@@ -30,6 +30,10 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ### Export (`export_enriched_library.py`)
 
+- **Bandcamp-ID für den Embedded Player (PR #55):** `album.bandcamp` enthält `albumId` (bzw. `trackId` bei einer
+  Track-Seite). Neue Alben bekommen die ID beim Schritt `bandcamp`, bestehende über den Schritt `bandcampId`
+  (lädt nur die Bandcamp-Seite, ändert keine anderen Texte).
+
 - **SQLite-Datenbank statt JSON-Dateien:** Der Export schreibt eine Datei `music.db` ins Quarkus-Projekt neben
   `resources` (`export.database.file`), die alle bisherigen JSONs ersetzt: eine Tabelle pro früherer Datei, Spalten
   wie die JSON-Felder, Listen/Objekte als JSON-Text, Verknüpfung über Namen. Jahre/Jahrzehnte nur noch als KI-Texte

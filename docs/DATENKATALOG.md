@@ -62,7 +62,8 @@ Legende für die Spalte „Genutzt“:
 | Schritt | Inhalt | Genutzt |
 |---------|--------|---------|
 | `wikipedia` | vollständige Artikel en + de (Titel, URL, Text, Lizenz) | ✅ als Datei in `export/album-texts`, `urlTexts`; 🟡 `popularity`; 🆕 in die DB |
-| `bandcamp` | Beschreibung, Credits, Tags, Veröffentlichungsdatum, Tracks mit Dauer und Lyrics | ✅ Datei; 🆕 `bandcamp.about`, `bandcampCredits`, Tracks als Ersatz; ⏸ `bandcampTags` |
+| `bandcamp` | Beschreibung, Credits, Tags, Veröffentlichungsdatum, Tracks mit Dauer und Lyrics, Bandcamp-ID (`album_id` bzw. `track_id`) | ✅ Datei; 🆕 `bandcamp.about`, `bandcamp.albumId`/`trackId` (Embedded Player), `bandcampCredits`, Tracks als Ersatz; ⏸ `bandcampTags` |
+| `bandcampId` | holt nur die Bandcamp-ID für Alben nach, deren Bandcamp-Details schon vorher gespeichert waren (Seite wird nur bei fehlender ID geladen, übrige Texte bleiben unverändert) | ✅ füllt `bandcamp.albumId`/`trackId` |
 | `reviews` | Quelle, URL, Titel, Autor, Datum, Wertung, Text | ✅ Datei; 🟡 `popularity`; 🆕 in die DB |
 | `lyrics` | Lyrics pro Track (Bandcamp, LRCLIB) | ✅ Datei; Schritt ist abgeschaltet (zu langsam) |
 

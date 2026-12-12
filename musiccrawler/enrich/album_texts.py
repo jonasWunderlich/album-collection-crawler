@@ -5,7 +5,10 @@ Läuft innerhalb der Phase "Alben anreichern" nach den Link-Schritten
 (enrich/album.py) und nutzt deren Ergebnisse, statt neu zu suchen:
 
     wikipedia  Artikel in allen gewünschten Sprachen; Sprachen über die Wikidata-ID aus MusicBrainz
-    bandcamp   Beschreibung, Credits, Tags, Tracks (inkl. Lyrics) von der bekannten ALBUM_LINK-Seite
+    bandcamp   Beschreibung, Credits, Tags, Tracks (inkl. Lyrics) und ID von der bekannten ALBUM_LINK-Seite
+    bandcampId nur die Bandcamp-ID (album_id/track_id, für den Embedded Player) für Alben, deren
+               Bandcamp-Details schon vor dieser ID gespeichert wurden; lädt die Seite nur, wenn die ID fehlt,
+               und ändert sonst nichts an den gespeicherten Texten
     lyrics     pro Track: zuerst Bandcamp, sonst LRCLIB; Tracks aus den Discogs-Rohdaten
     reviews    Texte hinter den Review-Links aus MusicBrainz + Abschnitt "Reception" aus Wikipedia
 
@@ -24,7 +27,9 @@ from .step_status import StepSwitch, error_status, is_due, is_not_found_error, r
 
 log = logging.getLogger(__name__)
 
-STEPS = ("wikipedia", "bandcamp", "lyrics", "reviews")
+STEPS = ("wikipedia", "bandcamp", "bandcampId", "lyrics", "reviews")
+
+BANDCAMP_ID_KEYS = ("album_id", "track_id")
 
 # Wikipedia-Abschnitte, die als Kritik-Zusammenfassung übernommen werden
 RECEPTION_SECTIONS = ("Critical reception", "Reception", "Rezeption", "Kritik", "Critical response")
@@ -76,6 +81,7 @@ class AlbumTextEnricher:
         self._steps: Dict[str, Callable[[Dict, Dict, Dict], bool]] = {
             "wikipedia": self._wikipedia,
             "bandcamp": self._bandcamp,
+            "bandcampId": self._bandcamp_id,
             "lyrics": self._lyrics,
             "reviews": self._reviews,
         }
@@ -150,6 +156,20 @@ class AlbumTextEnricher:
         log.info("  → Bandcamp-Details für %s", album["log_key"])
         texts["bandcamp"] = details
         return bool(details.get("about") or details.get("credits") or details.get("tracks"))
+
+    def _bandcamp_id(self, album, entry, texts) -> Optional[bool]:
+        link = (entry.get("links", {}).get("ALBUM_LINK") or "").strip()
+        if not link.startswith("http"):
+            return None
+        details = texts.get("bandcamp") if isinstance(texts.get("bandcamp"), dict) else {}
+        if any(details.get(k) for k in BANDCAMP_ID_KEYS):
+            return True  # schon beim Schritt "bandcamp" mitgelesen, keine zweite Abfrage
+        ids = bandcamp.fetch_item_ids(link)
+        if not ids:
+            return False
+        log.info("  → Bandcamp-ID für %s: %s", album["log_key"], ids)
+        texts["bandcamp"] = {**details, **ids}
+        return True
 
     # ── Lyrics ────────────────────────────────────────────────────────────
 

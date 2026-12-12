@@ -53,7 +53,8 @@ link steps found and does not search again:
 | Step        | Source                                                                 | Needs                         |
 |-------------|------------------------------------------------------------------------|-------------------------------|
 | `wikipedia` | full articles in every language of `albumTexts.languages` (via Wikidata) | MusicBrainz entry           |
-| `bandcamp`  | description, credits, tags, tracks incl. lyrics                         | `links.ALBUM_LINK`           |
+| `bandcamp`  | description, credits, tags, tracks incl. lyrics, Bandcamp ID            | `links.ALBUM_LINK`           |
+| `bandcampId` | only the Bandcamp ID (`album_id`/`track_id`) for albums crawled before it existed | `links.ALBUM_LINK`        |
 | `lyrics`    | per track: Bandcamp first, then LRCLIB (one request per track, off by default) | tracklist (Discogs or Bandcamp) |
 | `reviews`   | review pages linked in MusicBrainz + "Reception" section of Wikipedia  | MusicBrainz entry           |
 
