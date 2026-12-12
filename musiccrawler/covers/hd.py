@@ -44,12 +44,15 @@ class CoverHdSettings:
 
 
 def avif_problem() -> Optional[str]:
-    """None, wenn Pillow AVIF schreiben kann, sonst der Grund (z. B. der Importfehler von PIL._avif)."""
+    """None, wenn Pillow wirklich AVIF schreiben kann (Probebild), sonst der Grund."""
     try:
-        from PIL import _avif  # noqa: F401  (fehlt/bricht bei Pillow ohne libavif oder unpassendem Python-Build)
+        import io
 
+        from PIL import Image
+
+        Image.new("RGB", (8, 8)).save(io.BytesIO(), "AVIF", quality=50)
         return None
-    except Exception as exc:
+    except Exception as exc:  # auch Importfehler von PIL._imaging / PIL._avif (z. B. Python-Alpha)
         return f"{type(exc).__name__}: {exc}"
 
 
@@ -107,11 +110,18 @@ def convert(source: Path, target: Path, quality: int, speed: int, encoder: str =
     if encoder == "avifenc":
         _convert_avifenc(source, target, quality, speed)
         return
-    from PIL import Image
-
     part = target.with_name(target.name + ".part")
-    with Image.open(source) as image:
-        image.convert("RGB").save(part, "AVIF", quality=quality, speed=speed)
+    try:
+        from PIL import Image
+
+        with Image.open(source) as image:
+            image.convert("RGB").save(part, "AVIF", quality=quality, speed=speed)
+    except Exception:
+        part.unlink(missing_ok=True)
+        if not avifenc_path():
+            raise
+        _convert_avifenc(source, target, quality, speed)  # Ausweichweg, z. B. Bild, das Pillow nicht lesen kann
+        return
     os.replace(part, target)
 
 

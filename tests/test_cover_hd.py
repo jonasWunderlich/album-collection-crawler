@@ -101,3 +101,28 @@ def test_uses_sips_when_pillow_is_broken(tmp_path, monkeypatch):
     Image.new("RGB", (32, 32), (9, 9, 9)).save(org / "fake--webp.jpg", "WEBP")
     counts = build_cover_hd(settings)
     assert counts["converted"] == 2, hd.failed_list_file(settings).read_text() if counts["failed"] else ""
+
+
+@pytest.mark.skipif(not shutil.which("avifenc"), reason="avifenc fehlt")
+def test_pillow_import_error_while_converting_falls_back(tmp_path, monkeypatch):
+    """Jonas: PIL._avif lädt, aber PIL._imaging nicht ("symbol not found ... _xcb_connect")."""
+    import PIL.Image
+
+    def broken_open(*_args, **_kwargs):
+        raise ImportError("dlopen(PIL/_imaging...so): symbol not found in flat namespace '_xcb_connect'")
+
+    settings = _settings(tmp_path)
+    _jpg(tmp_path / "org" / "2025" / "a--b.jpg")
+    monkeypatch.setattr(PIL.Image, "open", broken_open)
+    counts = build_cover_hd(settings)
+    assert counts["converted"] == 1 and counts["failed"] == 0
+
+
+def test_avif_problem_reports_broken_pillow(monkeypatch):
+    import PIL.Image
+
+    def broken_new(*_args, **_kwargs):
+        raise ImportError("symbol not found in flat namespace '_xcb_connect'")
+
+    monkeypatch.setattr(PIL.Image, "new", broken_new)
+    assert "_xcb_connect" in hd.avif_problem()

@@ -66,10 +66,10 @@ def main() -> None:
         log.info("-> %.1f MB JPG -> %.1f MB AVIF (%d %%).", counts["bytes_in"] / 1e6, counts["bytes_out"] / 1e6,
                  round(100 * counts["bytes_out"] / counts["bytes_in"]))
     if counts["failed"]:
-        # Einzelne kaputte Cover sollen den Upload nicht verhindern; nur wenn gar nichts ging, abbrechen
+        # Einzelne kaputte Cover sollen den Upload nicht verhindern; nur wenn gar kein AVIF da ist, abbrechen
         log.warning("-> %d Cover nicht umgewandelt, Liste: %s (beim nächsten Lauf wird es erneut versucht).",
                     counts["failed"], failed_list_file(settings))
-        if not counts["converted"]:
+        if not counts["converted"] and not counts["existing"]:  # gar keine AVIFs da: dann lohnt kein Upload
             sys.exit(2)
 
 
