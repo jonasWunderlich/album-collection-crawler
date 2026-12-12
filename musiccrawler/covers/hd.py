@@ -115,11 +115,22 @@ def convert(source: Path, target: Path, quality: int, speed: int, encoder: str =
     os.replace(part, target)
 
 
+def _sniff(path: Path) -> str:
+    """Echtes Format nach den ersten Bytes (die Endung lügt manchmal: .jpg, das eigentlich WebP/PNG/GIF ist)."""
+    with open(path, "rb") as handle:
+        head = handle.read(12)
+    if head.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if head.startswith(b"\x89PNG"):
+        return "png"
+    return "other"
+
+
 def _convert_avifenc(source: Path, target: Path, quality: int, speed: int) -> None:
-    """avifenc liest JPG/PNG direkt; andere Formate gehen erst über PNG. Geschrieben wird im Temp-Ordner."""
+    """avifenc liest nur echte JPG/PNG; alles andere geht erst über Pillow nach PNG. Geschrieben wird im Temp-Ordner."""
     with tempfile.TemporaryDirectory(prefix="cover-hd-") as tmp:
         src = source
-        if source.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+        if _sniff(source) == "other":
             from PIL import Image
 
             src = Path(tmp) / "source.png"
@@ -150,6 +161,7 @@ def _convert_job(job: Tuple[str, str, int, int, str]) -> Tuple[int, str]:
 
 def build_cover_hd(settings: CoverHdSettings, force: bool = False) -> Dict[str, int]:
     """Wandelt alle neuen/geänderten Cover um. Gibt Zähler zurück."""
+    failed: List[str] = []
     counts = {"sources": 0, "converted": 0, "existing": 0, "failed": 0, "skipped": 0, "bytes_in": 0, "bytes_out": 0}
     sources = find_sources(settings)
     counts["sources"] = len(sources)
@@ -172,6 +184,7 @@ def build_cover_hd(settings: CoverHdSettings, force: bool = False) -> Dict[str, 
                 if error:
                     log.info("  Cover nicht umgewandelt (%s): %s", source, error)
                     counts["failed"] += 1
+                    failed.append(f"{source}\t{error}")
                 else:
                     counts["converted"] += 1
                     counts["bytes_in"] += source.stat().st_size
@@ -182,4 +195,20 @@ def build_cover_hd(settings: CoverHdSettings, force: bool = False) -> Dict[str, 
             if executor:
                 executor.shutdown(wait=True, cancel_futures=True)
     counts["skipped"] = len(jobs) - counts["converted"] - counts["failed"]
+    _write_failed(settings, failed)
     return counts
+
+
+def failed_list_file(settings: CoverHdSettings) -> Path:
+    """export/cover-hd-fehler.txt: neben dem Zielordner, wird also nicht hochgeladen."""
+    out = Path(settings.out_dir)
+    return out.with_name(out.name + "-fehler.txt")
+
+
+def _write_failed(settings: CoverHdSettings, failed: List[str]) -> None:
+    path = failed_list_file(settings)
+    if failed:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(failed) + "\n", encoding="utf-8")
+    elif path.exists():
+        path.unlink()

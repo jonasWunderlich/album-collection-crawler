@@ -23,7 +23,7 @@ ensure_native_arch()
 
 from musiccrawler.core.config import load_config  # noqa: E402
 from musiccrawler.core.logging_setup import setup_logging  # noqa: E402
-from musiccrawler.covers.hd import CoverHdSettings, build_cover_hd  # noqa: E402
+from musiccrawler.covers.hd import CoverHdSettings, build_cover_hd, failed_list_file  # noqa: E402
 
 log = logging.getLogger("cover-hd")
 
@@ -66,7 +66,11 @@ def main() -> None:
         log.info("-> %.1f MB JPG -> %.1f MB AVIF (%d %%).", counts["bytes_in"] / 1e6, counts["bytes_out"] / 1e6,
                  round(100 * counts["bytes_out"] / counts["bytes_in"]))
     if counts["failed"]:
-        sys.exit(2)
+        # Einzelne kaputte Cover sollen den Upload nicht verhindern; nur wenn gar nichts ging, abbrechen
+        log.warning("-> %d Cover nicht umgewandelt, Liste: %s (beim nächsten Lauf wird es erneut versucht).",
+                    counts["failed"], failed_list_file(settings))
+        if not counts["converted"]:
+            sys.exit(2)
 
 
 if __name__ == "__main__":
