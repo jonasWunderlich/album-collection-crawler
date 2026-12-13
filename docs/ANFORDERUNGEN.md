@@ -28,6 +28,12 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ## Umgesetzt
 
+### Aufräumen (Dezember 2026)
+
+- **Altlasten entfernt:** alter JSON-Export (`--json`, Album-Texte-Kopie mit `urlTexts`), statische HTML-Website
+  (Crawl-Auswahl jetzt in `musiccrawler/enrich/selection.py`), `summarize_missing_metadata.py`. Export-Ablauf in
+  `musiccrawler/export/run.py`. Ruff (`pyproject.toml`) und GitHub Actions (pytest + ruff bei jedem PR).
+
 ### Export (`export_enriched_library.py`)
 
 - **Bandcamp-ID für den Embedded Player (PR #55):** `album.bandcamp` enthält `albumId` (bzw. `trackId` bei einer

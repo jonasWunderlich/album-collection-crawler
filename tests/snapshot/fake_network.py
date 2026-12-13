@@ -11,14 +11,14 @@ import json
 import urllib.error
 import urllib.parse
 from email.message import Message
-from typing import Any, Dict, List, Optional
+from typing import Any
 
-CALLS: List[str] = []
+CALLS: list[str] = []
 _FAIL_ONCE = {"discogs-4444": True, "mb-bang": True}
 
 
 class FakeResponse:
-    def __init__(self, body: Any, headers: Optional[Dict[str, str]] = None):
+    def __init__(self, body: Any, headers: dict[str, str] | None = None):
         if isinstance(body, (dict, list)):
             body = json.dumps(body)
         self._body = body.encode("utf-8") if isinstance(body, str) else body

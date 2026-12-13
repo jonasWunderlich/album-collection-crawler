@@ -7,9 +7,8 @@ des Log-Eintrags; übernommen und gespeichert wird nur im Hauptthread.
 """
 
 import copy
-
 import logging
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 from ..core.album_log import AlbumLogStore
 from ..core.run_control import Phase
@@ -22,7 +21,7 @@ SAVE_EVERY = 25  # nach so vielen geänderten Alben werden die Logs zwischengesp
 
 
 def enrich_albums(
-    albums: List[Tuple[Dict[str, Any], bool]],
+    albums: list[tuple[dict[str, Any], bool]],
     store: AlbumLogStore,
     enricher: AlbumEnricher,
 ) -> Phase:

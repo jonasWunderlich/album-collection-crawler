@@ -13,12 +13,13 @@ joinAsText.
 """
 
 import re
-from typing import Any, Callable, Dict, List
+from collections.abc import Callable
+from typing import Any
 
 TEXT_KEYS = ("text", "about")
 
 
-def _each(value: Any, fn: Callable[[Dict[str, Any]], Any]) -> Any:
+def _each(value: Any, fn: Callable[[dict[str, Any]], Any]) -> Any:
     """Wendet fn auf ein Objekt oder jedes Objekt einer Liste an."""
     if isinstance(value, dict):
         return fn(value)
@@ -27,15 +28,15 @@ def _each(value: Any, fn: Callable[[Dict[str, Any]], Any]) -> Any:
     return value
 
 
-def fields(value: Any, names: List[str]) -> Any:
+def fields(value: Any, names: list[str]) -> Any:
     return _each(value, lambda d: {k: d[k] for k in names if k in d})
 
 
-def rename(value: Any, mapping: Dict[str, str]) -> Any:
+def rename(value: Any, mapping: dict[str, str]) -> Any:
     return _each(value, lambda d: {mapping.get(k, k): v for k, v in d.items()})
 
 
-def filter_(value: Any, condition: Dict[str, List[str]]) -> Any:
+def filter_(value: Any, condition: dict[str, list[str]]) -> Any:
     if not isinstance(value, list):
         return value
 
@@ -54,7 +55,7 @@ def strip_discogs_number(value: Any, enabled: bool = True) -> Any:
     if not enabled:
         return value
 
-    def strip(d: Dict[str, Any]) -> Dict[str, Any]:
+    def strip(d: dict[str, Any]) -> dict[str, Any]:
         result = dict(d)
         if isinstance(result.get("name"), str):
             result["name"] = DISCOGS_NUMBER.sub("", result["name"]).strip()
@@ -87,7 +88,7 @@ def max_chars(value: Any, limit: int) -> Any:
     return _each(value, lambda d: {k: shorten(v, limit) if k in TEXT_KEYS and isinstance(v, str) else v for k, v in d.items()})
 
 
-def _words(value: Any) -> List[str]:
+def _words(value: Any) -> list[str]:
     if isinstance(value, dict):
         return [w for v in value.values() for w in _words(v)]
     if isinstance(value, list):
@@ -100,7 +101,7 @@ def join_as_text(value: Any, separator: str) -> Any:
     """["Vinyl", {"descriptions": ["LP", "Album"]}] -> "Vinyl, LP, Album" (doppelte Wörter nur einmal)."""
     if not isinstance(value, (list, dict)):
         return value
-    seen: List[str] = []
+    seen: list[str] = []
     for word in _words(value):
         if word not in seen:
             seen.append(word)
@@ -108,7 +109,7 @@ def join_as_text(value: Any, separator: str) -> Any:
 
 
 # Name in export_fields.json -> (Funktion, erwarteter Typ des Regelwerts)
-RULES: Dict[str, tuple] = {
+RULES: dict[str, tuple] = {
     "filter": (filter_, dict),
     "fields": (fields, list),
     "rename": (rename, dict),
@@ -119,7 +120,7 @@ RULES: Dict[str, tuple] = {
 }
 
 
-def apply_rules(value: Any, rules: Dict[str, Any]) -> Any:
+def apply_rules(value: Any, rules: dict[str, Any]) -> Any:
     """Wendet die Regeln in der festen Reihenfolge von RULES an."""
     for name, (fn, _) in RULES.items():
         if name in rules and value is not None:

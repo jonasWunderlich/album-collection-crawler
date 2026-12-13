@@ -361,7 +361,8 @@ ANTHROPIC_API_KEY=...                            # nur für die KI-Texte
 | `python export_enriched_library.py --refresh-period-texts 1979` | einen KI-Text bewusst neu schreiben |
 | `python export_cover_hd.py` | hochaufgelöste Cover für die Detailansicht als AVIF nach `export/cover-hd/` (nur neue; `--force` alle) |
 | `python download_covers.py` | interaktiver Cover-Download für Listen in `lists/*.txt` |
-| `python -m pytest` | Unit-Tests und Snapshot-Test mit simuliertem Netz |
+| `python -m pytest` | Unit-Tests und Snapshot-Test mit simuliertem Netz (laufen auch bei jedem PR auf GitHub) |
+| `ruff check .` | Lint: Fehlerquellen, Importe, moderne Python-Syntax (Regeln in `pyproject.toml`) |
 
 Alle Einstellungen (Quellen, Schritte, Listenlängen, Ordner) stehen in `config.json`.
 

@@ -17,8 +17,9 @@ Hinweis: Die Discogs-Werte gelten für den konkreten Release (die Pressung), nic
 
 import bisect
 import math
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from ..core.album_texts import DEFAULT_TEXTS_DIR, load_texts
 from ..core.library import normalize_album
@@ -38,7 +39,7 @@ def _log(value: int) -> float:
     return math.log10(1 + value)
 
 
-def raw_score(crawl_info: Dict[str, Any], texts: Dict[str, Any]) -> Optional[float]:
+def raw_score(crawl_info: dict[str, Any], texts: dict[str, Any]) -> float | None:
     """Ungewichtete Summe der Signale eines Albums; None, wenn weder Discogs- noch MusicBrainz-Daten vorliegen."""
     discogs = crawl_info.get("discogs")
     raw = (discogs.get("raw_data") or {}) if isinstance(discogs, dict) and not discogs.get("not_found") else {}
@@ -60,7 +61,7 @@ def raw_score(crawl_info: Dict[str, Any], texts: Dict[str, Any]) -> Optional[flo
     return score
 
 
-def percentiles(scores: List[Optional[float]]) -> List[Optional[int]]:
+def percentiles(scores: list[float | None]) -> list[int | None]:
     """Rang jedes Werts unter allen bekannten Werten, 0-100 (gleiche Werte, gleicher Rang)."""
     known = sorted(s for s in scores if s is not None)
     if not known:
@@ -72,10 +73,10 @@ def percentiles(scores: List[Optional[float]]) -> List[Optional[int]]:
 
 
 def add_popularity(
-    albums: List[Dict[str, Any]],
-    crawl_lookup: Dict[str, Dict[str, Any]],
+    albums: list[dict[str, Any]],
+    crawl_lookup: dict[str, dict[str, Any]],
     texts_dir: Path = DEFAULT_TEXTS_DIR,
-    texts_loader: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
+    texts_loader: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
 ) -> int:
     """Setzt "popularity" bei allen Alben. Gibt zurück, wie viele einen Wert bekommen haben."""
     loader = texts_loader or (lambda item: load_texts(normalize_album(item), texts_dir))

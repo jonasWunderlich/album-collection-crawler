@@ -38,15 +38,15 @@ from musiccrawler.core.workers import set_workers  # noqa: E402
 from musiccrawler.covers.download import download_missing_covers  # noqa: E402
 from musiccrawler.covers.finder import find_missing_covers  # noqa: E402
 from musiccrawler.enrich.album import AlbumCrawlSettings, AlbumEnricher  # noqa: E402
-from musiccrawler.enrich.album_texts import AlbumTextSettings  # noqa: E402
 from musiccrawler.enrich.album_phase import enrich_albums  # noqa: E402
+from musiccrawler.enrich.album_texts import AlbumTextSettings  # noqa: E402
 from musiccrawler.enrich.entity import EntityEnricher, EntitySettings  # noqa: E402
 from musiccrawler.enrich.entity_phase import crawl_entities, entity_refs  # noqa: E402
+from musiccrawler.enrich.selection import albums_to_enrich, plan_groups  # noqa: E402
+from musiccrawler.enrich.step_status import retry_after_days  # noqa: E402
 from musiccrawler.enrich.topic import TopicEnricher, TopicSettings  # noqa: E402
 from musiccrawler.enrich.topic_ids import collect_topics  # noqa: E402
 from musiccrawler.enrich.topic_phase import crawl_topic_phases  # noqa: E402
-from musiccrawler.enrich.step_status import retry_after_days  # noqa: E402
-from musiccrawler.enrich.selection import albums_to_enrich, plan_groups  # noqa: E402
 
 log = logging.getLogger("generate_site")
 

@@ -9,7 +9,7 @@ Was die eigene Sammlung über ein Genre, einen Style, ein Land oder eine Stadt v
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass, fields, replace
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..enrich.topic_ids import split_values
 
@@ -28,14 +28,14 @@ class ListLimits:
     max_countries: int = TOP
     max_cities: int = TOP
 
-    def updated(self, cfg: Optional[Dict[str, Any]]) -> "ListLimits":
+    def updated(self, cfg: dict[str, Any] | None) -> "ListLimits":
         """Diese Grenzen, überschrieben mit den Werten aus der Config (z. B. export.topics.limits.genre)."""
         cfg = cfg or {}
         return replace(self, **{f.name: int(cfg[f.name] or 0) for f in fields(self) if f.name in cfg})
 
 
 # Es gibt nur 15 Genres, die dürfen ausführlicher sein als Styles, Länder und Städte.
-DEFAULT_LIMITS: Dict[str, ListLimits] = {
+DEFAULT_LIMITS: dict[str, ListLimits] = {
     "genre": ListLimits(max_styles=100, max_typical_styles=25, max_artists=50, max_labels=50, max_countries=0, max_cities=0),
     "style": ListLimits(),
     "country": ListLimits(),
@@ -43,13 +43,13 @@ DEFAULT_LIMITS: Dict[str, ListLimits] = {
 }
 
 
-def limits_from_config(cfg: Optional[Dict[str, Any]]) -> Dict[str, ListLimits]:
+def limits_from_config(cfg: dict[str, Any] | None) -> dict[str, ListLimits]:
     """{"genre": {"max_styles": 100, ...}, ...} aus export.topics.limits über die Standardwerte gelegt."""
     cfg = cfg or {}
     return {t: limits.updated(cfg.get(t)) for t, limits in DEFAULT_LIMITS.items()}
 
 
-def rating(item: Dict[str, Any]) -> Optional[int]:
+def rating(item: dict[str, Any]) -> int | None:
     try:
         value = int(str(item.get("rating")).strip())
     except (TypeError, ValueError):
@@ -57,16 +57,16 @@ def rating(item: Dict[str, Any]) -> Optional[int]:
     return value if value > 0 else None
 
 
-def avg(values: List[float], digits: int = 1) -> Optional[float]:
+def avg(values: list[float], digits: int = 1) -> float | None:
     return round(sum(values) / len(values), digits) if values else None
 
 
-def weighted(counter: Counter, total: int, limit: Optional[int] = TOP, key: str = "name") -> List[Dict[str, Any]]:
+def weighted(counter: Counter, total: int, limit: int | None = TOP, key: str = "name") -> list[dict[str, Any]]:
     """limit 0 oder None: alle."""
     return [{key: name, "albums": n, "share": round(n / total, 3)} for name, n in counter.most_common(limit or None)] if total else []
 
 
-def typical(counter: Counter, total: int, overall: Counter, overall_total: int, limit: int = 8) -> List[Dict[str, Any]]:
+def typical(counter: Counter, total: int, overall: Counter, overall_total: int, limit: int = 8) -> list[dict[str, Any]]:
     """Was hier deutlich häufiger vorkommt als in der ganzen Sammlung."""
     result = []
     for name, n in counter.items():
@@ -85,14 +85,14 @@ class Stats:
         self.albums = 0
         self.artists: Counter = Counter()
         self.labels: Counter = Counter()
-        self.years: List[str] = []
-        self.ratings: List[int] = []
-        self.popularity: List[float] = []
+        self.years: list[str] = []
+        self.ratings: list[int] = []
+        self.popularity: list[float] = []
         self.decades: Counter = Counter()
-        self.related: Dict[str, Counter] = defaultdict(Counter)
-        self.raw: List[str] = []
+        self.related: dict[str, Counter] = defaultdict(Counter)
+        self.raw: list[str] = []
 
-    def add(self, item: Dict[str, Any], topics: Dict[str, List[Any]]) -> None:
+    def add(self, item: dict[str, Any], topics: dict[str, list[Any]]) -> None:
         self.albums += 1
         for artist in split_values(item.get("albumArtist") or item.get("artist")):
             self.artists[artist] += 1
@@ -110,7 +110,7 @@ class Stats:
             for key, _ in values:
                 self.related[topic_type][key] += 1
 
-    def summary(self, max_artists: int = TOP, max_labels: int = TOP) -> Dict[str, Any]:
+    def summary(self, max_artists: int = TOP, max_labels: int = TOP) -> dict[str, Any]:
         years = sorted(self.years)
         return {
             "albums": self.albums,

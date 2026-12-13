@@ -17,10 +17,11 @@ In year.json/decade.json landen
 import hashlib
 import json
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any
 
 from ..core import cancel
 from ..sources.claude import ClaudeWriter, RateLimited
@@ -37,14 +38,14 @@ LANGUAGES = {"de": "Deutsch", "en": "Englisch"}
 class TextSettings:
     enabled: bool = True
     cache_dir: str = "export/period-texts"
-    languages: List[str] = field(default_factory=lambda: ["de"])
+    languages: list[str] = field(default_factory=lambda: ["de"])
     min_albums: int = 3  # Zeiträume mit weniger Alben bekommen keinen Text
     max_per_run: int = 0  # höchstens so viele neue Texte pro Lauf (0 = alle)
     prompt_albums_year: int = 25
     prompt_albums_decade: int = 40
 
     @classmethod
-    def from_config(cls, cfg: Dict[str, Any]) -> "TextSettings":
+    def from_config(cls, cfg: dict[str, Any]) -> "TextSettings":
         defaults = cls()
         values = {f: cfg.get(f, getattr(defaults, f)) for f in defaults.__dataclass_fields__}
         return cls(**values)
@@ -57,11 +58,11 @@ SYSTEM = (
 )
 
 
-def _names(entries: List[Dict[str, Any]], key: str = "name", limit: int = 10) -> List[str]:
+def _names(entries: list[dict[str, Any]], key: str = "name", limit: int = 10) -> list[str]:
     return [e[key] for e in entries[:limit]]
 
 
-def facts(kind: str, entry: Dict[str, Any], items: List[Dict[str, Any]], settings: TextSettings) -> Dict[str, Any]:
+def facts(kind: str, entry: dict[str, Any], items: list[dict[str, Any]], settings: TextSettings) -> dict[str, Any]:
     """Was das Modell über die Sammlung erfährt. Genau das (ohne Zahlen) bildet den Fingerabdruck."""
     limit = settings.prompt_albums_year if kind == "year" else settings.prompt_albums_decade
     albums = [
@@ -81,7 +82,7 @@ def facts(kind: str, entry: Dict[str, Any], items: List[Dict[str, Any]], setting
     }
 
 
-def build_prompt(kind: str, entry: Dict[str, Any], data: Dict[str, Any], language: str) -> str:
+def build_prompt(kind: str, entry: dict[str, Any], data: dict[str, Any], language: str) -> str:
     period = f"das Jahr {data['period']}" if kind == "year" else f"die {data['period']}er-Jahre"
     share = entry["totals"]["share"]
     weight = "einen großen" if share >= 0.05 else "einen mittleren" if share >= 0.02 else "einen kleinen"
@@ -122,7 +123,7 @@ def build_prompt(kind: str, entry: Dict[str, Any], data: Dict[str, Any], languag
     return "\n".join(lines)
 
 
-def fingerprint(kind: str, data: Dict[str, Any], language: str, model: str) -> str:
+def fingerprint(kind: str, data: dict[str, Any], language: str, model: str) -> str:
     payload = {"v": PROMPT_VERSION, "kind": kind, "language": language, "model": model, "facts": data}
     return hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
@@ -136,20 +137,20 @@ class TextCache:
     def path(self, kind: str, period: int, language: str) -> Path:
         return self.root / kind / f"{period}.{language}.json"
 
-    def load(self, kind: str, period: int, language: str) -> Optional[Dict[str, Any]]:
+    def load(self, kind: str, period: int, language: str) -> dict[str, Any] | None:
         path = self.path(kind, period, language)
         try:
             return json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
 
-    def save(self, kind: str, period: int, language: str, record: Dict[str, Any]) -> None:
+    def save(self, kind: str, period: int, language: str, record: dict[str, Any]) -> None:
         path = self.path(kind, period, language)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
-def wants_refresh(refresh: Optional[Iterable[str]], kind: str, period: int) -> bool:
+def wants_refresh(refresh: Iterable[str] | None, kind: str, period: int) -> bool:
     """refresh: None = nie; leer = alle; sonst Zeiträume wie "1979" (Jahr) oder "1980s" (Jahrzehnt)."""
     if refresh is None:
         return False
@@ -157,10 +158,10 @@ def wants_refresh(refresh: Optional[Iterable[str]], kind: str, period: int) -> b
     return not wanted or (f"{period}s" if kind == "decade" else str(period)) in wanted
 
 
-def add_period_texts(kind: str, entries: List[Dict[str, Any]], items: Dict[int, List[Dict[str, Any]]],
-                     writer: Optional[ClaudeWriter], settings: TextSettings, cache: TextCache,
-                     budget: Optional[List[int]] = None, phase: Optional[Any] = None,
-                     refresh: Optional[Iterable[str]] = None) -> Dict[str, int]:
+def add_period_texts(kind: str, entries: list[dict[str, Any]], items: dict[int, list[dict[str, Any]]],
+                     writer: ClaudeWriter | None, settings: TextSettings, cache: TextCache,
+                     budget: list[int] | None = None, phase: Any | None = None,
+                     refresh: Iterable[str] | None = None) -> dict[str, int]:
     """
     Hängt text/textSource an die Einträge (kind "year" oder "decade").
 

@@ -40,7 +40,7 @@ import time
 import urllib.error
 import urllib.parse
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..core import cancel
 from . import breaker
@@ -100,7 +100,7 @@ def _filters(scope: str) -> str:
     return "\n  ".join(lines)
 
 
-def build_query(relation: str = "", box: Optional[List[List[float]]] = None) -> str:
+def build_query(relation: str = "", box: list[list[float]] | None = None) -> str:
     """Abfrage über die Stadtrelation ("R62422") oder ein Rechteck [[süd, west], [nord, ost]]."""
     rel = str(relation or "").lstrip("Rr")
     if rel.isdigit():
@@ -118,7 +118,7 @@ def _year(value: str) -> str:
     return year if year.isdigit() else ""
 
 
-def _element(element: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _element(element: dict[str, Any]) -> dict[str, Any] | None:
     tags = element.get("tags") or {}
     point = element if "lat" in element else element.get("center") or {}
     if point.get("lat") is None or point.get("lon") is None:
@@ -157,13 +157,13 @@ def _refused_connection(exc: BaseException) -> bool:
 
 _query_lock = threading.Lock()  # eine Overpass-Abfrage gleichzeitig, über alle Worker und Server
 _usage_lock = threading.Lock()
-_cache_dir: Optional[Path] = None
-_usage: Dict[str, int] = {}
-_blocks: Dict[str, Dict[str, Any]] = {}  # Host -> {"until": Unix-Zeit, "count": Ablehnungen in Folge}
+_cache_dir: Path | None = None
+_usage: dict[str, int] = {}
+_blocks: dict[str, dict[str, Any]] = {}  # Host -> {"until": Unix-Zeit, "count": Ablehnungen in Folge}
 _limit_reported = ""
 
 
-def _read(name: str) -> Dict[str, Any]:
+def _read(name: str) -> dict[str, Any]:
     path = _cache_dir / name if _cache_dir else None
     if not path or not path.exists():
         return {}
@@ -174,7 +174,7 @@ def _read(name: str) -> Dict[str, Any]:
         return {}
 
 
-def _write(name: str, data: Dict[str, Any]) -> None:
+def _write(name: str, data: dict[str, Any]) -> None:
     if not _cache_dir:
         return
     try:
@@ -184,7 +184,7 @@ def _write(name: str, data: Dict[str, Any]) -> None:
         log.debug("Overpass-Cache %s nicht gespeichert: %s", name, exc)
 
 
-def set_cache_dir(path: Optional[Path]) -> None:
+def set_cache_dir(path: Path | None) -> None:
     """Tageszähler und Sperren in diesem Ordner führen (überleben Neustarts); None = nur im Speicher."""
     global _cache_dir, _usage, _blocks
     with _usage_lock:
@@ -297,7 +297,7 @@ def _locked():
         cancel.check()
 
 
-def _ask(query: str) -> Dict[str, Any]:
+def _ask(query: str) -> dict[str, Any]:
     """Erster Server, der antwortet; wirft den letzten Fehler, wenn keiner will."""
     if not _below_daily_limit():
         raise RuntimeError(f"Overpass-Tageslimit ({DAILY_LIMIT}) erreicht")
@@ -308,9 +308,9 @@ def _ask(query: str) -> Dict[str, Any]:
         _query_lock.release()
 
 
-def _ask_servers(query: str) -> Dict[str, Any]:
+def _ask_servers(query: str) -> dict[str, Any]:
     body = urllib.parse.urlencode({"data": query}).encode("utf-8")
-    error: Optional[Exception] = None
+    error: Exception | None = None
     for server in SERVERS:
         if breaker.is_open(server):
             error = breaker.SourceUnavailable(f"{server} pausiert")
@@ -341,7 +341,7 @@ def available() -> bool:
     return _below_daily_limit() and any(not breaker.is_open(server) for server in SERVERS)
 
 
-def venues(relation: str = "", box: Optional[List[List[float]]] = None) -> List[Dict[str, Any]]:
+def venues(relation: str = "", box: list[list[float]] | None = None) -> list[dict[str, Any]]:
     data = _ask(build_query(relation, box))
     if data.get("remark") and "runtime error" in data["remark"]:
         # Server hat abgebrochen (Zeit/Speicher): Ergebnis unvollständig, als Fehler werten und später nachholen

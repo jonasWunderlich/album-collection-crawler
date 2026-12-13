@@ -26,8 +26,9 @@ etwas gefunden hat. Wiederholt wird nach denselben Regeln wie bei den Album-Text
 
 import logging
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from ..core.entities import EntityStore
 from ..core.images import image_download_url, save_webp
@@ -49,14 +50,14 @@ IMAGE_PREFERENCE = ("wikidata", "wikipedia", "discogs", "bandcamp", "wikidata-lo
 class EntitySettings:
     """Einstellungen aus config.json -> entities."""
 
-    steps: Dict[str, StepSwitch]
-    types: Tuple[str, ...] = ("albumArtist", "publisher")
-    languages: Tuple[str, ...] = ("en", "de")
+    steps: dict[str, StepSwitch]
+    types: tuple[str, ...] = ("albumArtist", "publisher")
+    languages: tuple[str, ...] = ("en", "de")
     max_images: int = 3
     max_albums: int = 200  # so viele Album-Keys stehen höchstens im entity.json
 
     @classmethod
-    def from_config(cls, config: Dict[str, Any], crawlers_enabled: bool = True) -> "EntitySettings":
+    def from_config(cls, config: dict[str, Any], crawlers_enabled: bool = True) -> "EntitySettings":
         cfg = config.get("entities", {})
         enabled = crawlers_enabled and cfg.get("enabled", True)
         return cls(
@@ -73,7 +74,7 @@ class EntitySettings:
 
     def adjusted(
         self,
-        only_steps: Optional[Iterable[str]] = None,
+        only_steps: Iterable[str] | None = None,
         full: bool = False,
         refresh_after_days: int = 0,
         retry_not_found: bool = False,
@@ -96,16 +97,16 @@ class EntitySettings:
 # ── Hilfen für die gemeinsamen Listen texts, images, links ────────────────
 
 
-def _replace_source(items: List[Dict[str, Any]], source: str, new: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _replace_source(items: list[dict[str, Any]], source: str, new: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [item for item in items if item.get("source") != source] + [{"source": source, **item} for item in new]
 
 
-def set_texts(data: Dict[str, Any], source: str, texts: List[Dict[str, Any]]) -> None:
+def set_texts(data: dict[str, Any], source: str, texts: list[dict[str, Any]]) -> None:
     """Ersetzt alle Texte einer Quelle. Jeder Text: {source, lang, title, url, summary, text, license}."""
     data["texts"] = _replace_source(data.get("texts", []), source, [t for t in texts if t.get("text")])
 
 
-def set_images(data: Dict[str, Any], source: str, urls: List[Tuple[str, str]]) -> None:
+def set_images(data: dict[str, Any], source: str, urls: list[tuple[str, str]]) -> None:
     """Ersetzt die Bild-URLs einer Quelle; schon heruntergeladene Dateien bleiben erhalten. urls: [(url, lizenz)]"""
     downloaded = {img["url"]: img.get("file") for img in data.get("images", []) if img.get("file")}
     new = []
@@ -118,23 +119,23 @@ def set_images(data: Dict[str, Any], source: str, urls: List[Tuple[str, str]]) -
     data["images"] = _replace_source(data.get("images", []), source, new)
 
 
-def set_links(data: Dict[str, Any], source: str, links: List[Dict[str, str]]) -> None:
+def set_links(data: dict[str, Any], source: str, links: list[dict[str, str]]) -> None:
     """Ersetzt die Links einer Quelle. Jeder Link: {source, type, url}."""
     known = {link["url"] for link in data.get("links", []) if link.get("source") != source}
-    unique: List[Dict[str, str]] = []
+    unique: list[dict[str, str]] = []
     for link in links:
         if link.get("url") and link["url"] not in known and link["url"] not in (u["url"] for u in unique):
             unique.append(link)
     data["links"] = _replace_source(data.get("links", []), source, unique)
 
 
-def _add_id(ids: Dict[str, Any], key: str, value: Any) -> None:
+def _add_id(ids: dict[str, Any], key: str, value: Any) -> None:
     values = ids.setdefault(key, [])
     if value and value not in values:
         values.append(value)
 
 
-def _names(items: List[Dict[str, Any]]) -> List[str]:
+def _names(items: list[dict[str, Any]]) -> list[str]:
     return [item["name"] for item in items or [] if item.get("name")]
 
 
@@ -147,7 +148,7 @@ class EntityEnricher:
     def __init__(self, settings: EntitySettings, store: EntityStore):
         self.settings = settings
         self.store = store
-        self._steps: Dict[str, Callable[[EntityRef, Dict[str, Any]], Optional[bool]]] = {
+        self._steps: dict[str, Callable[[EntityRef, dict[str, Any]], bool | None]] = {
             "musicbrainz": self._musicbrainz,
             "discogs": self._discogs,
             "wikidata": self._wikidata,
@@ -159,7 +160,7 @@ class EntityEnricher:
 
     # ── Ablauf ────────────────────────────────────────────────────────────
 
-    def due_steps(self, ref: EntityRef, data: Dict[str, Any]) -> List[str]:
+    def due_steps(self, ref: EntityRef, data: dict[str, Any]) -> list[str]:
         status = data.get("status")
         status = status if isinstance(status, dict) else {}
         return [
@@ -215,7 +216,7 @@ class EntityEnricher:
         self.store.save(ref.type, ref.name, data, summary={"albums": len(ref.albums), "found": found_steps, "checked": today()})
         return True
 
-    def _checked(self, data: Dict[str, Any], step: str) -> Optional[bool]:
+    def _checked(self, data: dict[str, Any], step: str) -> bool | None:
         """
         Rückgabe eines Schritts ohne Grundlage: False (nicht gefunden), wenn der Schritt,
         der die Grundlage liefert, erfolgreich gelaufen ist; sonst None (später erneut).
@@ -226,7 +227,7 @@ class EntityEnricher:
 
     # ── MusicBrainz ───────────────────────────────────────────────────────
 
-    def _resolve_mbid(self, ref: EntityRef, ids: Dict[str, Any]) -> Tuple[Optional[str], str]:
+    def _resolve_mbid(self, ref: EntityRef, ids: dict[str, Any]) -> tuple[str | None, str]:
         """MBID über (1) Album-Credits, (2) Discogs-ID, (3) Release-Group der Alben, (4) eindeutigen Namen."""
         if ref.musicbrainz_ids:
             return ref.musicbrainz_ids[0], "album_credit"
@@ -245,7 +246,7 @@ class EntityEnricher:
         mbid = musicbrainz.search_exact(ref.kind, ref.name)
         return (mbid, "name") if mbid else (None, "")
 
-    def _musicbrainz(self, ref: EntityRef, data: Dict[str, Any]) -> bool:
+    def _musicbrainz(self, ref: EntityRef, data: dict[str, Any]) -> bool:
         ids = data["ids"]
         mbid, matched_by = ids.get("musicbrainz"), (data.get("musicbrainz") or {}).get("matched_by", "")
         if not mbid:
@@ -296,7 +297,7 @@ class EntityEnricher:
 
     # ── Discogs ───────────────────────────────────────────────────────────
 
-    def _discogs(self, ref: EntityRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _discogs(self, ref: EntityRef, data: dict[str, Any]) -> bool | None:
         discogs_ids = data["ids"].get("discogs", [])
         if not discogs_ids:
             return self._checked(data, "musicbrainz")
@@ -335,7 +336,7 @@ class EntityEnricher:
 
     # ── Wikidata + Wikipedia ──────────────────────────────────────────────
 
-    def _wikidata(self, ref: EntityRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _wikidata(self, ref: EntityRef, data: dict[str, Any]) -> bool | None:
         entity_id = data["ids"].get("wikidata")
         if not entity_id:
             return self._checked(data, "musicbrainz")
@@ -348,7 +349,7 @@ class EntityEnricher:
         set_images(data, "wikidata-logo", [(facts["logo"], "Wikimedia Commons")] if facts.get("logo") else [])
         return True
 
-    def _wikipedia(self, ref: EntityRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _wikipedia(self, ref: EntityRef, data: dict[str, Any]) -> bool | None:
         if "wikidata" not in data:
             return self._checked(data, "wikidata")
         articles = []
@@ -364,7 +365,7 @@ class EntityEnricher:
 
     # ── Last.fm ───────────────────────────────────────────────────────────
 
-    def _lastfm(self, ref: EntityRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _lastfm(self, ref: EntityRef, data: dict[str, Any]) -> bool | None:
         if not lastfm.api_key():
             return None
         mbid = data["ids"].get("musicbrainz", "")
@@ -388,7 +389,7 @@ class EntityEnricher:
 
     # ── Bandcamp ──────────────────────────────────────────────────────────
 
-    def _bandcamp(self, ref: EntityRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _bandcamp(self, ref: EntityRef, data: dict[str, Any]) -> bool | None:
         url = data["ids"].get("bandcamp")
         if not url:
             return self._checked(data, "musicbrainz")
@@ -402,7 +403,7 @@ class EntityEnricher:
 
     # ── Bilder ────────────────────────────────────────────────────────────
 
-    def _images(self, ref: EntityRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _images(self, ref: EntityRef, data: dict[str, Any]) -> bool | None:
         images = data.get("images", [])
         if not images:
             return None

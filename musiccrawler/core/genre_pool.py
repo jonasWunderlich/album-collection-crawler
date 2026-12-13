@@ -20,7 +20,8 @@ immer nur die 15 Discogs-Hauptgenres (core/genres.py), auch wenn eine Quelle etw
 import re
 import unicodedata
 from collections import Counter, defaultdict
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from collections.abc import Iterable
+from typing import Any
 
 from .genres import main_genres, sort_genres
 
@@ -34,7 +35,7 @@ def pool_key(name: Any) -> str:
     return re.sub(r"[^a-z0-9]", "", text)
 
 
-def _keys(name: Any) -> List[str]:
+def _keys(name: Any) -> list[str]:
     """Schlüssel des Namens, dazu ohne angehängtes "music" ("electronic music" -> "electronicmusic", "electronic")."""
     key = pool_key(name)
     keys = [key] if key else []
@@ -44,7 +45,7 @@ def _keys(name: Any) -> List[str]:
     return keys
 
 
-def _spellings(counts: Dict[str, Counter]) -> Dict[str, str]:
+def _spellings(counts: dict[str, Counter]) -> dict[str, str]:
     """Pro Schlüssel die häufigste Schreibweise der Sammlung."""
     return {key: spellings.most_common(1)[0][0] for key, spellings in counts.items()}
 
@@ -53,7 +54,7 @@ class GenrePool:
     """Genres und Styles der Sammlung (library.json), zum Prüfen und Normalisieren fremder Werte."""
 
     def __init__(self, genres: Iterable[str] = (), styles: Iterable[str] = ()):
-        counts: Dict[str, Dict[str, Counter]] = {"genre": defaultdict(Counter), "style": defaultdict(Counter)}
+        counts: dict[str, dict[str, Counter]] = {"genre": defaultdict(Counter), "style": defaultdict(Counter)}
         for kind, names in (("genre", genres), ("style", styles)):
             for name in names:
                 name = str(name or "").strip()
@@ -63,10 +64,10 @@ class GenrePool:
         self._styles = _spellings(counts["style"])
 
     @classmethod
-    def from_albums(cls, albums: Iterable[Dict[str, Any]]) -> "GenrePool":
+    def from_albums(cls, albums: Iterable[dict[str, Any]]) -> "GenrePool":
         """Pool aus den Alben (roh oder normalisiert), Genre/Style sortiert wie in core/genres.py."""
-        genres: List[str] = []
-        styles: List[str] = []
+        genres: list[str] = []
+        styles: list[str] = []
         for album in albums:
             raw = album.get("raw") or album
             album_genres, album_styles = sort_genres(raw.get("genre"), raw.get("style"))
@@ -77,7 +78,7 @@ class GenrePool:
     def __len__(self) -> int:
         return len(self._genres) + len(self._styles)
 
-    def genre(self, name: Any) -> Optional[str]:
+    def genre(self, name: Any) -> str | None:
         """Schreibweise des Hauptgenres in der Sammlung, oder None (kein Hauptgenre oder nicht in der Sammlung)."""
         for genre in main_genres(name):
             found = self._genres.get(pool_key(genre))
@@ -85,11 +86,11 @@ class GenrePool:
                 return found
         return None
 
-    def style(self, name: Any) -> Optional[str]:
+    def style(self, name: Any) -> str | None:
         """Schreibweise des Styles in der Sammlung, oder None."""
         return next((self._styles[k] for k in _keys(name) if k in self._styles), None)
 
-    def match(self, name: Any) -> Optional[Tuple[str, str]]:
+    def match(self, name: Any) -> tuple[str, str] | None:
         """("genre" | "style", Schreibweise der Sammlung) oder None, wenn der Wert nicht im Pool ist."""
         if main_genres(name):  # ein Hauptgenre ist nie ein Style, auch wenn es in der Sammlung fehlt
             genre = self.genre(name)
@@ -102,11 +103,11 @@ class GenrePool:
                 return "style", self._styles[key]
         return None
 
-    def sort(self, names: Iterable[Any]) -> Tuple[List[str], List[str], List[str]]:
+    def sort(self, names: Iterable[Any]) -> tuple[list[str], list[str], list[str]]:
         """Fremde Werte aufteilen: (Genres, Styles) in der Schreibweise der Sammlung, dazu der nicht verifizierte Rest."""
-        genres: List[str] = []
-        styles: List[str] = []
-        rest: List[str] = []
+        genres: list[str] = []
+        styles: list[str] = []
+        rest: list[str] = []
         for name in names:
             text = str(name or "").strip()
             if not text:
@@ -117,10 +118,10 @@ class GenrePool:
                 target.append(value)
         return genres, styles, rest
 
-    def verified(self, names: Iterable[Any]) -> Tuple[List[Dict[str, str]], List[str]]:
+    def verified(self, names: Iterable[Any]) -> tuple[list[dict[str, str]], list[str]]:
         """Fremde Werte als Links: ([{"type": "style", "name": "Post-Punk"}, ...], nicht verifizierte Namen)."""
-        links: List[Dict[str, str]] = []
-        rest: List[str] = []
+        links: list[dict[str, str]] = []
+        rest: list[str] = []
         for name in names:
             text = str(name or "").strip()
             if not text:

@@ -24,7 +24,7 @@ ausgeschlossen; findet die neue Logik keinen Ort, wird die alte (falsche) Zuordn
 """
 
 import re
-from typing import Any, Dict, List, Tuple
+from typing import Any
 
 from ..core.cities import REGIONS, region_name
 from ..sources import wikidata
@@ -39,19 +39,19 @@ def _norm(name: str) -> str:
     return re.sub(r"[^\w]+", "", (name or "").lower())
 
 
-def _names(entity: Dict[str, Any]) -> List[str]:
+def _names(entity: dict[str, Any]) -> list[str]:
     names = [v.get("value", "") for v in (entity.get("labels") or {}).values()]
     names += [a.get("value", "") for aliases in (entity.get("aliases") or {}).values() for a in aliases]
     return [_norm(n) for n in names if n]
 
 
-def score(entity: Dict[str, Any], country_qid: str) -> float:
+def score(entity: dict[str, Any], country_qid: str) -> float:
     """Bekanntheit (Sprachversionen + 1), mal COUNTRY_BONUS, wenn der Ort im Land der Alben liegt."""
     known = len(entity.get("sitelinks") or {}) + 1
     return known * (COUNTRY_BONUS if country_qid and country_qid in wikidata.claim_ids(entity, "P17") else 1.0)
 
 
-def in_state(entity: Dict[str, Any], state: str) -> bool:
+def in_state(entity: dict[str, Any], state: str) -> bool:
     """Nennt die Beschreibung (en/de) den state (Kürzel ausgeschrieben: 'ME' -> 'Maine')?"""
     wanted = region_name(state).lower()
     if not wanted:
@@ -66,16 +66,16 @@ def in_state(entity: Dict[str, Any], state: str) -> bool:
     return False
 
 
-def candidates(name: str) -> Dict[str, List[str]]:
+def candidates(name: str) -> dict[str, list[str]]:
     """{QID: [Namen, über die die Suche ihn gefunden hat]} aus der Wikidata-Suche (en, de), in Suchreihenfolge."""
-    found: Dict[str, List[str]] = {}
+    found: dict[str, list[str]] = {}
     for lang in LANGUAGES:
         for hit in wikidata.search(name, lang=lang, limit=SEARCH_LIMIT):
             found.setdefault(hit["id"], []).extend(_norm(hit.get(key, "")) for key in ("label", "match") if hit.get(key))
     return found
 
 
-def choose(name: str, country_qid: str = "", state: str = "") -> Tuple[str, str]:
+def choose(name: str, country_qid: str = "", state: str = "") -> tuple[str, str]:
     """(QID, "search") des bekanntesten passenden Orts, ("", "") wenn keiner passt."""
     found = candidates(name)
     ids = list(found)
@@ -94,7 +94,7 @@ def choose(name: str, country_qid: str = "", state: str = "") -> Tuple[str, str]
     return (best, "search") if best else ("", "")
 
 
-def needs_recheck(data: Dict[str, Any], state: str = "") -> bool:
+def needs_recheck(data: dict[str, Any], state: str = "") -> bool:
     """Per Suche zugeordnet, aber mit einer älteren Logik (Land als Bedingung) oder ohne den Bundesstaat."""
     facts = data.get("wikidata") or {}
     if facts.get("matched_by") != "search":
@@ -106,7 +106,7 @@ def needs_recheck(data: Dict[str, Any], state: str = "") -> bool:
 PLACE_FIELDS = ("wikidata", "scene", "venues", "area", "texts", "links", "images")
 
 
-def reset(data: Dict[str, Any]) -> None:
+def reset(data: dict[str, Any]) -> None:
     """Vergisst die alte Zuordnung, damit alle Schritte für die neue Stadt laufen."""
     for field in PLACE_FIELDS:
         data.pop(field, None)

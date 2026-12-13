@@ -44,9 +44,10 @@ import json
 import logging
 import re
 import threading
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from ..core.entities import EntityStore
 from ..core.images import image_download_url, save_webp
@@ -54,8 +55,8 @@ from ..sources import discogs, lastfm, musicbrainz, wikidata, wikipedia
 from ..sources.http import fetch_bytes_or_none
 from . import topic_area, topic_city, topic_places
 from .entity import set_images, set_links, set_texts
-from .topic_ids import TOPIC_TYPES, TopicRef, city_query, iso_code
 from .step_status import StepSwitch, error_status, is_due, is_not_found_error, result_status, retry_after_days, status_map, step_record, today
+from .topic_ids import TOPIC_TYPES, TopicRef, city_query, iso_code
 
 log = logging.getLogger(__name__)
 
@@ -74,15 +75,15 @@ MB_GENRE_CACHE_DAYS = 90
 class TopicSettings:
     """Einstellungen aus config.json -> topics."""
 
-    steps: Dict[str, StepSwitch]
-    types: Tuple[str, ...] = TOPIC_TYPES
-    languages: Tuple[str, ...] = ("en", "de")
+    steps: dict[str, StepSwitch]
+    types: tuple[str, ...] = TOPIC_TYPES
+    languages: tuple[str, ...] = ("en", "de")
     max_images: int = 1
     max_subgenres: int = 30
     overrides_file: str = "topic_overrides.json"
 
     @classmethod
-    def from_config(cls, config: Dict[str, Any], crawlers_enabled: bool = True) -> "TopicSettings":
+    def from_config(cls, config: dict[str, Any], crawlers_enabled: bool = True) -> "TopicSettings":
         cfg = config.get("topics", {})
         enabled = crawlers_enabled and cfg.get("enabled", True)
         languages = cfg.get("languages") or config.get("entities", {}).get("languages") or ("en", "de")
@@ -99,7 +100,7 @@ class TopicSettings:
     def any_enabled(self) -> bool:
         return any(step.enabled for step in self.steps.values())
 
-    def adjusted(self, only_steps: Optional[Iterable[str]] = None, full: bool = False, refresh_after_days: int = 0, retry_not_found: bool = False) -> "TopicSettings":
+    def adjusted(self, only_steps: Iterable[str] | None = None, full: bool = False, refresh_after_days: int = 0, retry_not_found: bool = False) -> "TopicSettings":
         """Kopie mit Änderungen von der Kommandozeile (crawl_entities.py)."""
         only = set(only_steps or STEPS)
         steps = {}
@@ -115,7 +116,7 @@ class TopicSettings:
         return replace(self, steps=steps)
 
 
-def load_overrides(path: Path) -> Dict[str, Dict[str, str]]:
+def load_overrides(path: Path) -> dict[str, dict[str, str]]:
     if not path.exists():
         return {}
     try:
@@ -134,11 +135,11 @@ def _norm_genre(name: str) -> str:
 class TopicEnricher:
     """Führt die Schritte für ein Genre, einen Style, ein Land oder eine Stadt aus."""
 
-    def __init__(self, settings: TopicSettings, store: EntityStore, overrides: Optional[Dict[str, Dict[str, str]]] = None):
+    def __init__(self, settings: TopicSettings, store: EntityStore, overrides: dict[str, dict[str, str]] | None = None):
         self.settings = settings
         self.store = store
         self.overrides = overrides if overrides is not None else load_overrides(Path(settings.overrides_file))
-        self._steps: Dict[str, Callable[[TopicRef, Dict[str, Any]], Optional[bool]]] = {
+        self._steps: dict[str, Callable[[TopicRef, dict[str, Any]], bool | None]] = {
             "wikidata": self._wikidata,
             "wikipedia": self._wikipedia,
             "scene": self._scene,
@@ -148,14 +149,14 @@ class TopicEnricher:
             "discogs": self._discogs,
             "images": self._images,
         }
-        self._mb_genres: Optional[Dict[str, str]] = None
+        self._mb_genres: dict[str, str] | None = None
         self._mb_lock = threading.Lock()  # die Genreliste nur einmal laden, auch mit mehreren Workern
-        self._country_qids: Dict[str, str] = {}
+        self._country_qids: dict[str, str] = {}
         topic_places.overpass.set_cache_dir(store.base_dir / "_cache")  # Overpass: Tageszähler und Sperren
 
     # ── Ablauf ────────────────────────────────────────────────────────────
 
-    def due_steps(self, ref: TopicRef, data: Dict[str, Any]) -> List[str]:
+    def due_steps(self, ref: TopicRef, data: dict[str, Any]) -> list[str]:
         status = data.get("status") if isinstance(data.get("status"), dict) else {}
         return [
             name
@@ -166,7 +167,7 @@ class TopicEnricher:
             and (is_due(self.settings.steps[name], status.get(name)) or self._outdated(name, data))
         ]
 
-    def _outdated(self, step: str, data: Dict[str, Any]) -> bool:
+    def _outdated(self, step: str, data: dict[str, Any]) -> bool:
         """Konzertorte aus der alten Wikidata-Abfrage einmal über OpenStreetMap neu holen."""
         return (step == "venues" and self.settings.steps[step].enabled and bool(data.get("status", {}).get(step))
                 and data.get("venuesVersion", 1) < topic_places.VERSION)
@@ -222,13 +223,13 @@ class TopicEnricher:
         self.store.save(ref.type, ref.name, data, summary={"albums": len(ref.albums), "found": found_steps, "checked": today()})
         return True
 
-    def _checked(self, data: Dict[str, Any], step: str) -> Optional[bool]:
+    def _checked(self, data: dict[str, Any], step: str) -> bool | None:
         status = (step_record((data.get("status") or {}).get(step)) or {}).get("status")
         return False if status in ("found", "not_found") else None
 
     # ── Wikidata: Eintrag finden ──────────────────────────────────────────
 
-    def _override(self, ref: TopicRef) -> Optional[str]:
+    def _override(self, ref: TopicRef) -> str | None:
         """QID aus topic_overrides.json; '' = bewusst keiner; None = nicht festgelegt."""
         by_type = self.overrides.get(ref.type) or {}
         for name in [ref.name] + ref.raw:
@@ -236,12 +237,12 @@ class TopicEnricher:
                 return by_type[name] or ""
         return None
 
-    def _musicbrainz_genres(self) -> Dict[str, str]:
+    def _musicbrainz_genres(self) -> dict[str, str]:
         """Name (normalisiert) -> MBID aller MusicBrainz-Genres, zwischengespeichert für MB_GENRE_CACHE_DAYS."""
         with self._mb_lock:
             return self._load_musicbrainz_genres()
 
-    def _load_musicbrainz_genres(self) -> Dict[str, str]:
+    def _load_musicbrainz_genres(self) -> dict[str, str]:
         if self._mb_genres is None:
             cache = self.store.base_dir / "_cache" / "musicbrainz_genres.json"
             genres = None
@@ -263,7 +264,7 @@ class TopicEnricher:
             self._country_qids[iso] = wikidata.find_by_property("P297", iso)
         return self._country_qids.get(iso, "")
 
-    def _resolve_genre(self, ref: TopicRef, data: Dict[str, Any]) -> Tuple[str, str]:
+    def _resolve_genre(self, ref: TopicRef, data: dict[str, Any]) -> tuple[str, str]:
         mbid = self._musicbrainz_genres().get(_norm_genre(ref.name))
         if mbid:
             data["ids"]["musicbrainz"] = mbid
@@ -275,12 +276,12 @@ class TopicEnricher:
                 return candidate["id"], "search"
         return "", ""
 
-    def _resolve_city(self, ref: TopicRef) -> Tuple[str, str]:
+    def _resolve_city(self, ref: TopicRef) -> tuple[str, str]:
         """Bekanntester Ort mit dem Namen; das Land der Alben ist nur ein Hinweis (enrich/topic_city.py)."""
         country_qid = self._country_qid(ref.country) if ref.country else ""
         return topic_city.choose(city_query(ref), country_qid, ref.state)  # Stadt und state getrennt
 
-    def _recheck_city(self, ref: TopicRef, data: Dict[str, Any]) -> bool:
+    def _recheck_city(self, ref: TopicRef, data: dict[str, Any]) -> bool:
         """Städte, die die alte Logik zugeordnet hat, einmal neu zuordnen. True, wenn sich etwas geändert hat."""
         if ref.type != "city" or not topic_city.needs_recheck(data, ref.state) or self._override(ref) is not None:
             return False
@@ -298,7 +299,7 @@ class TopicEnricher:
             data["wikidata"]["stateHint"] = ref.state
         return True
 
-    def _resolve(self, ref: TopicRef, data: Dict[str, Any]) -> Tuple[str, str]:
+    def _resolve(self, ref: TopicRef, data: dict[str, Any]) -> tuple[str, str]:
         override = self._override(ref)
         if override is not None:
             return override, "override"
@@ -312,13 +313,13 @@ class TopicEnricher:
 
     # ── Wikidata: Fakten ──────────────────────────────────────────────────
 
-    def _labels(self, ids: List[str]) -> Dict[str, Dict[str, Any]]:
+    def _labels(self, ids: list[str]) -> dict[str, dict[str, Any]]:
         return wikidata.fetch_entities(ids, props="labels|claims") if ids else {}
 
-    def _iso_of(self, entities: Dict[str, Dict[str, Any]], qid: str) -> str:
+    def _iso_of(self, entities: dict[str, dict[str, Any]], qid: str) -> str:
         return wikidata.claim_value(entities.get(qid) or {}, "P297")
 
-    def _wikidata(self, ref: TopicRef, data: Dict[str, Any]) -> bool:
+    def _wikidata(self, ref: TopicRef, data: dict[str, Any]) -> bool:
         qid, matched_by = self._resolve(ref, data)
         if not qid:
             return False
@@ -327,7 +328,7 @@ class TopicEnricher:
             return False
 
         data["ids"]["wikidata"] = qid
-        facts: Dict[str, Any] = {
+        facts: dict[str, Any] = {
             "id": qid,
             "matched_by": matched_by,
             "label": wikidata.labels(entity),
@@ -378,7 +379,7 @@ class TopicEnricher:
 
     # ── Wikipedia ─────────────────────────────────────────────────────────
 
-    def _wikipedia(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _wikipedia(self, ref: TopicRef, data: dict[str, Any]) -> bool | None:
         if "wikidata" not in data:
             return self._checked(data, "wikidata")
         articles = []
@@ -409,7 +410,7 @@ class TopicEnricher:
 
     # ── Musikszene und Konzertorte (enrich/topic_places.py) ───────────────
 
-    def _scene(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _scene(self, ref: TopicRef, data: dict[str, Any]) -> bool | None:
         qid = data["ids"].get("wikidata")
         if not qid:
             return self._checked(data, "wikidata")
@@ -417,7 +418,7 @@ class TopicEnricher:
         log.info("  → Szene %s: %s", ref.name, ", ".join(f"{len(v)} {k}" for k, v in data["scene"].items()))
         return any(data["scene"].values())
 
-    def _venues(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _venues(self, ref: TopicRef, data: dict[str, Any]) -> bool | None:
         facts = data.get("wikidata") or {}
         center = (facts.get("lat"), facts.get("lon"))
         area = data.get("area") if (data.get("area") or {}).get("bounds") else None
@@ -430,7 +431,7 @@ class TopicEnricher:
         log.info("  → Konzertorte %s: %d (%d geschlossen)", ref.name, len(data["venues"]), sum(v["historic"] for v in data["venues"]))
         return bool(data["venues"])
 
-    def _area(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _area(self, ref: TopicRef, data: dict[str, Any]) -> bool | None:
         facts = data.get("wikidata") or {}
         if ref.type == "country":
             area = topic_area.country_area(facts.get("iso") or iso_code(ref.name), self.store.base_dir / "_cache")
@@ -449,7 +450,7 @@ class TopicEnricher:
 
     # ── Last.fm ───────────────────────────────────────────────────────────
 
-    def _lastfm(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _lastfm(self, ref: TopicRef, data: dict[str, Any]) -> bool | None:
         if not lastfm.api_key():
             return None
         infos = [info for info in (lastfm.tag_info(ref.name, lang) for lang in self.settings.languages) if info]
@@ -468,7 +469,7 @@ class TopicEnricher:
 
     # ── Discogs ───────────────────────────────────────────────────────────
 
-    def _discogs(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _discogs(self, ref: TopicRef, data: dict[str, Any]) -> bool | None:
         url = discogs.topic_url(ref.type, ref.name)
         set_links(data, "discogs", [{"type": "discogs", "url": url}])
         count = discogs.count_releases(ref.type, ref.name)
@@ -479,7 +480,7 @@ class TopicEnricher:
 
     # ── Bilder ────────────────────────────────────────────────────────────
 
-    def _images(self, ref: TopicRef, data: Dict[str, Any]) -> Optional[bool]:
+    def _images(self, ref: TopicRef, data: dict[str, Any]) -> bool | None:
         images = data.get("images", [])
         if not images:
             return self._checked(data, "wikipedia")

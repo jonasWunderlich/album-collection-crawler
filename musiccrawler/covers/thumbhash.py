@@ -8,8 +8,8 @@ npm-Paket `thumbhash`: thumbHashToDataURL(Uint8Array aus Base64).
 
 import base64
 import math
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Dict, List, Sequence, Tuple
 
 MAX_SIZE = 100  # ThumbHash rechnet auf höchstens 100x100 Pixeln
 
@@ -19,12 +19,12 @@ def _round(value: float) -> int:
     return math.floor(value + 0.5)
 
 
-def _encode_channel(channel: Sequence[float], w: int, h: int, nx: int, ny: int) -> Tuple[float, List[float], float]:
+def _encode_channel(channel: Sequence[float], w: int, h: int, nx: int, ny: int) -> tuple[float, list[float], float]:
     """DCT eines Kanals: konstanter Anteil (dc), normierte Wechselanteile (ac) und deren Skalierung."""
     # getrennt gerechnet: erst pro Spalte cx die Zeilensummen, dann über y; gleiche Koeffizienten
     # und Reihenfolge wie die Referenz, aber ein Vielfaches schneller in reinem Python
     rows = [channel[y * w:(y + 1) * w] for y in range(h)]
-    row_sums: Dict[int, List[float]] = {}
+    row_sums: dict[int, list[float]] = {}
     dc, ac, scale = 0.0, [], 0.0
     for cy in range(ny):
         fy = [math.cos(math.pi / h * cy * (y + 0.5)) for y in range(h)]

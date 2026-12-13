@@ -17,21 +17,20 @@ import logging
 import threading
 import time
 import urllib.parse
-from typing import Dict, Tuple
 
 from ..core.cancel import Cancelled
 
 log = logging.getLogger(__name__)
 
-BREAKER_HOSTS: Dict[str, Tuple[int, float]] = {
+BREAKER_HOSTS: dict[str, tuple[int, float]] = {
     "query.wikidata.org": (3, 30 * 60),  # SPARQL: nach 3 Fehlern in Folge 30 min Ruhe
     "overpass-api.de": (3, 30 * 60),  # Overpass (Konzertorte): ebenso
     "overpass.private.coffee": (3, 30 * 60),  # Overpass-Ausweichserver
 }
 
 _lock = threading.Lock()
-_failures: Dict[str, int] = {}
-_open_until: Dict[str, float] = {}
+_failures: dict[str, int] = {}
+_open_until: dict[str, float] = {}
 
 
 class SourceUnavailable(Cancelled):

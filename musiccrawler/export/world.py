@@ -20,7 +20,7 @@ Bilder, Umrisse oder Konzertorte. Details holt das Frontend über die Schlüssel
 
 from collections import Counter
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..enrich.topic_ids import album_topics
 from .topic_stats import Stats, weighted
@@ -38,16 +38,16 @@ class WorldSettings:
     max_artists: int = 25
 
     @classmethod
-    def from_config(cls, cfg: Dict[str, Any]) -> "WorldSettings":
+    def from_config(cls, cfg: dict[str, Any]) -> "WorldSettings":
         defaults = cls()
         return cls(**{f: int(cfg.get(f, getattr(defaults, f)) or 0) for f in defaults.__dataclass_fields__})
 
 
-def _limit(value: int) -> Optional[int]:
+def _limit(value: int) -> int | None:
     return value or None
 
 
-def _coord(value: Any) -> Optional[float]:
+def _coord(value: Any) -> float | None:
     return round(value, COORD_DIGITS) if isinstance(value, (int, float)) else None
 
 
@@ -55,7 +55,7 @@ def _share(albums: int, total: int, digits: int = 3) -> float:
     return round(albums / total, digits) if total else 0
 
 
-def _totals(stats: Stats, countries: int, cities: int) -> Dict[str, Any]:
+def _totals(stats: Stats, countries: int, cities: int) -> dict[str, Any]:
     summary = stats.summary()
     return {
         "albums": stats.albums,
@@ -67,7 +67,7 @@ def _totals(stats: Stats, countries: int, cities: int) -> Dict[str, Any]:
     }
 
 
-def _country(entry: Dict[str, Any], total: int) -> Dict[str, Any]:
+def _country(entry: dict[str, Any], total: int) -> dict[str, Any]:
     return {
         "code": entry["code"],
         "iso": entry.get("iso", ""),
@@ -82,7 +82,7 @@ def _country(entry: Dict[str, Any], total: int) -> Dict[str, Any]:
     }
 
 
-def _city(entry: Dict[str, Any], total: int) -> Dict[str, Any]:
+def _city(entry: dict[str, Any], total: int) -> dict[str, Any]:
     return {
         "key": entry["key"],
         "name": entry.get("name", entry["key"]),
@@ -94,13 +94,13 @@ def _city(entry: Dict[str, Any], total: int) -> Dict[str, Any]:
     }
 
 
-def build_world(albums: List[Dict[str, Any]], topics: Dict[str, List[Dict[str, Any]]],
-                settings: Optional[WorldSettings] = None) -> Dict[str, Any]:
+def build_world(albums: list[dict[str, Any]], topics: dict[str, list[dict[str, Any]]],
+                settings: WorldSettings | None = None) -> dict[str, Any]:
     """world.json aus den Alben und den fertigen countries/cities-Einträgen von build_topics()."""
     settings = settings or WorldSettings()
     total = len(albums)
     stats = Stats()
-    counts: Dict[str, Counter] = {"genre": Counter(), "style": Counter()}
+    counts: dict[str, Counter] = {"genre": Counter(), "style": Counter()}
     for item in albums:
         topics_of_album = album_topics(item)
         stats.add(item, {})

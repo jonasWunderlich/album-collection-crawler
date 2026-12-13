@@ -11,10 +11,10 @@ Ein bearbeiteter Text behält Fingerabdruck, Modell und Datum und bekommt "clean
 
 import json
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
-from typing import Iterator, List, Tuple
 
 # Aussagen über Fehlendes in der Sammlung
 MISSING = re.compile(
@@ -32,14 +32,14 @@ ABBREVIATIONS = re.compile(r"(\b(z|u|d|o|s|v|Chr|bzw|etc|ca|Nr|St|Dr|vgl|sog|usw
 @dataclass
 class Change:
     path: Path
-    removed: List[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
     replaced: int = 0
     text: str = ""
 
 
-def sentences(paragraph: str) -> List[str]:
+def sentences(paragraph: str) -> list[str]:
     parts = re.split(r"(?<=[.!?…])\s+(?=[„\"»(A-ZÄÖÜ])", paragraph.strip())
-    result: List[str] = []
+    result: list[str] = []
     for part in parts:
         if result and ABBREVIATIONS.search(result[-1]):
             result[-1] += " " + part  # war kein Satzende
@@ -48,9 +48,9 @@ def sentences(paragraph: str) -> List[str]:
     return [s for s in result if s]
 
 
-def clean_text(text: str) -> Tuple[str, List[str], int]:
+def clean_text(text: str) -> tuple[str, list[str], int]:
     """(neuer Text, entfernte Sätze, Anzahl ersetzter Wörter)"""
-    removed: List[str] = []
+    removed: list[str] = []
     paragraphs = []
     for paragraph in re.split(r"\n\s*\n", text.strip()):
         kept = []
@@ -74,7 +74,7 @@ def cache_files(cache_dir: Path) -> Iterator[Path]:
         yield from sorted((Path(cache_dir) / kind).glob("*.json"))
 
 
-def clean_cache(cache_dir: Path, apply: bool = False) -> List[Change]:
+def clean_cache(cache_dir: Path, apply: bool = False) -> list[Change]:
     """Alle Texte im Cache prüfen; mit apply=True geänderte Dateien schreiben."""
     changes = []
     for path in cache_files(cache_dir):

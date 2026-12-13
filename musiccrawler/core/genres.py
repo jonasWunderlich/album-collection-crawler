@@ -13,7 +13,8 @@ und vom Export (export/library.py, albumArtists.json, publisher.json).
 """
 
 import re
-from typing import Any, Iterable, List, Optional, Tuple
+from collections.abc import Iterable
+from typing import Any
 
 DISCOGS_GENRES = (
     "Blues",
@@ -42,12 +43,12 @@ def _key(name: str) -> str:
 _BY_KEY = {_key(g): g for g in DISCOGS_GENRES}
 
 
-def main_genre(name: Any) -> Optional[str]:
+def main_genre(name: Any) -> str | None:
     """Discogs-Schreibweise des Hauptgenres, oder None, wenn der Name keins ist."""
     return _BY_KEY.get(_key(name))
 
 
-def main_genres(name: Any) -> List[str]:
+def main_genres(name: Any) -> list[str]:
     """Hauptgenres hinter einem Wert: "rock" -> ["Rock"], "Jazz/Pop" -> ["Jazz", "Pop"], "Post-Punk" -> []."""
     genre = main_genre(name)
     if genre:
@@ -57,7 +58,7 @@ def main_genres(name: Any) -> List[str]:
     return [g for g in found if g] if len(parts) > 1 and all(found) else []
 
 
-def _values(value: Any) -> List[str]:
+def _values(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(v).strip() for v in value if v and str(v).strip()]
     value = str(value or "").strip()
@@ -68,18 +69,18 @@ def _values(value: Any) -> List[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
 
 
-def _add(target: List[str], value: str) -> None:
+def _add(target: list[str], value: str) -> None:
     if value and _key(value) not in {_key(v) for v in target}:
         target.append(value)
 
 
-def sort_genres(genres: Any, styles: Any = None) -> Tuple[List[str], List[str]]:
+def sort_genres(genres: Any, styles: Any = None) -> tuple[list[str], list[str]]:
     """
     Teilt Genre- und Style-Werte neu auf: Hauptgenres nach genres (Discogs-Schreibweise),
     alles andere aus dem Genre-Feld hinten an die Styles. Doppelte fallen weg, die Reihenfolge bleibt.
     """
-    clean_genres: List[str] = []
-    clean_styles: List[str] = []
+    clean_genres: list[str] = []
+    clean_styles: list[str] = []
     for style in _values(styles):
         _add(clean_styles, style)
     for value in _values(genres):
@@ -111,10 +112,10 @@ def fix_library_genres(albums: Iterable[dict]) -> int:
     return sum(1 for album in albums if fix_album_genres(album))
 
 
-def split_tags(names: Iterable[Any]) -> Tuple[List[str], List[str]]:
+def split_tags(names: Iterable[Any]) -> tuple[list[str], list[str]]:
     """Genres einer fremden Quelle (z. B. MusicBrainz): (Hauptgenres, Rest). Der Rest gehört zu den Tags."""
-    genres: List[str] = []
-    rest: List[str] = []
+    genres: list[str] = []
+    rest: list[str] = []
     for name in names:
         found = main_genres(name)
         for genre in found:

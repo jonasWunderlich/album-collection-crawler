@@ -8,8 +8,9 @@ Gemischte Text/Zahl-Spalten werden text.
 
 import json
 import logging
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -20,7 +21,7 @@ class Column:
     kind: str
 
 
-def _kind(value: Any) -> Optional[str]:
+def _kind(value: Any) -> str | None:
     if value is None:
         return None
     if isinstance(value, bool):
@@ -34,7 +35,7 @@ def _kind(value: Any) -> Optional[str]:
     return "text"
 
 
-def _combine(a: Optional[str], b: Optional[str]) -> Optional[str]:
+def _combine(a: str | None, b: str | None) -> str | None:
     if a is None or a == b:
         return b if a is None else a
     if b is None:
@@ -46,14 +47,14 @@ def _combine(a: Optional[str], b: Optional[str]) -> Optional[str]:
     return "text"
 
 
-def infer_columns(entries: Iterable[Dict[str, Any]], first: Sequence[str] = (), extra: Optional[Mapping[str, str]] = None) -> List[Column]:
+def infer_columns(entries: Iterable[dict[str, Any]], first: Sequence[str] = (), extra: Mapping[str, str] | None = None) -> list[Column]:
     """
     Alle Felder aller Einträge in der Reihenfolge des ersten Auftretens; first vorne.
     extra: Spalte -> Typ, gibt es immer und mit genau diesem Typ (z. B. Album-Details, auch wenn alle leer sind).
     """
     extra = extra or {}
-    order: List[str] = list(first) + [name for name in extra if name not in first]
-    kinds: Dict[str, Optional[str]] = {name: None for name in order}
+    order: list[str] = list(first) + [name for name in extra if name not in first]
+    kinds: dict[str, str | None] = {name: None for name in order}
     for entry in entries:
         for name, value in entry.items():
             if name not in kinds:
@@ -80,7 +81,7 @@ def to_value(value: Any, kind: str) -> Any:
     return value
 
 
-def to_rows(entries: Iterable[Dict[str, Any]], columns: List[Column]) -> List[Tuple[Any, ...]]:
+def to_rows(entries: Iterable[dict[str, Any]], columns: list[Column]) -> list[tuple[Any, ...]]:
     return [tuple(to_value(entry.get(c.name), c.kind) for c in columns) for entry in entries]
 
 

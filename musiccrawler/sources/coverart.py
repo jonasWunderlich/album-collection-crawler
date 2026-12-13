@@ -2,7 +2,6 @@
 
 import json
 import logging
-from typing import Optional
 
 from . import musicbrainz
 from .http import fetch_bytes_or_none
@@ -10,7 +9,7 @@ from .http import fetch_bytes_or_none
 log = logging.getLogger(__name__)
 
 
-def fetch_cover(artist: str, album: str) -> Optional[bytes]:
+def fetch_cover(artist: str, album: str) -> bytes | None:
     """Sucht passende Releases bei MusicBrainz und lädt das erste Front-Cover (1200px)."""
     for mbid in musicbrainz.search_release_ids(artist, album):
         listing = fetch_bytes_or_none(f"https://coverartarchive.org/release/{mbid}")

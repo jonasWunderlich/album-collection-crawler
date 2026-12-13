@@ -12,7 +12,6 @@ es gibt keine ID-Verknüpfungen zwischen den Tabellen.
 """
 
 from dataclasses import dataclass
-from typing import Dict, Tuple
 
 # Erhöhen, wenn sich etwas ändert, auf das sich Quarkus verlässt (Tabellen, Schlüssel, Bedeutung von Spalten).
 # Neue Spalten allein brauchen keine neue Version.
@@ -22,9 +21,9 @@ SCHEMA_VERSION = 1
 @dataclass(frozen=True)
 class Table:
     name: str
-    key: Tuple[str, ...]          # Primärschlüssel
+    key: tuple[str, ...]          # Primärschlüssel
     source: str                   # woher die Einträge kommen (nur zur Doku)
-    indexes: Tuple[str, ...] = ()
+    indexes: tuple[str, ...] = ()
 
 
 TABLES = (
@@ -45,8 +44,8 @@ TABLE_BY_NAME = {t.name: t for t in TABLES}
 KINDS = ("text", "integer", "real", "boolean", "json")
 
 
-def _kinds(text: str, integer: str = "", real: str = "", boolean: str = "", json: str = "") -> Dict[str, str]:
-    result: Dict[str, str] = {}
+def _kinds(text: str, integer: str = "", real: str = "", boolean: str = "", json: str = "") -> dict[str, str]:
+    result: dict[str, str] = {}
     for kind, names in (("text", text), ("integer", integer), ("real", real), ("boolean", boolean), ("json", json)):
         result.update({name: kind for name in names.split()})
     return result
@@ -60,7 +59,7 @@ _TOPIC = dict(
 )
 
 # Bekannte Spalten und ihre Typen (Reihenfolge = Reihenfolge in der Tabelle)
-COLUMNS: Dict[str, Dict[str, str]] = {
+COLUMNS: dict[str, dict[str, str]] = {
     "album": _kinds(
         text="key artist title releaseYear releaseDate firstReleaseDate releaseDateSource country city state rating addedDate "
              "lastPlayedDate video urlCover thumbHash urlWikipedia urlArtist urlAlbum urlVideo discogs_artist_id discogs_release_id",

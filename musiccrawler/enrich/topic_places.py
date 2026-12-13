@@ -8,7 +8,7 @@ Was einen Ort musikalisch ausmacht, für die Schritte "scene" und "venues" (enri
 
 import math
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from ..core.geo import distance_km
 from ..sources import musicbrainz, overpass, wikidata_places
@@ -22,7 +22,7 @@ OSM_TYPES = {"music_venue": "Venue", "nightclub": "Club", "concert_hall": "Conce
 SCENE_PARTS = ("artists", "genres", "labels", "venues")
 
 
-def scene(qid: str, place_type: str) -> Dict[str, List[Dict[str, Any]]]:
+def scene(qid: str, place_type: str) -> dict[str, list[dict[str, Any]]]:
     """{"artists": [...], "genres": [...], "labels": [...], "venues": [...]} für ein Land oder eine Stadt."""
     suffix = "city" if place_type == "city" else "country"
     result = {}
@@ -37,7 +37,7 @@ def _norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", (name or "").lower().replace("the ", ""))
 
 
-def search_box(area: Optional[Dict[str, Any]], center: Tuple[Optional[float], Optional[float]]) -> Optional[List[List[float]]]:
+def search_box(area: dict[str, Any] | None, center: tuple[float | None, float | None]) -> list[list[float]] | None:
     """
     Rechteck für die Overpass-Suche ohne Stadtrelation: die Ausdehnung aus dem Schritt "area", höchstens aber
     ±BOX_KM um den Mittelpunkt (große Rechtecke machen die Abfrage langsam), ohne Ausdehnung genau dieses Quadrat.
@@ -56,13 +56,13 @@ def search_box(area: Optional[Dict[str, Any]], center: Tuple[Optional[float], Op
     return [[round(v, 4) for v in corner] for corner in box]
 
 
-def _rank(v: Dict[str, Any]) -> Tuple[int, str]:
+def _rank(v: dict[str, Any]) -> tuple[int, str]:
     """Bekannte Orte zuerst: mit Wikidata-Eintrag, aus MusicBrainz, echte Konzertorte vor Clubs und Theatern."""
     score = 2 * bool(v["wikidata"]) + 2 * bool(v["musicbrainz"]) + (v["type"] in ("Venue", "Concert hall"))
     return (-score, v["name"].lower())
 
 
-def venues(area: Optional[Dict[str, Any]], center: Tuple[Optional[float], Optional[float]], mb_area: Optional[str]) -> List[Dict[str, Any]]:
+def venues(area: dict[str, Any] | None, center: tuple[float | None, float | None], mb_area: str | None) -> list[dict[str, Any]]:
     """
     Konzertorte einer Stadt, bekannteste zuerst:
     {name, nameDe, lat, lon, opened, closed ("?" = Jahr unbekannt), historic, type, osm, wikidata, musicbrainz, website, sources}
@@ -75,9 +75,9 @@ def venues(area: Optional[Dict[str, Any]], center: Tuple[Optional[float], Option
     box = None if relation else search_box(area, center)
     if not relation and not box:
         return []
-    merged: Dict[str, Dict[str, Any]] = {}
-    by_name: Dict[str, str] = {}
-    by_wikidata: Dict[str, str] = {}
+    merged: dict[str, dict[str, Any]] = {}
+    by_name: dict[str, str] = {}
+    by_wikidata: dict[str, str] = {}
     for v in overpass.venues(relation=relation, box=box):
         merged[v["osm"]] = {"name": v["name"], "nameDe": v["nameDe"], "lat": v["lat"], "lon": v["lon"],
                             "opened": v["opened"], "closed": v["closed"] or ("?" if v["closedTag"] else ""),

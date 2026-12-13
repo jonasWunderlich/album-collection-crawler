@@ -1,10 +1,9 @@
 """Prüfungen der fertigen Temp-Datenbank, bevor sie die alte Datei ersetzt."""
 
 import sqlite3
-from typing import Dict, List
 
 
-def check(conn: sqlite3.Connection, expected_counts: Dict[str, int]) -> List[str]:
+def check(conn: sqlite3.Connection, expected_counts: dict[str, int]) -> list[str]:
     """Liste der Probleme, leer wenn alles stimmt."""
     problems = []
     result = conn.execute("PRAGMA integrity_check").fetchone()[0]

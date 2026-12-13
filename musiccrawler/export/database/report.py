@@ -6,7 +6,6 @@ größten sind und wie viel die langen Texte in den json-Spalten ausmachen. Nur 
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Tuple
 
 from .schema import quote
 
@@ -21,7 +20,7 @@ class ColumnSize:
     largest: int     # größter Einzelwert
 
 
-def column_sizes(conn: sqlite3.Connection) -> List[ColumnSize]:
+def column_sizes(conn: sqlite3.Connection) -> list[ColumnSize]:
     result = []
     tables = [r[0] for r in conn.execute("SELECT DISTINCT tableName FROM columnInfo")]
     for table in tables:
@@ -36,7 +35,7 @@ def column_sizes(conn: sqlite3.Connection) -> List[ColumnSize]:
     return sorted(result, key=lambda c: c.total, reverse=True)
 
 
-def largest_albums(conn: sqlite3.Connection, limit: int) -> List[Tuple[str, int, List[Tuple[str, int]]]]:
+def largest_albums(conn: sqlite3.Connection, limit: int) -> list[tuple[str, int, list[tuple[str, int]]]]:
     """[(key, Bytes gesamt, [(Spalte, Bytes), …] größte zuerst)]"""
     columns = [r[0] for r in conn.execute("SELECT columnName FROM columnInfo WHERE tableName = 'album' ORDER BY position")]
     sizes = ", ".join(f"COALESCE(length(CAST({quote(c)} AS BLOB)), 0)" for c in columns)
@@ -54,7 +53,7 @@ TEXT_PARTS = (
 )
 
 
-def text_parts(conn: sqlite3.Connection) -> List[Tuple[str, int]]:
+def text_parts(conn: sqlite3.Connection) -> list[tuple[str, int]]:
     result = []
     for table, column, field in TEXT_PARTS:
         exists = conn.execute("SELECT 1 FROM columnInfo WHERE tableName = ? AND columnName = ? AND kind = 'json'", (table, column)).fetchone()

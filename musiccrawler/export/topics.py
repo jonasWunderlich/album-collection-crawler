@@ -32,8 +32,9 @@ Konzertorte des Orts laut Wikidata; Genres/Szenen aus der Sammlung bekommen "typ
 """
 
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from ..core.entities import EntityStore
 from ..core.genre_pool import GenrePool
@@ -42,7 +43,7 @@ from . import topic_places as places
 from .topic_stats import DEFAULT_LIMITS, ListLimits, Stats, typical, weighted
 
 
-def _about(data: Dict[str, Any], place: bool) -> List[Dict[str, Any]]:
+def _about(data: dict[str, Any], place: bool) -> list[dict[str, Any]]:
     """Texte: bei Orten zuerst die Musikgeschichte (ganz), dann die Hauptartikel (Zusammenfassung)."""
     texts = [t for t in data.get("texts", []) if t.get("text")]
     if place:
@@ -56,7 +57,7 @@ def _about(data: Dict[str, Any], place: bool) -> List[Dict[str, Any]]:
     return result
 
 
-def _links(data: Dict[str, Any]) -> List[Dict[str, str]]:
+def _links(data: dict[str, Any]) -> list[dict[str, str]]:
     seen, result = set(), []
     for link in data.get("links", []):
         if link.get("url") and link["url"] not in seen:
@@ -65,19 +66,19 @@ def _links(data: Dict[str, Any]) -> List[Dict[str, str]]:
     return result
 
 
-def _image(data: Dict[str, Any], base: str) -> Dict[str, str]:
+def _image(data: dict[str, Any], base: str) -> dict[str, str]:
     image = next((img for img in data.get("images", []) if img.get("file")), None)
     return {"image": f"{base}/{image['file']}" if image and base else "", "imageUrl": image["url"] if image else ""}
 
 
-def _names(items: List[Dict[str, Any]], lang: str = "en") -> List[str]:
+def _names(items: list[dict[str, Any]], lang: str = "en") -> list[str]:
     return [i.get(lang) or i.get("en") or i.get("de") or "" for i in items if i]
 
 
-def _genre_links(items: List[Dict[str, Any]], pool: GenrePool, own: str = "") -> Tuple[List[Dict[str, str]], List[str]]:
+def _genre_links(items: list[dict[str, Any]], pool: GenrePool, own: str = "") -> tuple[list[dict[str, str]], list[str]]:
     """Wikidata-Genres als Links auf genres.json/styles.json, nur wenn es sie in der Sammlung gibt; dazu der Rest als Text."""
-    links: List[Dict[str, str]] = []
-    rest: List[str] = []
+    links: list[dict[str, str]] = []
+    rest: list[str] = []
     for item in items:
         if not item:
             continue
@@ -98,15 +99,15 @@ class _Context:
     """Was alle Einträge eines Exports brauchen."""
 
     album_count: int
-    overall: Dict[str, Counter]
-    city_names: Dict[str, str]
+    overall: dict[str, Counter]
+    city_names: dict[str, str]
     cities: places.CityPoints
-    city_states: Dict[str, Counter]
-    limits: Dict[str, ListLimits]
+    city_states: dict[str, Counter]
+    limits: dict[str, ListLimits]
     pool: GenrePool
 
 
-def _entry(topic_type: str, key: str, stats: Stats, data: Dict[str, Any], image_base: str, ctx: _Context) -> Dict[str, Any]:
+def _entry(topic_type: str, key: str, stats: Stats, data: dict[str, Any], image_base: str, ctx: _Context) -> dict[str, Any]:
     wd = data.get("wikidata") or {}
     related = stats.related
     related[topic_type].pop(key, None)  # der Eintrag selbst zählt bei seinen eigenen Listen nicht mit
@@ -130,7 +131,7 @@ def _entry(topic_type: str, key: str, stats: Stats, data: Dict[str, Any], image_
     return _city_entry(key, wd, data, common, own, lists, stats, ctx)
 
 
-def _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, ctx, limits) -> Dict[str, Any]:
+def _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, ctx, limits) -> dict[str, Any]:
     if topic_type == "style":
         own_lists = {"genres": lists["genres"], "relatedStyles": lists["styles"]}
     else:
@@ -154,7 +155,7 @@ def _genre_entry(topic_type, key, wd, data, common, own, lists, related, stats, 
     }
 
 
-def _country_entry(key, wd, data, common, own, lists, related, stats, ctx) -> Dict[str, Any]:
+def _country_entry(key, wd, data, common, own, lists, related, stats, ctx) -> dict[str, Any]:
     iso = wd.get("iso") or iso_code(key)
     cities = ctx.cities.weighted(related["city"], stats.albums, None)  # alle Städte des Landes, für die Länderkarte
     return {
@@ -173,11 +174,11 @@ def _country_entry(key, wd, data, common, own, lists, related, stats, ctx) -> Di
     }
 
 
-def _most_common(counter: Optional[Counter]) -> str:
+def _most_common(counter: Counter | None) -> str:
     return counter.most_common(1)[0][0] if counter else ""
 
 
-def _city_entry(key, wd, data, common, own, lists, stats, ctx) -> Dict[str, Any]:
+def _city_entry(key, wd, data, common, own, lists, stats, ctx) -> dict[str, Any]:
     country = data.get("country") or city_parts(key)[1]
     venues = places.venues(data)
     return {
@@ -201,19 +202,19 @@ def _city_entry(key, wd, data, common, own, lists, stats, ctx) -> Dict[str, Any]
 
 
 def build_topics(
-    albums: List[Dict[str, Any]],
-    store: Optional[EntityStore] = None,
+    albums: list[dict[str, Any]],
+    store: EntityStore | None = None,
     image_prefix: str = "",
     types: Iterable[str] = TOPIC_TYPES,
-    limits: Optional[Dict[str, ListLimits]] = None,
-) -> Dict[str, List[Dict[str, Any]]]:
+    limits: dict[str, ListLimits] | None = None,
+) -> dict[str, list[dict[str, Any]]]:
     """{"genre": [...], "style": [...], "country": [...], "city": [...]}, jeweils nach Albenzahl sortiert."""
     store = store or EntityStore()
     types = [t for t in types if t in TOPIC_TYPES]
-    stats: Dict[str, Dict[str, Stats]] = {t: defaultdict(Stats) for t in TOPIC_TYPES}
-    overall: Dict[str, Counter] = defaultdict(Counter)
-    city_names: Dict[str, str] = {}
-    city_states: Dict[str, Counter] = defaultdict(Counter)
+    stats: dict[str, dict[str, Stats]] = {t: defaultdict(Stats) for t in TOPIC_TYPES}
+    overall: dict[str, Counter] = defaultdict(Counter)
+    city_names: dict[str, str] = {}
+    city_states: dict[str, Counter] = defaultdict(Counter)
     for item in albums:
         topics = album_topics(item)
         country = (topics["country"] or [("", "")])[0][0]
@@ -232,7 +233,7 @@ def build_topics(
     ctx = _Context(len(albums), overall, city_names, places.CityPoints(stats["city"], city_names, store), city_states,
                    {**DEFAULT_LIMITS, **(limits or {})}, GenrePool.from_albums(albums))
 
-    result: Dict[str, List[Dict[str, Any]]] = {}
+    result: dict[str, list[dict[str, Any]]] = {}
     for topic_type in types:
         index = store.index(topic_type)
         result[topic_type] = [

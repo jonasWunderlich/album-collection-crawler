@@ -21,8 +21,9 @@ reiner Text unter musicbrainz.tags.
 """
 
 import logging
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any
 
 from ..core.entities import EntityStore
 from ..core.genre_pool import GenrePool
@@ -35,9 +36,9 @@ log = logging.getLogger(__name__)
 TEXT_MODES = ("full", "summary", "none")
 
 
-def names_in_albums(albums: Iterable[Dict[str, Any]], entity_type: str) -> Set[str]:
+def names_in_albums(albums: Iterable[dict[str, Any]], entity_type: str) -> set[str]:
     """Alle Werte eines Attributs (z. B. albumArtist) in den exportierten Alben."""
-    names: Set[str] = set()
+    names: set[str] = set()
     if entity_type in TOPIC_TYPES:  # Genres, Styles, Länder, Städte: Schlüssel wie in enrich/topic.py
         for item in albums:
             names.update(key for key, _ in album_topics(item)[entity_type])
@@ -52,7 +53,7 @@ def names_in_albums(albums: Iterable[Dict[str, Any]], entity_type: str) -> Set[s
     return names
 
 
-def _short(text: Dict[str, Any]) -> Dict[str, Any]:
+def _short(text: dict[str, Any]) -> dict[str, Any]:
     """Nur die Zusammenfassung, sonst der erste Absatz."""
     summary = text.get("summary") or (text.get("text") or "").split("\n\n")[0]
     return {**{k: v for k, v in text.items() if k not in ("text", "summary")}, "text": summary}
@@ -66,7 +67,7 @@ def _sorted_source_genres(source: Any, pool: GenrePool) -> Any:
     return {**source, "genres": genres, "styles": styles, "tags": _unique(list(source.get("tags") or []) + rest)}
 
 
-def export_entity(data: Dict[str, Any], url_base: str, text_mode: str, pool: Optional[GenrePool] = None) -> Dict[str, Any]:
+def export_entity(data: dict[str, Any], url_base: str, text_mode: str, pool: GenrePool | None = None) -> dict[str, Any]:
     """Die App-Fassung eines entity.json. pool: Genres/Styles der Sammlung (ohne: keine MusicBrainz-Genres)."""
     result = {k: v for k, v in data.items() if k != "status"}
     if "musicbrainz" in result:
@@ -82,14 +83,14 @@ def export_entity(data: Dict[str, Any], url_base: str, text_mode: str, pool: Opt
 
 
 def export_entities(
-    albums: List[Dict[str, Any]],
+    albums: list[dict[str, Any]],
     out_dir: Path,
     url_prefix: str,
     types: Iterable[str] = ("albumArtist", "publisher"),
     text_mode: str = "full",
     images: bool = True,
     store: EntityStore = None,
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """
     out_dir:     Zielordner, z. B. <resources>/entities
     url_prefix:  so beginnen die Pfade in index.json und bei Bildern, z. B. "entities"
@@ -99,7 +100,7 @@ def export_entities(
     counts = {"entities": 0, "written": 0, "images": 0}
     for entity_type in types:
         wanted = names_in_albums(albums, entity_type)
-        index: Dict[str, Any] = {}
+        index: dict[str, Any] = {}
         for name, item in store.index(entity_type).items():
             if name not in wanted:
                 continue

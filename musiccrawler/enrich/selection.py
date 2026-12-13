@@ -11,12 +11,13 @@ ob es über ein Jahr ausgewählt wurde (die Album-Phase behandelt diese Alben vo
 """
 
 import datetime
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
-Album = Dict[str, Any]
+Album = dict[str, Any]
 
-def filter_by_year(records: List[Dict[str, Any]], year: Any, include_hidden: bool = False) -> List[Dict[str, Any]]:
+def filter_by_year(records: list[dict[str, Any]], year: Any, include_hidden: bool = False) -> list[dict[str, Any]]:
     """Filtert Alben nach einem bestimmten Erscheinungsjahr."""
     target_year = str(year).strip()
     return [
@@ -26,11 +27,11 @@ def filter_by_year(records: List[Dict[str, Any]], year: Any, include_hidden: boo
 
 
 def filter_by_decade(
-    records: List[Dict[str, Any]],
+    records: list[dict[str, Any]],
     decade_str: str,
     minimum_rating: int = 7,
     include_hidden: bool = False
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Filtert Alben für ein Jahrzehnt (z.B. '2020s') mit Mindest-Rating."""
     prefix = decade_str[:3] if len(decade_str) >= 4 else ""
     return [
@@ -41,7 +42,7 @@ def filter_by_decade(
     ]
 
 
-def filter_owned(records: List[Dict[str, Any]], include_hidden: bool = False) -> List[Dict[str, Any]]:
+def filter_owned(records: list[dict[str, Any]], include_hidden: bool = False) -> list[dict[str, Any]]:
     """Filtert Alben für 'Meine Platten' (owned == True)."""
     return [
         r for r in records
@@ -49,7 +50,7 @@ def filter_owned(records: List[Dict[str, Any]], include_hidden: bool = False) ->
     ]
 
 
-def filter_favorites(records: List[Dict[str, Any]], include_hidden: bool = False) -> List[Dict[str, Any]]:
+def filter_favorites(records: list[dict[str, Any]], include_hidden: bool = False) -> list[dict[str, Any]]:
     """Filtert Alben für 'Meine Favoriten' (favorite == True)."""
     return [
         r for r in records
@@ -58,10 +59,10 @@ def filter_favorites(records: List[Dict[str, Any]], include_hidden: bool = False
 
 
 def filter_samplers(
-    records: List[Dict[str, Any]],
+    records: list[dict[str, Any]],
     label_substring: str = "Wunderliche Tapes",
     include_hidden: bool = True
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Filtert Alben für 'Meine Sampler' (Label/Publisher enthält Substring, case-insensitive)."""
     needle = label_substring.lower()
     return [
@@ -71,7 +72,7 @@ def filter_samplers(
     ]
 
 
-def filter_wishlist(records: List[Dict[str, Any]], include_hidden: bool = False) -> List[Dict[str, Any]]:
+def filter_wishlist(records: list[dict[str, Any]], include_hidden: bool = False) -> list[dict[str, Any]]:
     """Filtert Alben für 'Meine Wishlist' (wishlist == True)."""
     return [
         r for r in records
@@ -80,10 +81,10 @@ def filter_wishlist(records: List[Dict[str, Any]], include_hidden: bool = False)
 
 
 def sort_records(
-    records: List[Dict[str, Any]],
+    records: list[dict[str, Any]],
     sort_key: str = "rating",
-    sort_direction: Optional[str] = None
-) -> List[Dict[str, Any]]:
+    sort_direction: str | None = None
+) -> list[dict[str, Any]]:
     """
     Sortiert die Liste von Alben nach dem angegebenen Kriterium.
     Kriterien:
@@ -155,7 +156,7 @@ class AlbumGroup:
     """Eine Auswahl (ein Jahr, ein Jahrzehnt oder eine Sonderauswahl), sortiert."""
 
     kind: str  # "year", "decade" oder "special"
-    records: List[Album]
+    records: list[Album]
 
 
 @dataclass(frozen=True)
@@ -163,7 +164,7 @@ class SpecialGroup:
     """Sonderauswahl (config.json -> pages.<key>)."""
 
     key: str
-    select: Callable[[List[Album], Dict[str, Any], bool], List[Album]]
+    select: Callable[[list[Album], dict[str, Any], bool], list[Album]]
     include_hidden: bool = False
 
 
@@ -179,18 +180,18 @@ SPECIAL_GROUPS = [
 ]
 
 
-def collect_years(albums: List[Album]) -> List[int]:
+def collect_years(albums: list[Album]) -> list[int]:
     """Alle gültigen Erscheinungsjahre, aufsteigend."""
     years = {int(a["releaseYear"]) for a in albums if a["releaseYear"].isdigit() and len(a["releaseYear"]) == 4 and int(a["releaseYear"]) > 0}
     return sorted(years)
 
 
-def collect_decades(years: List[int]) -> List[str]:
+def collect_decades(years: list[int]) -> list[str]:
     """Dekaden wie '1970s', aufsteigend."""
     return sorted({f"{str(y)[:3]}0s" for y in years})
 
 
-def _year_groups(albums, pages_cfg, years, only_year) -> List[AlbumGroup]:
+def _year_groups(albums, pages_cfg, years, only_year) -> list[AlbumGroup]:
     years_cfg = pages_cfg.get("years", {})
     cur_year_cfg = pages_cfg.get("currentYear", {})
     current_calendar_year = datetime.date.today().year
@@ -206,7 +207,7 @@ def _year_groups(albums, pages_cfg, years, only_year) -> List[AlbumGroup]:
     return groups
 
 
-def _decade_groups(albums, pages_cfg, decades, only_decade) -> List[AlbumGroup]:
+def _decade_groups(albums, pages_cfg, decades, only_decade) -> list[AlbumGroup]:
     cfg = pages_cfg.get("decades", {})
     min_rating = cfg.get("minimum_rating", 7)
     target_decades = [only_decade] if only_decade is not None else list(reversed(decades))
@@ -218,7 +219,7 @@ def _decade_groups(albums, pages_cfg, decades, only_decade) -> List[AlbumGroup]:
     ]
 
 
-def _special_groups(albums, pages_cfg) -> List[AlbumGroup]:
+def _special_groups(albums, pages_cfg) -> list[AlbumGroup]:
     groups = []
     for special in SPECIAL_GROUPS:
         cfg = pages_cfg.get(special.key, {})
@@ -231,16 +232,16 @@ def _special_groups(albums, pages_cfg) -> List[AlbumGroup]:
 
 
 def plan_groups(
-    albums: List[Album],
-    pages_cfg: Dict[str, Any],
-    only_year: Optional[str] = None,
-    only_decade: Optional[str] = None,
+    albums: list[Album],
+    pages_cfg: dict[str, Any],
+    only_year: str | None = None,
+    only_decade: str | None = None,
     specials_only: bool = False,
-) -> List[AlbumGroup]:
+) -> list[AlbumGroup]:
     """Alle Auswahlgruppen: Jahre (höchstes zuerst), Jahrzehnte (höchstes zuerst), dann die Sonderauswahlen."""
     years = collect_years(albums)
     decades = collect_decades(years)
-    groups: List[AlbumGroup] = []
+    groups: list[AlbumGroup] = []
 
     if not specials_only and only_decade is None and (pages_cfg.get("years", {}).get("enabled", True) or only_year is not None):
         groups += _year_groups(albums, pages_cfg, years, only_year)
@@ -251,15 +252,15 @@ def plan_groups(
     return groups
 
 
-def albums_to_enrich(groups: List[AlbumGroup], order: str = "pages") -> List[tuple]:
+def albums_to_enrich(groups: list[AlbumGroup], order: str = "pages") -> list[tuple]:
     """
     Alle Alben der Gruppen, jedes nur einmal, als (Album, über_ein_jahr_gewählt).
 
     order: "pages"      in Gruppenreihenfolge (Jahre absteigend, innerhalb nach Gruppen-Sortierung)
            "addedDate"  zuletzt hinzugefügte Alben zuerst
     """
-    seen: Dict[int, int] = {}
-    result: List[list] = []
+    seen: dict[int, int] = {}
+    result: list[list] = []
     for group in groups:
         for album in group.records:
             index = seen.get(id(album))

@@ -8,7 +8,7 @@ Discogs-Daten, sonst über Künstler- und Albumname.
 import logging
 import urllib.error
 import urllib.parse
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from .http import RetryPolicy, fetch_json
 
@@ -27,16 +27,16 @@ RETRY = RetryPolicy(
 )
 
 
-def _get(url: str) -> Dict[str, Any]:
+def _get(url: str) -> dict[str, Any]:
     return fetch_json(url, retry=RETRY) or {}
 
 
-def fetch_release_group(group_id: str) -> Dict[str, Any]:
+def fetch_release_group(group_id: str) -> dict[str, Any]:
     """Lädt die Details einer Release-Group inkl. URL-Relationen, Ratings und Genres."""
     return _get(f"{API}/release-group/{group_id}?fmt=json&inc={RELEASE_GROUP_INCLUDES}")
 
 
-def _search_by_barcode(barcode: str) -> Optional[Dict[str, Any]]:
+def _search_by_barcode(barcode: str) -> dict[str, Any] | None:
     query = urllib.parse.quote(f'barcode:"{barcode}"')
     releases = _get(f"{API}/release/?query={query}&limit=3&fmt=json").get("releases", [])
     for release in releases:
@@ -49,7 +49,7 @@ def _search_by_barcode(barcode: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _search_by_name(artist: str, album: str) -> Dict[str, Any]:
+def _search_by_name(artist: str, album: str) -> dict[str, Any]:
     safe_artist = artist.replace('"', '\\"')
     safe_album = album.replace('"', '\\"')
     query = urllib.parse.quote(f'artist:"{safe_artist}" AND releasegroup:"{safe_album}"')
@@ -59,7 +59,7 @@ def _search_by_name(artist: str, album: str) -> Dict[str, Any]:
     return {}
 
 
-def find_release_group(artist: str, album: str, barcodes: Optional[List[str]] = None) -> Dict[str, Any]:
+def find_release_group(artist: str, album: str, barcodes: list[str] | None = None) -> dict[str, Any]:
     """
     Findet die Release-Group eines Albums.
 
@@ -85,7 +85,7 @@ def find_release_group(artist: str, album: str, barcodes: Optional[List[str]] = 
         return {}
 
 
-def search_release_ids(artist: str, album: str, limit: int = 3) -> List[str]:
+def search_release_ids(artist: str, album: str, limit: int = 3) -> list[str]:
     """MBIDs passender Releases (für die Cover-Suche im Cover Art Archive)."""
     query = urllib.parse.quote(f'artist:"{artist}" AND release:"{album}"')
     try:
@@ -96,7 +96,7 @@ def search_release_ids(artist: str, album: str, limit: int = 3) -> List[str]:
     return [r["id"] for r in releases if r.get("id")]
 
 
-def wikidata_url(release_group: Dict[str, Any]) -> str:
+def wikidata_url(release_group: dict[str, Any]) -> str:
     """Die Wikidata-URL aus den URL-Relationen einer Release-Group ('' wenn keine)."""
     for rel in (release_group or {}).get("relations", []):
         if rel.get("type") == "wikidata":
@@ -114,12 +114,12 @@ ENTITY_INCLUDES = {
 }
 
 
-def fetch_entity(kind: str, mbid: str) -> Dict[str, Any]:
+def fetch_entity(kind: str, mbid: str) -> dict[str, Any]:
     """Lädt einen Künstler (kind='artist') oder ein Label (kind='label') mit Links, Genres, Aliasen."""
     return _get(f"{API}/{kind}/{mbid}?fmt=json&inc={ENTITY_INCLUDES[kind]}")
 
 
-def lookup_by_url(resource: str, kind: str) -> Optional[str]:
+def lookup_by_url(resource: str, kind: str) -> str | None:
     """
     MBID des Künstlers/Labels, der mit einer fremden URL verknüpft ist,
     z. B. 'https://www.discogs.com/artist/257157' -> MBID der Germs.
@@ -135,7 +135,7 @@ def lookup_by_url(resource: str, kind: str) -> Optional[str]:
     return ids.pop() if len(ids) == 1 else None
 
 
-def search_exact(kind: str, name: str) -> Optional[str]:
+def search_exact(kind: str, name: str) -> str | None:
     """
     MBID über den Namen, aber nur, wenn genau ein Treffer exakt so heißt.
     Bei mehreren gleichnamigen Bands lieber nichts als die falsche.
@@ -148,7 +148,7 @@ def search_exact(kind: str, name: str) -> Optional[str]:
     return exact[0] if len(exact) == 1 else None
 
 
-def credited_artists(release_group: Dict[str, Any]) -> List[Dict[str, str]]:
+def credited_artists(release_group: dict[str, Any]) -> list[dict[str, str]]:
     """[{'name': 'Germs', 'id': '<mbid>'}] aus dem artist-credit einer Release-Group."""
     credits = []
     for credit in (release_group or {}).get("artist-credit", []):
@@ -158,12 +158,12 @@ def credited_artists(release_group: Dict[str, Any]) -> List[Dict[str, str]]:
     return credits
 
 
-def fetch_release_group_credits(group_id: str) -> List[Dict[str, str]]:
+def fetch_release_group_credits(group_id: str) -> list[dict[str, str]]:
     """Die beteiligten Künstler einer Release-Group (für ältere Log-Einträge ohne artist-credit)."""
     return credited_artists(_get(f"{API}/release-group/{group_id}?fmt=json&inc=artist-credits"))
 
 
-def url_relations(data: Dict[str, Any]) -> List[Dict[str, str]]:
+def url_relations(data: dict[str, Any]) -> list[dict[str, str]]:
     """Alle URL-Relationen als [{'type': 'official homepage', 'url': '...'}]."""
     links = []
     for rel in (data or {}).get("relations", []):
@@ -176,9 +176,9 @@ def url_relations(data: Dict[str, Any]) -> List[Dict[str, str]]:
 # ── Genres ────────────────────────────────────────────────────────────────
 
 
-def all_genres(page_size: int = 100) -> List[Dict[str, str]]:
+def all_genres(page_size: int = 100) -> list[dict[str, str]]:
     """Alle Genres, die MusicBrainz kennt (rund 2.000): [{'id': mbid, 'name': 'post-punk'}]"""
-    genres: List[Dict[str, str]] = []
+    genres: list[dict[str, str]] = []
     offset = 0
     while True:
         data = _get(f"{API}/genre/all?fmt=json&limit={page_size}&offset={offset}")
@@ -194,12 +194,12 @@ def all_genres(page_size: int = 100) -> List[Dict[str, str]]:
 VENUE_TYPES = {"Venue", "Indoor arena", "Stadium", "Club", "Amphitheatre"}
 
 
-def area_places(area_id: str, page_size: int = 100, max_pages: int = 5) -> List[Dict[str, Any]]:
+def area_places(area_id: str, page_size: int = 100, max_pages: int = 5) -> list[dict[str, Any]]:
     """
     Konzertorte einer MusicBrainz-Area (Browse, inkl. geschlossener), nur mit Koordinaten:
     [{'id', 'name', 'type', 'lat', 'lon', 'opened', 'closed', 'ended', 'wikidata'}]
     """
-    places: List[Dict[str, Any]] = []
+    places: list[dict[str, Any]] = []
     offset = 0
     for _ in range(max_pages):
         data = _get(f"{API}/place?area={area_id}&inc=url-rels&fmt=json&limit={page_size}&offset={offset}")

@@ -13,7 +13,6 @@ import json
 import logging
 import re
 import urllib.parse
-from typing import Dict, Optional
 
 from .http import fetch, fetch_bytes_or_none
 
@@ -22,11 +21,11 @@ log = logging.getLogger(__name__)
 SEARCH_API = "https://bandcamp.com/api/bcsearch_public_api/1/autocomplete_elastic"
 
 
-def _empty_links() -> Dict[str, str]:
+def _empty_links() -> dict[str, str]:
     return {"ARTIST_LINK": "", "ALBUM_LINK": "", "VIDEO_LINK": ""}
 
 
-def _search(artist: str, album: str) -> Dict[str, str]:
+def _search(artist: str, album: str) -> dict[str, str]:
     payload = json.dumps(
         {"search_text": f"{artist} {album}", "search_filter": "a", "full_page": False, "fan_id": None}
     ).encode("utf-8")
@@ -56,7 +55,7 @@ def _search(artist: str, album: str) -> Dict[str, str]:
     return links
 
 
-def find_links(artist: str, album: str) -> Dict[str, str]:
+def find_links(artist: str, album: str) -> dict[str, str]:
     """
     Sucht Bandcamp-Links für ein Album.
     Bei mehreren Künstlern ("A, B") wird ohne Treffer noch mit dem ersten Künstler gesucht.
@@ -69,7 +68,7 @@ def find_links(artist: str, album: str) -> Dict[str, str]:
     return links
 
 
-def fetch_cover(album_link: str) -> Optional[bytes]:
+def fetch_cover(album_link: str) -> bytes | None:
     """Lädt das Cover (1200x1200) von einer Bandcamp-Albumseite."""
     if not album_link or not album_link.startswith("http"):
         return None
@@ -90,7 +89,7 @@ def fetch_cover(album_link: str) -> Optional[bytes]:
     return cover if cover and len(cover) > 5000 else None
 
 
-def _ld_json(html: str) -> Dict:
+def _ld_json(html: str) -> dict:
     """Liest die strukturierten Daten (schema.org MusicAlbum/MusicRecording) einer Bandcamp-Seite."""
     match = re.search(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', html, re.DOTALL)
     if not match:
@@ -101,7 +100,7 @@ def _ld_json(html: str) -> Dict:
         return {}
 
 
-def _iso_duration_to_seconds(value: str) -> Optional[int]:
+def _iso_duration_to_seconds(value: str) -> int | None:
     """'P00H03M21S' -> 201"""
     match = re.match(r"P(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?", value or "")
     if not match or not any(match.groups()):
@@ -110,7 +109,7 @@ def _iso_duration_to_seconds(value: str) -> Optional[int]:
     return int(hours * 3600 + minutes * 60 + seconds)
 
 
-def _track(item: Dict) -> Dict:
+def _track(item: dict) -> dict:
     recording = item.get("item", item)
     lyrics = ((recording.get("recordingOf") or {}).get("lyrics") or {}).get("text", "")
     return {
@@ -121,7 +120,7 @@ def _track(item: Dict) -> Dict:
     }
 
 
-def parse_item_ids(html: str) -> Dict[str, int]:
+def parse_item_ids(html: str) -> dict[str, int]:
     """
     Bandcamp-ID einer Album- oder Track-Seite, z. B. für den Embedded Player:
     {"album_id": 2497221679} bzw. {"track_id": 123} bei einer Track-Seite; {} wenn keine ID zu finden ist.
@@ -147,7 +146,7 @@ def parse_item_ids(html: str) -> Dict[str, int]:
     return {}
 
 
-def parse_album_page(html: str, url: str = "") -> Dict:
+def parse_album_page(html: str, url: str = "") -> dict:
     """
     Zieht Beschreibung, Credits, Tags, Erscheinungsdatum und Tracks (inkl. Lyrics,
     falls auf Bandcamp hinterlegt) aus einer Bandcamp-Album- oder Track-Seite.
@@ -176,7 +175,7 @@ def parse_album_page(html: str, url: str = "") -> Dict:
     }
 
 
-def fetch_album_details(album_link: str) -> Optional[Dict]:
+def fetch_album_details(album_link: str) -> dict | None:
     """
     Lädt eine Bandcamp-Albumseite und gibt parse_album_page() zurück.
     None, wenn die Seite nicht geladen werden konnte oder keine Daten enthält.
@@ -187,7 +186,7 @@ def fetch_album_details(album_link: str) -> Optional[Dict]:
     return parse_album_page(page, album_link) or None
 
 
-def fetch_item_ids(album_link: str) -> Optional[Dict[str, int]]:
+def fetch_item_ids(album_link: str) -> dict[str, int] | None:
     """Lädt eine Bandcamp-Album- oder Track-Seite und gibt parse_item_ids() zurück (None ohne gültigen Link)."""
     if not album_link or not album_link.startswith("http"):
         return None
@@ -209,7 +208,7 @@ def _text(fragment: str) -> str:
     return html_lib.unescape(re.sub(r"<[^>]+>", "", fragment)).strip()
 
 
-def parse_band_page(page: str, url: str = "") -> Dict:
+def parse_band_page(page: str, url: str = "") -> dict:
     """
     Liest die Seitenleiste einer Bandcamp-Künstler- oder Label-Seite:
     {url, name, location, bio, image}
@@ -225,7 +224,7 @@ def parse_band_page(page: str, url: str = "") -> Dict:
     }
 
 
-def fetch_band_details(band_url: str) -> Optional[Dict]:
+def fetch_band_details(band_url: str) -> dict | None:
     """Lädt eine Bandcamp-Künstler- oder Label-Seite. None, wenn sie nicht erreichbar ist."""
     try:
         page = fetch(band_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=12).body.decode("utf-8", errors="ignore")

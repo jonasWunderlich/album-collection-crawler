@@ -12,8 +12,8 @@ Eine Anfrage, die schon läuft, endet spätestens mit ihrem Timeout.
 
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator, Optional
 
 _stop = threading.Event()
 _local = threading.local()
@@ -31,12 +31,12 @@ def reset() -> None:
     _stop.clear()
 
 
-def _deadline() -> Optional[float]:
+def _deadline() -> float | None:
     return getattr(_local, "deadline", None)
 
 
 @contextmanager
-def entry_deadline(seconds: Optional[float]) -> Iterator[None]:
+def entry_deadline(seconds: float | None) -> Iterator[None]:
     """Höchstens `seconds` Sekunden für alle Anfragen dieses Eintrags (in diesem Thread)."""
     previous = _deadline()
     _local.deadline = time.monotonic() + seconds if seconds else None

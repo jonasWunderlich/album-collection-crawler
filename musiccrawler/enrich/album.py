@@ -23,7 +23,7 @@ Schritte in dieser Reihenfolge:
 import logging
 import threading
 from dataclasses import dataclass
-from typing import Any, Dict, Optional, Set
+from typing import Any
 
 from ..sources import bandcamp, discogs, musicbrainz, wikidata
 from .album_texts import AlbumTextEnricher, AlbumTextSettings
@@ -47,7 +47,7 @@ class SourceSwitch:
     full: bool
 
     @classmethod
-    def from_config(cls, cfg: Dict[str, Any], crawlers_enabled: bool) -> "SourceSwitch":
+    def from_config(cls, cfg: dict[str, Any], crawlers_enabled: bool) -> "SourceSwitch":
         return cls(
             enabled=crawlers_enabled and cfg.get("enabled", True),
             missing_only=cfg.get("missing_only", False),
@@ -63,7 +63,7 @@ class AlbumCrawlSettings:
     retry_after_days: int = DEFAULT_RETRY_AFTER_DAYS
 
     @classmethod
-    def from_config(cls, config: Dict[str, Any], crawlers_enabled: bool = True) -> "AlbumCrawlSettings":
+    def from_config(cls, config: dict[str, Any], crawlers_enabled: bool = True) -> "AlbumCrawlSettings":
         url_crawler = config.get("urlCrawler", {})
         return cls(
             bandcamp=SourceSwitch.from_config(url_crawler.get("bandcamp", {}), crawlers_enabled),
@@ -76,10 +76,10 @@ class AlbumCrawlSettings:
 class AlbumEnricher:
     """Reichert Album-Log-Einträge Schritt für Schritt an."""
 
-    def __init__(self, settings: AlbumCrawlSettings, text_settings: Optional[AlbumTextSettings] = None):
+    def __init__(self, settings: AlbumCrawlSettings, text_settings: AlbumTextSettings | None = None):
         self.settings = settings
         self.texts = AlbumTextEnricher(text_settings) if text_settings and text_settings.any_enabled else None
-        self._bandcamp_searched: Set[str] = set()  # pro Lauf nur einmal pro Album suchen
+        self._bandcamp_searched: set[str] = set()  # pro Lauf nur einmal pro Album suchen
         self._local = threading.local()  # pro Worker-Thread: Zustand des gerade laufenden Albums
 
     @property
@@ -91,7 +91,7 @@ class AlbumEnricher:
     def _stamped(self, value: bool) -> None:
         self._local.stamped = value
 
-    def enrich(self, album: Dict[str, Any], entry: Dict[str, Any], on_year_page: bool) -> bool:
+    def enrich(self, album: dict[str, Any], entry: dict[str, Any], on_year_page: bool) -> bool:
         """
         Führt alle Schritte für ein Album aus.
 
@@ -111,7 +111,7 @@ class AlbumEnricher:
 
     # ── Wann zuletzt gesucht ──────────────────────────────────────────────
 
-    def _retry_due(self, entry: Dict[str, Any], source: str, full: bool) -> bool:
+    def _retry_due(self, entry: dict[str, Any], source: str, full: bool) -> bool:
         """
         Soll eine Suche, die früher nichts gefunden hat, wiederholt werden?
         Ohne Datum (Einträge von vor dieser Regel) zählt der heutige Tag: erst in retryAfterDays wieder.
@@ -127,12 +127,12 @@ class AlbumEnricher:
         return not not_found_recently(status, self.settings.retry_after_days)
 
     @staticmethod
-    def _record(entry: Dict[str, Any], source: str, found: bool) -> None:
+    def _record(entry: dict[str, Any], source: str, found: bool) -> None:
         status_map(entry)[source] = result_status(found)
 
     # ── Bandcamp ──────────────────────────────────────────────────────────
 
-    def _bandcamp(self, album: Dict[str, Any], entry: Dict[str, Any]) -> bool:
+    def _bandcamp(self, album: dict[str, Any], entry: dict[str, Any]) -> bool:
         switch = self.settings.bandcamp
         key = album["log_key"]
         if not switch.enabled or key in self._bandcamp_searched:
@@ -163,7 +163,7 @@ class AlbumEnricher:
     # ── Video ─────────────────────────────────────────────────────────────
 
     @staticmethod
-    def _video(album: Dict[str, Any], entry: Dict[str, Any]) -> None:
+    def _video(album: dict[str, Any], entry: dict[str, Any]) -> None:
         """Übernimmt den Video-Link aus der library (er hat Vorrang vor dem Log)."""
         if album["video"]:
             links = entry.get("links", {})
@@ -172,7 +172,7 @@ class AlbumEnricher:
 
     # ── Discogs ───────────────────────────────────────────────────────────
 
-    def _discogs(self, album: Dict[str, Any], entry: Dict[str, Any]) -> bool:
+    def _discogs(self, album: dict[str, Any], entry: dict[str, Any]) -> bool:
         switch = self.settings.discogs
         if not switch.enabled:
             return False
@@ -199,7 +199,7 @@ class AlbumEnricher:
 
     # ── MusicBrainz + Wikipedia ───────────────────────────────────────────
 
-    def _musicbrainz(self, album: Dict[str, Any], entry: Dict[str, Any], on_year_page: bool) -> bool:
+    def _musicbrainz(self, album: dict[str, Any], entry: dict[str, Any], on_year_page: bool) -> bool:
         switch = self.settings.musicbrainz
         if not switch.enabled:
             return False

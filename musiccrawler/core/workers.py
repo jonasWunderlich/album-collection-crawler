@@ -14,8 +14,9 @@ Die Phase (core/run_control.py) bleibt für Anzeige und Tasten zuständig.
 
 import logging
 import threading
+from collections.abc import Callable, Iterable
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from typing import Any, Callable, Dict, Iterable, Optional, TypeVar
+from typing import Any, TypeVar
 
 from . import cancel
 from .run_control import Phase
@@ -32,7 +33,7 @@ MAX_WORKERS = 16
 _workers = DEFAULT_WORKERS
 
 
-def set_workers(count: Optional[int]) -> int:
+def set_workers(count: int | None) -> int:
     """Anzahl paralleler Worker für alle Phasen (1 bis MAX_WORKERS)."""
     global _workers
     if count is not None:
@@ -69,8 +70,8 @@ def run_parallel(
     items: Iterable[T],
     work: Callable[[T], Any],
     label: Callable[[T], str],
-    on_done: Optional[Callable[[T, Any], None]] = None,
-    count: Optional[int] = None,
+    on_done: Callable[[T, Any], None] | None = None,
+    count: int | None = None,
 ) -> None:
     """
     Führt work(item) für alle Einträge aus, mit `count` Workern (Standard: workers()).
@@ -90,8 +91,8 @@ def run_parallel(
         return
 
     iterator = iter(items)
-    running: Dict[Future, Any] = {}
-    slots: Dict[Future, int] = {}  # welcher Worker (0 .. count-1) den Eintrag bearbeitet, für die Anzeige
+    running: dict[Future, Any] = {}
+    slots: dict[Future, int] = {}  # welcher Worker (0 .. count-1) den Eintrag bearbeitet, für die Anzeige
     free = list(range(count))
     phase.start_workers(count)
     pool = ThreadPoolExecutor(max_workers=count, thread_name_prefix="worker")

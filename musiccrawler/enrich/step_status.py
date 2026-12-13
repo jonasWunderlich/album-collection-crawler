@@ -16,14 +16,13 @@ Daraus ergibt sich, ob er beim nächsten Lauf wieder dran ist:
 import datetime
 import urllib.error
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
-
+from typing import Any
 
 # Standard für config.json -> retryAfterDays: so lange wird eine erfolglose Suche nicht wiederholt
 DEFAULT_RETRY_AFTER_DAYS = 45
 
 
-def retry_after_days(config: Dict[str, Any]) -> int:
+def retry_after_days(config: dict[str, Any]) -> int:
     return int(config.get("retryAfterDays", DEFAULT_RETRY_AFTER_DAYS))
 
 
@@ -37,7 +36,7 @@ class StepSwitch:
     refresh_after_days: int = 0  # auch Gefundenes nach so vielen Tagen neu abfragen (0 = nie)
 
     @classmethod
-    def from_config(cls, cfg: Dict[str, Any], crawlers_enabled: bool, retry_after_days: int = DEFAULT_RETRY_AFTER_DAYS) -> "StepSwitch":
+    def from_config(cls, cfg: dict[str, Any], crawlers_enabled: bool, retry_after_days: int = DEFAULT_RETRY_AFTER_DAYS) -> "StepSwitch":
         """retry_after_days: gemeinsamer Wert aus config.json -> retryAfterDays, ein Schritt kann ihn überschreiben."""
         return cls(
             enabled=crawlers_enabled and cfg.get("enabled", True),
@@ -51,7 +50,7 @@ def today() -> str:
     return datetime.date.today().isoformat()
 
 
-def status_map(container: Dict[str, Any], key: str = "status") -> Dict[str, Any]:
+def status_map(container: dict[str, Any], key: str = "status") -> dict[str, Any]:
     """
     Das Status-Dict eines Log-Eintrags bzw. einer entity.json, z. B. entry["status"].
     Ältere Einträge haben dort teils einen String: der wird unter "<key>_legacy" aufbewahrt
@@ -65,7 +64,7 @@ def status_map(container: Dict[str, Any], key: str = "status") -> Dict[str, Any]
     return value
 
 
-def step_record(value: Any) -> Optional[Dict[str, Any]]:
+def step_record(value: Any) -> dict[str, Any] | None:
     """Ein einzelner Status-Eintrag; alles, was kein Dict ist (alte Formate), zählt als unbekannt."""
     return value if isinstance(value, dict) else None
 
@@ -75,7 +74,7 @@ def is_not_found_error(exc: BaseException) -> bool:
     return isinstance(exc, urllib.error.HTTPError) and exc.code in (404, 410)
 
 
-def age_days(status: Optional[Dict[str, Any]]) -> Optional[int]:
+def age_days(status: dict[str, Any] | None) -> int | None:
     """Wie viele Tage die letzte Suche her ist (None, wenn unbekannt)."""
     try:
         return (datetime.date.today() - datetime.date.fromisoformat((status or {}).get("checked", ""))).days
@@ -83,14 +82,14 @@ def age_days(status: Optional[Dict[str, Any]]) -> Optional[int]:
         return None
 
 
-def not_found_recently(status: Optional[Dict[str, Any]], days: int) -> bool:
+def not_found_recently(status: dict[str, Any] | None, days: int) -> bool:
     """Wurde in den letzten `days` Tagen gesucht, ohne etwas zu finden?"""
     status = step_record(status)
     age = age_days(status)
     return bool(status) and status.get("status") == "not_found" and age is not None and age < days
 
 
-def is_due(switch: StepSwitch, status: Optional[Dict[str, Any]]) -> bool:
+def is_due(switch: StepSwitch, status: dict[str, Any] | None) -> bool:
     """Muss der Schritt bei diesem Lauf laufen?"""
     if not switch.enabled:
         return False
@@ -105,9 +104,9 @@ def is_due(switch: StepSwitch, status: Optional[Dict[str, Any]]) -> bool:
     return bool(switch.refresh_after_days) and age >= switch.refresh_after_days
 
 
-def result_status(found: bool) -> Dict[str, str]:
+def result_status(found: bool) -> dict[str, str]:
     return {"status": "found" if found else "not_found", "checked": today()}
 
 
-def error_status(exc: Exception) -> Dict[str, str]:
+def error_status(exc: Exception) -> dict[str, str]:
     return {"status": "error", "checked": today(), "error": str(exc)[:200]}

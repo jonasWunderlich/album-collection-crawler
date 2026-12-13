@@ -8,14 +8,14 @@ Texte stehen unter CC BY-SA 4.0 und brauchen eine Quellenangabe.
 
 import re
 import urllib.parse
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 from .http import fetch_json
 
 LICENSE = "CC BY-SA 4.0"
 
 
-def parse_url(url: str) -> Optional[Tuple[str, str]]:
+def parse_url(url: str) -> tuple[str, str] | None:
     """'https://en.wikipedia.org/wiki/GI_(album)' -> ('en', 'GI (album)')."""
     match = re.match(r"https?://([a-z\-]+)\.(?:m\.)?wikipedia\.org/wiki/(.+)", url or "")
     if not match:
@@ -23,12 +23,12 @@ def parse_url(url: str) -> Optional[Tuple[str, str]]:
     return match.group(1), urllib.parse.unquote(match.group(2)).replace("_", " ")
 
 
-def split_sections(text: str) -> Dict[str, str]:
+def split_sections(text: str) -> dict[str, str]:
     """
     Zerlegt den Klartext in Abschnitte: {"": Einleitung, "Critical reception": "...", ...}.
     Überschriften stehen im Klartext als '== Titel ==' (Unterabschnitte mit mehr '=').
     """
-    sections: Dict[str, str] = {}
+    sections: dict[str, str] = {}
     current = ""
     lines = []
     for line in text.splitlines():
@@ -42,7 +42,7 @@ def split_sections(text: str) -> Dict[str, str]:
     return sections
 
 
-def fetch_article(lang: str, title: str) -> Optional[Dict[str, Any]]:
+def fetch_article(lang: str, title: str) -> dict[str, Any] | None:
     """
     Lädt einen Artikel. Gibt None zurück, wenn es ihn nicht gibt.
 

@@ -11,14 +11,14 @@ import logging
 import re
 import unicodedata
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 log = logging.getLogger(__name__)
 
 REPLACEMENTS_FILE = Path("replacements.json")
 
 # Fallback-Tabelle falls replacements.json nicht vorhanden ist
-DEFAULT_CHAR_REPLACEMENTS: Dict[str, str] = {
+DEFAULT_CHAR_REPLACEMENTS: dict[str, str] = {
     # Symbole
     "&": "and",
     "+": "plus",
@@ -65,16 +65,16 @@ DEFAULT_CHAR_REPLACEMENTS: Dict[str, str] = {
     "Ρ": "r", "Σ": "s", "Τ": "t", "Υ": "y", "Φ": "f", "Χ": "ch", "Ψ": "ps", "Ω": "o"
 }
 
-_REPLACEMENTS_CACHE: Optional[Dict[str, Any]] = None
+_REPLACEMENTS_CACHE: dict[str, Any] | None = None
 
 
-def load_replacements(path: Path = REPLACEMENTS_FILE) -> Dict[str, Any]:
+def load_replacements(path: Path = REPLACEMENTS_FILE) -> dict[str, Any]:
     """Lädt die Ersetzungstabellen aus replacements.json mit In-Memory-Caching."""
     global _REPLACEMENTS_CACHE
     if _REPLACEMENTS_CACHE is not None:
         return _REPLACEMENTS_CACHE
 
-    data: Dict[str, Any] = {
+    data: dict[str, Any] = {
         "artists": {},
         "albums": {},
         "characters": dict(DEFAULT_CHAR_REPLACEMENTS)
@@ -82,7 +82,7 @@ def load_replacements(path: Path = REPLACEMENTS_FILE) -> Dict[str, Any]:
 
     if path.exists():
         try:
-            with open(path, "r", encoding="utf-8") as f:
+            with open(path, encoding="utf-8") as f:
                 loaded = json.load(f)
             if isinstance(loaded, dict):
                 data["artists"].update(loaded.get("artists", {}))
@@ -96,9 +96,9 @@ def load_replacements(path: Path = REPLACEMENTS_FILE) -> Dict[str, Any]:
 
 
 def with_custom_replacements(
-    replacements: Dict[str, Any],
-    custom_replacements: Optional[Dict[str, str]] = None,
-) -> Dict[str, Any]:
+    replacements: dict[str, Any],
+    custom_replacements: dict[str, str] | None = None,
+) -> dict[str, Any]:
     """Gibt die Ersetzungstabellen zurück, ergänzt um zusätzliche Zeichen-Ersetzungen (ohne das Original zu ändern)."""
     if not custom_replacements:
         return replacements
@@ -117,7 +117,7 @@ def sanitize_name(
     is_album: bool = False,
     max_length: int = 80,
     space_replacement: str = "_",
-    replacements_data: Optional[Dict[str, Any]] = None
+    replacements_data: dict[str, Any] | None = None
 ) -> str:
     """
     Bereinigt einen Künstler- oder Albumnamen nach der neuen Benennungslogik:
@@ -182,7 +182,7 @@ def sanitize_name(
 
 def sanitize_filename(
     name: Any,
-    custom_replacements: Optional[Dict[str, str]] = None,
+    custom_replacements: dict[str, str] | None = None,
     is_artist: bool = False,
     is_album: bool = False,
     max_length: int = 80,
@@ -205,9 +205,9 @@ def sanitize_filename(
 def get_cover_stem(
     artist: Any,
     album: Any,
-    naming_config: Optional[Dict[str, Any]] = None,
-    custom_replacements: Optional[Dict[str, str]] = None,
-    replacements_data: Optional[Dict[str, Any]] = None,
+    naming_config: dict[str, Any] | None = None,
+    custom_replacements: dict[str, str] | None = None,
+    replacements_data: dict[str, Any] | None = None,
 ) -> str:
     """
     Erzeugt den kanonischen Cover-Dateinamen-Stamm (ohne Endung) im Format:
@@ -242,9 +242,9 @@ def get_cover_filename(
     artist: Any,
     album: Any,
     extension: str = "webp",
-    naming_config: Optional[Dict[str, Any]] = None,
-    custom_replacements: Optional[Dict[str, str]] = None,
-    replacements_data: Optional[Dict[str, Any]] = None,
+    naming_config: dict[str, Any] | None = None,
+    custom_replacements: dict[str, str] | None = None,
+    replacements_data: dict[str, Any] | None = None,
 ) -> str:
     """
     Erzeugt den vollständigen Cover-Dateinamen mit Dateiendung (z.B. 'artist--album.webp').
@@ -266,10 +266,10 @@ def generate_cover_url(
     album_title: Any,
     base_dir: str = "cover",
     extension: str = "webp",
-    naming_config: Optional[Dict[str, Any]] = None,
-    custom_replacements: Optional[Dict[str, str]] = None,
-    replacements_data: Optional[Dict[str, Any]] = None,
-) -> Optional[str]:
+    naming_config: dict[str, Any] | None = None,
+    custom_replacements: dict[str, str] | None = None,
+    replacements_data: dict[str, Any] | None = None,
+) -> str | None:
     """
     Generiert den relativen Cover-Pfad / URL für eine Veröffentlichung
     (z.B. 'cover/1972/artist--album.webp').

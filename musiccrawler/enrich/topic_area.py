@@ -17,7 +17,7 @@ der Umriss dagegen vollständig, damit die Karte alles einfärben kann.
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 from ..core.geo import main_bounds, simplify, square_bounds
 from ..sources import natural_earth, nominatim, wikidata
@@ -28,7 +28,7 @@ COUNTRY_DETAIL = 300  # Umriss auf ~1/300 der Ausdehnung genau (Deutschland ~ 4 
 CITY_DETAIL = 200
 
 
-def country_area(iso: str, cache_dir: Path) -> Optional[Dict[str, Any]]:
+def country_area(iso: str, cache_dir: Path) -> dict[str, Any] | None:
     entry = natural_earth.country(iso, cache_dir)
     if not entry:
         return None
@@ -36,7 +36,7 @@ def country_area(iso: str, cache_dir: Path) -> Optional[Dict[str, Any]]:
     return {"bounds": main_bounds(geometry), "outline": simplify(geometry, COUNTRY_DETAIL, digits=2), "source": "naturalEarth"}
 
 
-def _from_osm(place: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def _from_osm(place: dict[str, Any] | None) -> dict[str, Any] | None:
     if not place:
         return None
     geometry = place.get("geometry")
@@ -44,7 +44,7 @@ def _from_osm(place: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
             "outline": simplify(geometry, CITY_DETAIL, digits=4) if geometry else None, "source": "openStreetMap", "osm": place.get("osm", "")}
 
 
-def city_area(qid: str, name: str, country_iso: str, center: Tuple[Optional[float], Optional[float]]) -> Optional[Dict[str, Any]]:
+def city_area(qid: str, name: str, country_iso: str, center: tuple[float | None, float | None]) -> dict[str, Any] | None:
     entity = (wikidata.fetch_entities([qid], props="claims").get(qid) or {}) if qid else {}
     relation = wikidata.claim_value(entity, "P402")
     area = _from_osm(nominatim.lookup(relation)) if relation else None

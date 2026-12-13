@@ -16,15 +16,16 @@ import threading
 import time
 import urllib.error
 import urllib.parse
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator
+from typing import Any
 
 from ..core import cancel
 
 log = logging.getLogger(__name__)
 
 # Mindestabstand in Sekunden zwischen zwei Anfragen an denselben Host
-HOST_MIN_INTERVAL: Dict[str, float] = {
+HOST_MIN_INTERVAL: dict[str, float] = {
     "musicbrainz.org": 1.2,  # MusicBrainz erlaubt max. 1 Anfrage pro Sekunde
     "api.discogs.com": 1.1,  # Discogs erlaubt 60 Anfragen pro Minute (mit Token)
     "bandcamp.com": 1.0,
@@ -45,7 +46,7 @@ HOST_MIN_INTERVAL: Dict[str, float] = {
 }
 
 # Höchstens so viele gleichzeitige Anfragen an einen Host (Rest: DEFAULT_MAX_PARALLEL)
-HOST_MAX_PARALLEL: Dict[str, int] = {
+HOST_MAX_PARALLEL: dict[str, int] = {
     "musicbrainz.org": 1,
     "api.discogs.com": 1,
     "bandcamp.com": 1,
@@ -63,16 +64,16 @@ THROTTLE_MAX_WAIT = 300.0
 
 
 _lock = threading.Lock()
-_next_slot: Dict[str, float] = {}  # Host -> frühester Zeitpunkt für die nächste Anfrage
-_paused_until: Dict[str, float] = {}  # Host -> Pause nach 429 / Discogs-Kontingent
-_slots: Dict[str, threading.BoundedSemaphore] = {}
+_next_slot: dict[str, float] = {}  # Host -> frühester Zeitpunkt für die nächste Anfrage
+_paused_until: dict[str, float] = {}  # Host -> Pause nach 429 / Discogs-Kontingent
+_slots: dict[str, threading.BoundedSemaphore] = {}
 
 
 def _host(url: str) -> str:
     return urllib.parse.urlparse(url).netloc.lower()
 
 
-def _setting(host: str, table: Dict[str, Any], default: Any) -> Any:
+def _setting(host: str, table: dict[str, Any], default: Any) -> Any:
     """Eintrag für den Host; der genaueste gewinnt (query.wikidata.org vor wikidata.org)."""
     matches = [name for name in table if host == name or host.endswith("." + name)]
     return table[max(matches, key=len)] if matches else default

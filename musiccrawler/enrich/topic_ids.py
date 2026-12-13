@@ -14,8 +14,9 @@ Gebraucht vom Crawler (enrich/topic.py) und vom Export (export/topics.py).
 
 import re
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from ..core.cities import split_city
 from ..core.genres import sort_genres
@@ -32,8 +33,8 @@ class TopicRef:
 
     type: str  # genre, style, country, city
     name: str  # Schlüssel: wie in library.json, bei Städten "Stadt, Land"
-    raw: List[str] = field(default_factory=list)  # Schreibweisen in library.json
-    albums: List[str] = field(default_factory=list)  # log_keys, neueste zuerst
+    raw: list[str] = field(default_factory=list)  # Schreibweisen in library.json
+    albums: list[str] = field(default_factory=list)  # log_keys, neueste zuerst
     country: str = ""  # bei Städten: Land der meisten Alben
     city: str = ""  # bei Städten: nur der Stadtname ("London"), so geht er in alle Abfragen
     state: str = ""  # bei Städten: häufigster Teil nach dem Komma ("IL", "Greater London"), sonst ""
@@ -51,25 +52,25 @@ def flag(iso: str) -> str:
     return "".join(chr(0x1F1E6 + ord(c) - ord("A")) for c in iso) if re.fullmatch(r"[A-Z]{2}", iso or "") else ""
 
 
-def split_values(value: Any) -> List[str]:
+def split_values(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(v).strip() for v in value if v and str(v).strip()]
     return [v.strip() for v in str(value or "").split(",") if v.strip()]
 
 
-def city_key(city: str, country: str) -> Tuple[str, str]:
+def city_key(city: str, country: str) -> tuple[str, str]:
     """('Los Angeles, CA', 'US') -> ('Los Angeles, US', 'Los Angeles'): Schlüssel und Anzeigename."""
     name = split_city(city, country)[0]  # wie bisher: alles nach dem ersten Komma fällt weg
     return (f"{name}, {country}" if country else name), name
 
 
-def city_parts(key: str) -> Tuple[str, str]:
+def city_parts(key: str) -> tuple[str, str]:
     """'London, UK' -> ('London', 'UK'): Anzeigename und Land aus dem Stadt-Schlüssel (ohne Land: ('London', ''))."""
     name, _, country = key.rpartition(", ")
     return (name, country) if name else (key, "")
 
 
-def album_topics(album: Dict[str, Any]) -> Dict[str, List[Tuple[str, str]]]:
+def album_topics(album: dict[str, Any]) -> dict[str, list[tuple[str, str]]]:
     """(Schlüssel, Schreibweise) pro Attribut eines Albums (normalisiert oder roh aus library.json)."""
     raw = album.get("raw") or album
     countries = split_values(raw.get("country"))
@@ -90,19 +91,19 @@ def city_query(ref: TopicRef) -> str:
     return ref.city or ref.name.split(",")[0].strip()
 
 
-def album_state(album: Dict[str, Any], raw_city: str, country: str) -> str:
+def album_state(album: dict[str, Any], raw_city: str, country: str) -> str:
     """state der Stadt: aus der Schreibweise ("Chicago, IL", "London, Greater London") oder dem Feld state (schon normalisiert)."""
     raw = album.get("raw") or album
     return split_city(raw_city, country)[1] or str(raw.get("state") or "").strip()
 
 
-def collect_topics(albums: Iterable[Dict[str, Any]], types: Iterable[str] = TOPIC_TYPES, names: Optional[Iterable[str]] = None) -> List[TopicRef]:
+def collect_topics(albums: Iterable[dict[str, Any]], types: Iterable[str] = TOPIC_TYPES, names: Iterable[str] | None = None) -> list[TopicRef]:
     """Alle Themen der Alben in deren Reihenfolge (neueste zuerst, wenn die Alben so sortiert sind)."""
     wanted = set(types)
     wanted_names = set(names) if names else None
-    refs: Dict[Tuple[str, str], TopicRef] = {}
-    countries: Dict[str, Counter] = {}
-    states: Dict[str, Counter] = {}
+    refs: dict[tuple[str, str], TopicRef] = {}
+    countries: dict[str, Counter] = {}
+    states: dict[str, Counter] = {}
     for album in albums:
         topics = album_topics(album)
         album_country = (topics["country"] or [("", "")])[0][0]

@@ -22,10 +22,10 @@ denselben Slug, bekommt der zweite ein "-2" angehängt.
 """
 
 import json
-import threading
 import logging
+import threading
 from pathlib import Path
-from typing import Any, Dict, Optional, Set
+from typing import Any
 
 from .naming import sanitize_name
 
@@ -57,8 +57,8 @@ class EntityStore:
 
     def __init__(self, base_dir: Path = DEFAULT_ENTITIES_DIR):
         self.base_dir = base_dir
-        self._indexes: Dict[str, Dict[str, Dict[str, Any]]] = {}
-        self._dirty: Set[str] = set()
+        self._indexes: dict[str, dict[str, dict[str, Any]]] = {}
+        self._dirty: set[str] = set()
         self._lock = threading.RLock()  # Index-Zugriffe aus mehreren Worker-Threads
 
     # ── Index ─────────────────────────────────────────────────────────────
@@ -66,11 +66,11 @@ class EntityStore:
     def index_path(self, entity_type: str) -> Path:
         return self.base_dir / entity_type / "index.json"
 
-    def index(self, entity_type: str) -> Dict[str, Dict[str, Any]]:
+    def index(self, entity_type: str) -> dict[str, dict[str, Any]]:
         with self._lock:
             return self._load_index(entity_type)
 
-    def _load_index(self, entity_type: str) -> Dict[str, Dict[str, Any]]:
+    def _load_index(self, entity_type: str) -> dict[str, dict[str, Any]]:
         if entity_type not in self._indexes:
             path = self.index_path(entity_type)
             try:
@@ -102,12 +102,12 @@ class EntityStore:
             slug, number = f"{base}-{number}", number + 1
         return slug
 
-    def folder(self, entity_type: str, name: str, create: bool = True) -> Optional[Path]:
+    def folder(self, entity_type: str, name: str, create: bool = True) -> Path | None:
         """Ordner einer Entität. Neue Namen bekommen beim ersten Aufruf einen Slug."""
         with self._lock:
             return self._folder(entity_type, name, create)
 
-    def _folder(self, entity_type: str, name: str, create: bool) -> Optional[Path]:
+    def _folder(self, entity_type: str, name: str, create: bool) -> Path | None:
         item = self.index(entity_type).get(name)
         if item is None:
             if not create:
@@ -123,7 +123,7 @@ class EntityStore:
 
     # ── entity.json ───────────────────────────────────────────────────────
 
-    def load(self, entity_type: str, name: str) -> Dict[str, Any]:
+    def load(self, entity_type: str, name: str) -> dict[str, Any]:
         folder = self.folder(entity_type, name, create=False)
         path = folder / "entity.json" if folder else None
         if not path or not path.exists():
@@ -134,7 +134,7 @@ class EntityStore:
             log.error("Fehler beim Laden von %s: %s", path, exc)
             return {}
 
-    def save(self, entity_type: str, name: str, data: Dict[str, Any], summary: Optional[Dict[str, Any]] = None) -> Path:
+    def save(self, entity_type: str, name: str, data: dict[str, Any], summary: dict[str, Any] | None = None) -> Path:
         """Schreibt entity.json und trägt die Kurzinfo (summary) in den Index ein."""
         folder = self.folder(entity_type, name)
         folder.mkdir(parents=True, exist_ok=True)

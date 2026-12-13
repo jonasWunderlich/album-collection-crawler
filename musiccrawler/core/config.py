@@ -9,11 +9,11 @@ import copy
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 log = logging.getLogger(__name__)
 
-DEFAULT_CONFIG: Dict[str, Any] = {
+DEFAULT_CONFIG: dict[str, Any] = {
     "library_path": "library.json",
     "workers": 4,  # so viele Alben/Künstler/Cover gleichzeitig; Limits pro Quelle gelten trotzdem (1 = nacheinander)
     "crawlOrder": "addedDate",  # Reihenfolge der Anreicherung: "addedDate" (neueste zuerst) oder "pages"
@@ -99,7 +99,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
 }
 
 
-def load_config(config_path: Path = Path("config.json")) -> Dict[str, Any]:
+def load_config(config_path: Path = Path("config.json")) -> dict[str, Any]:
     """Lädt die Konfigurationsdatei und ergänzt fehlende Werte aus DEFAULT_CONFIG."""
     config = copy.deepcopy(DEFAULT_CONFIG)
     if not config_path.exists():

@@ -10,7 +10,7 @@ import json
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..sources.claude import ClaudeWriter
 
@@ -40,7 +40,7 @@ class CachedText:
     period: int
     language: str
     path: Path
-    record: Dict[str, Any]
+    record: dict[str, Any]
 
     @property
     def label(self) -> str:
@@ -51,7 +51,7 @@ class CachedText:
         return self.record.get("text") or ""
 
 
-def cached_texts(cache_dir: Path) -> List[CachedText]:
+def cached_texts(cache_dir: Path) -> list[CachedText]:
     """Alle Texte im Cache: erst Jahrzehnte, dann Jahre, jeweils aufsteigend."""
     result = []
     for kind in ("decade", "year"):
@@ -72,7 +72,7 @@ def build_prompt(text: str, extra: str = "") -> str:
     return "\n".join(lines)
 
 
-def estimate_cost(texts: List[CachedText], model: str, extra: str = "") -> float:
+def estimate_cost(texts: list[CachedText], model: str, extra: str = "") -> float:
     """Geschätzte Kosten in US-Dollar für die Überarbeitung dieser Texte."""
     price_in, price_out = PRICES.get(model, PRICES["claude-opus-5-5"])
     total = 0.0
@@ -83,7 +83,7 @@ def estimate_cost(texts: List[CachedText], model: str, extra: str = "") -> float
     return total
 
 
-def revise(item: CachedText, writer: ClaudeWriter, extra: str = "", today: Optional[str] = None) -> str:
+def revise(item: CachedText, writer: ClaudeWriter, extra: str = "", today: str | None = None) -> str:
     """Überarbeitet einen Text und speichert ihn; der alte Text wandert nach previousTexts."""
     new_text = writer.generate(SYSTEM, build_prompt(item.text, extra))
     record = dict(item.record)

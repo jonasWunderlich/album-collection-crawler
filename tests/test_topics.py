@@ -3,10 +3,10 @@ import pytest
 from musiccrawler.core.entities import EntityStore
 from musiccrawler.enrich import topic as module
 from musiccrawler.enrich import topic_area, topic_places
+from musiccrawler.enrich.step_status import today
 from musiccrawler.enrich.topic import TopicEnricher, TopicSettings
 from musiccrawler.enrich.topic_ids import collect_topics, flag, iso_code
 from musiccrawler.export.topics import build_topics
-from musiccrawler.enrich.step_status import today
 
 ALBUMS = [
     {"albumArtist": ["Joy Division"], "title": "Closer", "publisher": ["Factory"], "genre": ["Rock"], "style": ["Post-Punk"],
