@@ -1,9 +1,9 @@
 # Konzept: Crawl-Daten als SQLite-Datenbank für Quarkus
 
-> Status: **umgesetzt in #48** (Jonas 2026-12-11). Aufbau für die App: [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNITTSTELLE.md).
+> Status: **umgesetzt in #48** (Jonas 2026-12-11). Aufbau für die App: [SQLITE-SCHNITTSTELLE.md](../SQLITE-SCHNITTSTELLE.md).
 > Abweichungen vom Entwurf: Spalten haben feste Typen in `export/database/schema.py` (Tabelle `columnInfo`),
 > `releaseYears` gibt es nicht mehr (Quarkus: `SELECT DISTINCT releaseYear`), Module `export/fields/` statt `album_details.py`.
-> Welche Daten es überhaupt gibt und was genutzt wird: [DATENKATALOG.md](DATENKATALOG.md).
+> Welche Daten es überhaupt gibt und was genutzt wird: [DATENKATALOG.md](../DATENKATALOG.md).
 > Beispiel eines Albums mit allen Details: [KONZEPT-SQLITE-BEISPIEL.md](KONZEPT-SQLITE-BEISPIEL.md).
 
 ## Entscheidungen (Jonas, 2026-12-11)
@@ -21,7 +21,7 @@
   selbst aus der Albumtabelle. In die DB kommen nur noch die **KI-Texte** pro Jahr/Jahrzehnt, denn die kann Quarkus
   nicht selbst erzeugen (und sie kosten Geld).
 - **Welche Album-Details mit welchen Regeln** steht in einer eigenen Datei `export_fields.json` (an/aus,
-  Begrenzungen, Umformungen), siehe [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md).
+  Begrenzungen, Umformungen), siehe [KONZEPT-FELDKONFIGURATION.md](../KONZEPT-FELDKONFIGURATION.md).
 - **Genres/Styles:** nur die eigenen aus library.json, keine MusicBrainz-Community-Genres.
 - **Neue Links** (Spotify, Apple Music …) und Last.fm-Hörzahlen brauchen kein neues Attribut: Links sind weitere
   Einträge in `links`, Hörzahlen fließen in `popularity` ein.

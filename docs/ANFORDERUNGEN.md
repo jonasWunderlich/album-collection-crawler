@@ -42,7 +42,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Discogs-Credits, Bandcamp-Credits (getrennt), Notizen, Videos, Links, Wikipedia, Reviews, Bandcamp-Text; aus
   (vorerst) secondaryTypes, Labels, Format, Bandcamp-Tags, Firmen, MusicBrainz-Genres. `--json` schreibt
   zusätzlich die alten Dateien. Aufbau für die App: [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNITTSTELLE.md),
-  Konzept: [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md), [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md). (#48)
+  Konzept: [KONZEPT-SQLITE.md](archiv/KONZEPT-SQLITE.md), [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md). (#48)
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
   `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`, `year.json`, `decade.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)

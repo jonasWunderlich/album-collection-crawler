@@ -51,11 +51,6 @@ def region_name(state: str) -> str:
     return REGIONS.get(state.upper(), "") if _CODE.fullmatch(state.upper()) and state.upper() in REGIONS else state
 
 
-def region_country(code: str) -> str:
-    """'IL' -> 'US', 'ON' -> 'CA', '' wenn unbekannt."""
-    return "US" if code in US_STATES else "CA" if code in CA_PROVINCES else ""
-
-
 def split_city(value: Any, country: str = "") -> Tuple[str, str]:
     """(Stadt, state): alles vor dem ersten Komma ist die Stadt, der Rest der state (außer Ländercodes)."""
     text = str(value or "").strip()

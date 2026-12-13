@@ -4,14 +4,14 @@
 
 ## Project Structure
 
-    generate_site.py            CLI: plan pages -> enrich albums -> download missing covers (--no-covers) -> render HTML (config.json website.enabled or --website)
+    generate_site.py            CLI (crawl): select albums -> enrich albums -> download missing covers (--no-covers)
                                 -> artists & labels -> genres, styles, countries, cities (--no-entities)
     crawl_entities.py           CLI: targeted runs for artists, labels, genres, styles, countries, cities (--name, --step, --force, --older-than, --dry-run, ...)
     download_covers.py          CLI: interactive cover download for lists in lists/*.txt
-    export_enriched_library.py  CLI: export library.json, album texts, artists & labels, genres/styles/countries/cities for the Quarkus app
+    export_enriched_library.py  CLI: export music.db (albums, artists, labels, genres/styles/countries/cities, world, AI texts) for the Quarkus app
 
     musiccrawler/
-      core/       shared basics, no network and no HTML
+      core/       shared basics, no network
                   config.py, library.py (load + normalize library.json), album_log.py (log/<year>.json),
                   album_texts.py (album_texts/...), entities.py (entities/...), images.py, naming.py (slugs, cover file names), run_control.py (skippable phases, keys, progress bar),
                   workers.py (run_parallel: several entries at once, results saved in the main thread), geo.py (distances, map bounds, simplified outlines),
@@ -21,6 +21,7 @@
                   musicbrainz.py, discogs.py, bandcamp.py, wikidata.py, wikidata_places.py (scene of a place), overpass.py (venues, OpenStreetMap), natural_earth.py (country borders), nominatim.py (city outlines, OpenStreetMap), wikipedia.py, lrclib.py, reviews.py,
                   coverart.py, lastfm.py, itunes.py, claude.py (Claude API, only for the AI texts of the export)
       enrich/     uses the sources to fill the logs
+                  selection.py (which albums a crawl run handles, config.json -> pages),
                   album.py (one method per step), album_texts.py (Wikipedia, Bandcamp details, lyrics, reviews),
                   album_phase.py (runs all albums, saves regularly),
                   entity_ids.py (which artists/labels, known IDs), entity.py (one method per step), entity_phase.py,
@@ -28,17 +29,16 @@
                   topic_places.py (scene and venues of a place), topic_area.py (real extent and outline of a place), topic_phase.py,
                   step_status.py (found / not_found / error and when to retry)
       covers/     find, download and store cover art (originals + webp thumbnails)
-      export/     what the Quarkus app gets (only reads, never crawls): library.py, album_texts.py, entities.py,
-                  topics.py (genres/styles/countries/cities.json), topic_stats.py (numbers from the collection), topic_places.py (map data),
-                  world.py (world.json, compact overview for the globe),
-                  periods.py (year.json/decade.json), period_texts.py (AI texts per year/decade, prompt + cache)
-      website/    builds the HTML pages from library + logs, never touches the network
-                  page_plan.py (which pages, which albums), page.py, album_card.py, page_script.js
+      export/     what the Quarkus app gets (only reads, never crawls): run.py (the export flow), library.py, entities.py,
+                  topics.py (genres/styles/countries/cities), topic_stats.py (numbers from the collection), topic_places.py (map data),
+                  world.py (compact overview for the globe),
+                  periods.py (summaries per year/decade), period_texts.py (AI texts per year/decade, prompt + cache),
+                  fields/ (album details from export_fields.json), database/ (schema, rows, writer, checks)
     tests/        unit tests + snapshot test (fixed data, simulated network)
 
 Rules that keep it readable:
 
-- `website/` only reads data, `enrich/` uses `sources/`, `sources/` knows nothing about logs or config.
+- `export/` only reads data, `enrich/` uses `sources/`, `sources/` knows nothing about logs or config.
 - Every enrichment step has the same shape: decide whether it has to run, fetch, write into the log entry.
 - All HTTP requests go through `sources/http.py` and `sources/rate_limit.py`, so limits and retries live in one place,
   however many workers run.
@@ -219,7 +219,7 @@ and every phase ends with its speed (`fertig in 12:30 min · 85/min, 4 Worker`).
     python -m pytest
 
 `tests/test_snapshot.py` runs `generate_site.py` with the data in `tests/fixtures/` and a simulated network and
-compares every HTML page and log file with the expected output.
+compares every log file with the expected output.
 
 ## Scripts
 
@@ -237,42 +237,10 @@ to AVIF at ***export/cover-hd/{{releaseYear}}/{{generatedCoverFilename}}.avif***
 cores). Existing AVIFs are only rebuilt when the source is newer or with `--force`. On the server they live in
 `cover/hd/`, so the frontend loads `/cover/hd/<album key>.avif`.
 
-Then the original json with the additional metadata and the cover file ist used to build the static page.
-
-***Pages***
-
-A Page is rendered for every releaseYear
-A Page is rendered for every decade
-A Page is rendered for every special page:
-- owned records
-- some favorite records
-- some personal samplers
-- my wishlist
-
-***Navigation***
-
-The navigation contains all the rendered pages
-
-***Album Tiles***
-
-For every record render a tile with (linked) metadata
-
-- My ***rating***
-- Linked ***wikipedia*** icon
-- ***albumArtist*** linked with ARTIST_LINK
-- ***title*** of album linked with ALBUM_LINK
-- ***label***
-- ***country*** / ***city***
-- ***genre*** / ***style***
-- filter status ***tino*** / ***wire***
-
-***More Featers on page***
-- ***search field*** for: artist, album, label, country, city, genre and style
-- ***sort by***: rating, artist, added
-- ***filter by***: tino, wire
-- ***scroll up button*** helps to navigate back up
-- ***hide metadata*** when pressing key 'h' for showing pure artwork wall
-- ***copy to clipboard*** string {{albumArtis[1] - album}} by clicking on tile
+Which albums a run handles comes from `config.json -> pages` (`musiccrawler/enrich/selection.py`): every release year
+(`years`, `currentYear`), every decade with `minimum_rating` (`decades`) and the special selections `owned`, `favorites`,
+`samplers`, `wishlist`, each with `enabled`, `include_hidden`, `sort`. `--year`, `--decade` and `--specials-only`
+narrow it down. The order is `crawlOrder` (`addedDate`: newest first, or `pages`).
 
 
 ### crawl_entities.py
@@ -282,9 +250,9 @@ Collects information about artists and labels, see "Artists and labels (entities
 ### export_enriched_library.py
 
 Builds everything the Quarkus app needs as **one SQLite database** (`config.json -> export.database.file`, e.g.
-`<Quarkus>/src/main/data/music.db`; with `--out DIR` it goes to `DIR/music.db`, or `--database-out FILE`).
+`<Quarkus>/src/main/data/music.db`, or `--database-out FILE`; default `export/music.db`).
 The structure for the app is described in [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNITTSTELLE.md), the concept in
-[KONZEPT-SQLITE.md](KONZEPT-SQLITE.md).
+[KONZEPT-SQLITE.md](archiv/KONZEPT-SQLITE.md).
 
 - One table per former JSON file, one row per entry, one column per field (camelCase as in the JSON). Lists and
   objects are stored as JSON text; `columnInfo` lists every column with its kind (`text`, `integer`, `real`,
@@ -306,30 +274,20 @@ The structure for the app is described in [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNI
 Size report of a finished database (read only): `python analyze_database.py [music.db] [--top 40] [--albums 30]`
 lists size per table, the largest columns, the long texts inside json columns and the largest albums.
 
-Options: `--no-database` (only JSON files as before), `--json` or `export.database.json: true` (database and JSON
-files), `--database-out FILE`, `--fields FILE` (instead of `export.database.fields_file`).
+Options: `--database-out FILE`, `--fields FILE` (instead of `export.database.fields_file`).
 
-With `--json` (or without database) the former JSON files are written to `config.json -> export.resources_dir`
-(or `--out DIR`). Files are only written when their content changed.
+Artists and labels with their images also go into their own folder (relative to the crawler folder); the `image`
+columns of the database point there:
 
-    library.json                              visible albums (hidden: true removed), enriched as below
-    releaseYears.json                         all release years and decades
-    albumArtists.json                         one entry per albumArtist (see below)
-    publisher.json                            one entry per label (publisher), see below
-
-Album texts and artists/labels do not go into the Quarkus project but into their own folders (relative to the crawler folder):
-
-    export/album-texts/1979/g/germs--gi.json             Wikipedia, Bandcamp, reviews of one album (copied from album_texts/)
     export/entities/albumArtist/index.json               artist name from library.json -> path, album count, image, description, sources
     export/entities/albumArtist/g/ge/germs/entity.json
     export/entities/albumArtist/g/ge/germs/images/wikipedia-1.webp
     export/entities/publisher/...
 
-The folders are set in `config.json -> export.album_texts.out_dir` and `export.entities.out_dir` (or `--texts-out DIR`,
-`--entities-out DIR`). Paths in the exported JSON (`urlTexts`, index.json, `image` in albumArtists.json) start with
-`url_prefix` (default `album-texts` and `entities`), so the app can serve or read those folders under any path.
+The folder is set in `config.json -> export.entities.out_dir` (or `--entities-out DIR`); image paths start with
+`url_prefix` (default `entities`).
 
-Each album in library.json gets:
+Each album (table `album`) gets, on top of its library.json fields:
 
     {
         ... (original attributes)
@@ -341,7 +299,6 @@ Each album in library.json gets:
         "firstReleaseDate": "1979-10",
         "releaseDate": "1979-10",
         "releaseDateSource": "musicbrainz",
-        "urlTexts": "album-texts/1979/g/germs--gi.json",
         "popularity": 93,
         "thumbHash": "XekJNxq4h4iAd3h7d3iIiIh3iAu4R4AE"
     },
@@ -364,7 +321,7 @@ New hashes run as a phase with a progress bar (`s` skips, `q` stops; skipped cov
 CPU cores (`export.thumb_hash.workers` or `--thumb-hash-workers N`, 0 = all), about 15 ms per cover and core. Albums without a local cover have
 no `thumbHash`. Turn off with `--no-thumb-hash` or `export.thumb_hash.enabled: false`.
 
-`albumArtists.json` has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
+Table `artist` (formerly `albumArtists.json`) has one flat entry per artist, built from `entities/albumArtist/` and the artist's albums:
 
     {
       "name": "Germs", "discogsId": 257157, "type": "Group", "realname": "", "members": ["Darby Crash", ...], "memberOf": [],
@@ -392,7 +349,7 @@ MusicBrainz ratings of the artist's albums (album logs) and the MusicBrainz rati
 library genres come from the albums, everything else from the crawled sources. Artists without crawled data
 are still listed. Switch off with `--no-album-artists` or `export.album_artists.enabled`.
 
-`publisher.json` works the same way for labels (from `entities/publisher/` and the label's albums):
+Table `label` (formerly `publisher.json`) works the same way for labels (from `entities/publisher/` and the label's albums):
 
     {
       "name": "Slash", "discogsId": 10418, "type": "Original Production", "disambiguation": "",
@@ -409,7 +366,7 @@ are still listed. Switch off with `--no-album-artists` or `export.album_artists.
 `firstYear`/`lastYear` span your albums on the label. `city` as for artists: the most frequent city of the label's albums. `discogsId` comes from the crawled label data, any Discogs
 label link, or else the labels in the Discogs data of the albums. Switch off with `--no-publishers` or `export.publishers.enabled`.
 
-`genres.json`, `styles.json`, `countries.json` and `cities.json` (Quarkus folder, switch off with `--no-topics` or
+Tables `genre`, `style`, `country` and `city` (switch off with `--no-topics` or
 `export.topics.enabled`) have one entry per value, sorted by album count. From the own collection:
 `albums`, `artists`, `firstYear`, `lastYear`, `decades`, `myRating`, `popularity` (average), `topArtists`, `topLabels`,
 weighted `genres`/`styles`/`countries`/`cities` (`{"name": "Post-Punk", "albums": 42, "share": 0.31}`) and
@@ -435,8 +392,8 @@ widened to include its venues) and `outline` (city boundary from OpenStreetMap, 
 `boundsSource` says where `bounds` comes from: `naturalEarth`, `openStreetMap`, `wikidataArea` or `collection`
 (no data from the `area` step yet: as before, around the cities of the country, or ±0.02° around city and venues).
 
-`world.json` (Quarkus folder, switch off with `--no-world` or `export.world.enabled`) is the compact overview for the
-world view / globe, written without indentation because the endpoint delivers it in one piece (about 125 bytes per city,
+Table `overview` (formerly `world.json`, switch off with `--no-world` or `export.world.enabled`) is the compact overview for the
+world view / globe, delivered by the endpoint in one piece (about 125 bytes per city,
 so 2000 cities are roughly 250 KB, 40-50 KB gzipped). No texts, images, outlines or venues; the keys link to the other files:
 
     {
@@ -453,8 +410,9 @@ so 2000 cities are roughly 250 KB, 40-50 KB gzipped). No texts, images, outlines
 coordinates, sorted by album count), styles, labels and artists are limited by `export.world.max_cities` (default 2000),
 `max_styles` (50), `max_labels` (25) and `max_artists` (25); `0` means all. `--max-cities N` overrides the city limit.
 
-`year.json` and `decade.json` (Quarkus folder, switch off with `--no-periods` or `export.periods.enabled`) hold one
-summary per release year / decade of the collection, sorted ascending, written without indentation:
+The export computes one summary per release year / decade of the collection (switch off with `--no-periods` or
+`export.periods.enabled`). The summaries are the input for the AI texts; the database only keeps the texts
+(`periodText`), the app computes the summaries itself:
 
     [{"year": 1979, "decade": 1970,
       "totals":   {"albums": 34, "share": 0.016, "artists": 31, "labels": 25, "countries": 6, "cities": 14,
@@ -478,7 +436,7 @@ references to your favourite albums of the period (best own rating; 25 per year,
 (default `claude-opus-5-5`), `effort`, `languages` (`["de"]`, add `"en"` for English), `min_albums` (3, fewer albums get
 no text), `max_per_run` (0 = all). Texts are cached in the crawler folder (`cache_dir`, default `export/period-texts`,
 one file per period and language). A cached text is never written again on its own (every text costs money), not even
-when the data behind it, the model or the lists in year.json/decade.json change; only missing texts are requested.
+when the data behind it, the model or the year/decade summaries change; only missing texts are requested.
 The export log says how many cached texts are based on older data. To write texts again on purpose:
 `--refresh-period-texts` (all) or `--refresh-period-texts 1979 1980s` (single years / decades). To touch up cached texts for free (no API calls), `python clean_period_texts.py` shows and
 `--apply` writes: sentences claiming something is missing from the collection are removed, "Nebenweg" becomes "Sonderweg".
@@ -495,7 +453,7 @@ get a `src` path.
 
 Options (config.json -> export, or on the command line):
 
-    python export_enriched_library.py --no-texts --no-entities   # only library.json + releaseYears.json, like before
+    python export_enriched_library.py --no-entities               # no copies of artists/labels and their images
     python export_enriched_library.py --entity-texts summary     # artists/labels with summaries only (full | summary | none)
     python export_enriched_library.py --no-images
 

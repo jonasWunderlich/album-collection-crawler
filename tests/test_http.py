@@ -1,4 +1,5 @@
 import io
+import time
 import urllib.error
 from email.message import Message
 
@@ -25,7 +26,7 @@ class Response:
 
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch):
-    monkeypatch.setattr(http.time, "sleep", lambda s: None)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
 
 
 def test_retries_on_configured_status(monkeypatch):

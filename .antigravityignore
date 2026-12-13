@@ -1,9 +1,0 @@
-__pycache__
-album_covers/
-export/
-!export/style-music.css
-!export/1956.html
-lists/
-!lists/1956.txt
-log/
-.sync.ffs_db

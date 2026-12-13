@@ -6,7 +6,7 @@
 
 Der Crawler nimmt eine `library.json` mit Tausenden Alben, sucht für jedes Album, jeden Künstler, jedes Label,
 jedes Genre und jeden Ort Daten in einem Dutzend offener Quellen zusammen und baut daraus
-eine statische Website und kompakte JSON-Dateien für eine Quarkus-App mit Karten, Globus und Zeitreisen.
+eine SQLite-Datenbank (`music.db`) für die Quarkus-App mit Karten, Globus und Zeitreisen.
 
 ![Python](https://img.shields.io/badge/Python-3.13+-3776AB?logo=python&logoColor=white)
 ![Quellen](https://img.shields.io/badge/Quellen-14-8A2BE2)
@@ -23,7 +23,7 @@ eine statische Website und kompakte JSON-Dateien für eine Quarkus-App mit Karte
 
 - [Was der Crawler macht](#-was-der-crawler-macht)
 - [Der große Überblick](#️-der-große-überblick)
-- [Ein Lauf in sieben Phasen](#-ein-lauf-in-sieben-phasen)
+- [Ein Lauf in sechs Phasen](#-ein-lauf-in-sechs-phasen)
 - [Die Quellen](#-die-quellen)
 - [Der Export](#-der-export)
 - [Höflich und robust crawlen](#️-höflich-und-robust-crawlen)
@@ -44,7 +44,6 @@ eine statische Website und kompakte JSON-Dateien für eine Quarkus-App mit Karte
 | 🗺️ **Länder und Städte** | Musikgeschichte des Ortes, Szene (Bands, Labels, Genres), echte Umrisse für Karten (Natural Earth, OpenStreetMap) und Konzertorte aus OpenStreetMap. |
 | 📊 **Auswertungen** | Popularität jedes Albums innerhalb der Sammlung, Zusammenfassungen pro Genre, Ort, Jahr und Jahrzehnt, eine kompakte Weltübersicht für den Globus. |
 | 🤖 **KI-Texte** | Ein Text pro Jahr und Jahrzehnt über dessen Bedeutung in der Musikgeschichte, mit Bezug auf die Lieblingsalben der Sammlung (Claude API, einmal erzeugt und dann gecacht). |
-| 🌐 **Website** | Statische HTML-Seiten pro Jahr, Jahrzehnt und Sonderliste mit Suche, Sortierung, Filtern und Cover-Wand. |
 
 ---
 
@@ -58,21 +57,19 @@ flowchart TB
     LIB[("<b>📄 library.json</b><br/>Alben der Sammlung")]
     SRC["<b>🌍 Quellen</b><br/>MusicBrainz · Discogs<br/>Bandcamp · Last.fm<br/>Wikidata · Wikipedia<br/>Cover Art Archive<br/>iTunes · LRCLIB<br/>OpenStreetMap<br/>Natural Earth"]
 
-    CRAWL{{"<b>⚙️ Crawler</b><br/>generate_site.py<br/>crawl_entities.py<br/>7 Phasen, parallel, fortsetzbar"}}
+    CRAWL{{"<b>⚙️ Crawler</b><br/>generate_site.py<br/>crawl_entities.py<br/>6 Phasen, parallel, fortsetzbar"}}
 
     STORE[("<b>💾 Datenablagen</b><br/>log/ · album_covers/<br/>album_texts/ · entities/")]
 
-    HTML["<b>🌐 Website</b><br/>statische HTML-Seiten"]
     EXP{{"<b>📦 Export</b><br/>export_enriched_library.py<br/>zusammenführen<br/>auswerten"}}
     AI["<b>🤖 Claude API</b><br/>KI-Texte"]
 
-    Q[("<b>☕ Quarkus-App</b><br/>11 JSON-Dateien")]
-    F[("<b>📁 Crawler-Ordner</b><br/>Texte, Entitäten, Bilder")]
+    Q[("<b>☕ Quarkus-App</b><br/>music.db (SQLite)")]
+    F[("<b>📁 Crawler-Ordner</b><br/>KI-Cache, Künstler-Bilder")]
 
     LIB --> CRAWL
     SRC <--> CRAWL
     CRAWL --> STORE
-    STORE --> HTML
     STORE --> EXP
     AI -.-> EXP
     EXP --> Q
@@ -109,7 +106,7 @@ Discogs und Musikdateien zusammenträgt. Ein Album sieht so aus:
 
 ---
 
-## 🔄 Ein Lauf in sieben Phasen
+## 🔄 Ein Lauf in sechs Phasen
 
 `generate_site.py` arbeitet die Sammlung in festen Phasen ab, die neuesten Alben zuerst. Jede Phase zeigt einen
 Fortschrittsbalken, lässt sich mit <kbd>s</kbd> überspringen oder mit <kbd>q</kbd> beenden und speichert
@@ -117,16 +114,15 @@ zwischendurch, sodass der nächste Lauf genau dort weitermacht.
 
 ```mermaid
 flowchart TD
-    A["📋 1 · Seiten planen<br/><sub>Jahre, Jahrzehnte, Sonderseiten</sub>"]
+    A["📋 1 · Auswahl<br/><sub>Jahre, Jahrzehnte, Sonderauswahlen</sub>"]
     B["💿 2 · Alben anreichern<br/><sub>Bandcamp → Discogs → MusicBrainz → Texte</sub>"]
     C["🖼️ 3 · Cover laden<br/><sub>Bandcamp, Cover Art Archive, Last.fm, iTunes</sub>"]
-    D["🌐 4 · HTML rendern<br/><sub>nur lokal, kein Netz</sub>"]
-    E["🧑‍🎤 5 · Künstler & Labels"]
-    F["🏷️ 6 · Genres & Styles"]
-    G["🗺️ 7 · Länder & Städte"]
+    E["🧑‍🎤 4 · Künstler & Labels"]
+    F["🏷️ 5 · Genres & Styles"]
+    G["🗺️ 6 · Länder & Städte"]
     X(["✅ Fertig"])
 
-    A --> B --> C --> D --> E --> F --> G --> X
+    A --> B --> C --> E --> F --> G --> X
 
     B -. "q" .-> S(["💾 gespeichert,<br/>nächster Lauf macht weiter"])
     C -. "q" .-> S
@@ -216,11 +212,11 @@ Jede Quelle ist ein eigenes Modul in `musiccrawler/sources/`, das nur abfragt un
 
 `export_enriched_library.py` liest Sammlung und Ablagen, wertet aus und schreibt **eine SQLite-Datenbank** für die
 Quarkus-App (`export.database.file`, z. B. `<Quarkus>/src/main/data/music.db`). Er crawlt nicht selbst (bis auf die
-optionalen KI-Texte). Die Datenbank enthält alles, was früher in den JSON-Dateien unten stand, und pro Album
-zusätzlich Details wie Tracklist, Credits, Notizen, Videos, Links, Wikipedia, Reviews und Bandcamp-Text. Welche
-Details mit welchen Begrenzungen hineinkommen, steht in [`export_fields.json`](export_fields.json). Aufbau der
-Datenbank für die App: [docs/SQLITE-SCHNITTSTELLE.md](docs/SQLITE-SCHNITTSTELLE.md). Mit `--json` entstehen
-zusätzlich die alten JSON-Dateien (nur geschrieben, wenn sich ihr Inhalt geändert hat).
+optionalen KI-Texte). Die Datenbank enthält alle Alben, Künstler, Labels, Genres, Styles, Länder, Städte, die
+Weltübersicht und die KI-Texte zu Jahren und Jahrzehnten, pro Album zusätzlich Details wie Tracklist, Credits,
+Notizen, Videos, Links, Wikipedia, Reviews und Bandcamp-Text. Welche Details mit welchen Begrenzungen hineinkommen, steht in [`export_fields.json`](export_fields.json). Aufbau der
+Datenbank für die App: [docs/SQLITE-SCHNITTSTELLE.md](docs/SQLITE-SCHNITTSTELLE.md). Den Ablauf steuert
+`musiccrawler/export/run.py`.
 
 ```mermaid
 flowchart TB
@@ -228,56 +224,21 @@ flowchart TB
 
     EXP{{"<b>📦 Export</b><br/>export_enriched_library.py"}}
 
-    Q["<b>☕ Quarkus-Projekt</b><br/><sub>export.database.file</sub><br/><br/>music.db (SQLite)<br/><sub>mit --json zusätzlich die JSON-Dateien in export.resources_dir</sub>"]
+    Q["<b>☕ Quarkus-Projekt</b><br/><sub>export.database.file</sub><br/><br/>music.db (SQLite)"]
 
-    CF["<b>📁 Crawler-Ordner</b><br/><sub>export/</sub><br/><br/>album-texts/<br/>entities/<br/>period-texts/ (KI-Cache)<br/>thumbhash-cache.json"]
+    CF["<b>📁 Crawler-Ordner</b><br/><sub>export/</sub><br/><br/>entities/ (Bilder)<br/>period-texts/ (KI-Cache)<br/>thumbhash-cache.json"]
 
     IN --> EXP
     EXP --> Q
     EXP --> CF
 ```
 
-Bilder bleiben Dateien im Crawler-Ordner, in der Datenbank steht nur der Pfad. Jede frühere JSON-Datei ist eine
-Tabelle (`library.json` → `album`, `albumArtists.json` → `artist`, `publisher.json` → `label`, …); von `year.json` /
-`decade.json` bleiben nur die KI-Texte (`periodText`), die Zusammenfassungen rechnet die App selbst.
-
-| Datei (mit `--json`) | Inhalt |
-|---|---|
-| `library.json` | alle sichtbaren Alben, ergänzt um Links (`urlCover`, `urlWikipedia`, `urlArtist`, `urlAlbum`, `urlVideo`, `urlTexts`), Daten (`firstReleaseDate`, `releaseDate`), `popularity` und `thumbHash` |
-| `albumArtists.json` | ein Eintrag pro Künstler: Typ, Mitglieder, Orte, Lebensdaten, Genres, Texte, Bild, `myRating`, `communityRating`, Stadt mit Koordinaten |
-| `publisher.json` | ein Eintrag pro Label: Labelcode, Mutter- und Sublabels, Ort, Gründung, Texte, `firstYear`/`lastYear` |
-| `genres.json` / `styles.json` | Zahlen aus der Sammlung, typische Styles, Top-Künstler und -Labels, Herkunft, Stammbaum, Texte |
-| `countries.json` / `cities.json` | Szene, Musikgeschichte, Koordinaten, Kartenausschnitt (`bounds`), Umriss (`outline`), Konzertorte |
-| `world.json` | kompakte Weltübersicht für den Globus: Kennzahlen, alle Länder, die wichtigsten Städte, Genres, Labels, Künstler |
-| `year.json` / `decade.json` | Zusammenfassung pro Jahr und Jahrzehnt mit Highlights und KI-Text |
-| `releaseYears.json` | alle Erscheinungsjahre und Jahrzehnte |
+Bilder bleiben Dateien im Crawler-Ordner, in der Datenbank steht nur der Pfad. Tabellen: `album`, `artist`,
+`label`, `genre`, `style`, `country`, `city`, `overview` (Weltübersicht), `periodText` (KI-Texte); die
+Zusammenfassungen pro Jahr und Jahrzehnt rechnet die App selbst.
 
 <details>
-<summary><b>Beispiel: ein Album in library.json</b></summary>
-
-```json
-{
-  "albumArtist": ["Germs"],
-  "title": "(GI)",
-  "releaseYear": "1979",
-  "urlCover": "cover/1979/germs--gi.webp",
-  "urlWikipedia": "https://en.wikipedia.org/wiki/GI_(album)",
-  "urlArtist": "https://feedingtuberecords.bandcamp.com",
-  "urlAlbum": "https://feedingtuberecords.bandcamp.com/track/germs-gi",
-  "urlVideo": "https://youtu.be/vGitt-j0Rm8",
-  "urlTexts": "album-texts/1979/g/germs--gi.json",
-  "firstReleaseDate": "1979-10",
-  "releaseDate": "1979-10",
-  "releaseDateSource": "musicbrainz",
-  "popularity": 93,
-  "thumbHash": "XekJNxq4h4iAd3h7d3iIiIh3iAu4R4AE"
-}
-```
-
-</details>
-
-<details>
-<summary><b>Beispiel: ein Jahr in year.json</b></summary>
+<summary><b>Beispiel: Auswertung eines Jahres (Grundlage des KI-Textes)</b></summary>
 
 ```json
 {
@@ -313,7 +274,7 @@ Zahlen werden logarithmisch gedämpft (`log10(1 + x)`), damit Klassiker nicht al
 
 ### 🤖 KI-Texte zu Jahren und Jahrzehnten
 
-Für `year.json` und `decade.json` schreibt die Claude API einen Text über die Bedeutung des Zeitraums in der
+Für jedes Jahr und Jahrzehnt schreibt die Claude API einen Text über die Bedeutung des Zeitraums in der
 Musikgeschichte, mit Bezug auf die bestbewerteten Alben der Sammlung. Weil jeder Text Geld kostet, gilt eine
 strenge Regel: **Ein einmal erzeugter Text wird nie automatisch neu geschrieben.**
 
@@ -391,27 +352,18 @@ ANTHROPIC_API_KEY=...                            # nur für die KI-Texte
 
 | Befehl | Was passiert |
 |---|---|
-| `python generate_site.py` | kompletter Lauf: alle sieben Phasen |
+| `python generate_site.py` | kompletter Crawl: alle sechs Phasen |
 | `python generate_site.py --year 1979` | nur ein Jahr (`--decade 1980s`, `--specials-only`) |
-| `python generate_site.py --no-crawler --no-covers` | nur aus vorhandenen Daten rendern |
 | `python crawl_entities.py --type city --step venues` | gezielt Künstler, Labels oder Themen nachholen |
 | `python crawl_entities.py --name "Germs" --force` | einen Eintrag komplett neu abfragen |
-| `python export_enriched_library.py` | die SQLite-Datenbank für die Quarkus-App (`--json`: zusätzlich die JSON-Dateien) |
+| `python export_enriched_library.py` | die SQLite-Datenbank für die Quarkus-App (`--database-out` für ein anderes Ziel) |
 | `python analyze_database.py` | was in der music.db wie viel Platz braucht (Tabellen, Spalten, größte Alben) |
 | `python export_enriched_library.py --refresh-period-texts 1979` | einen KI-Text bewusst neu schreiben |
 | `python export_cover_hd.py` | hochaufgelöste Cover für die Detailansicht als AVIF nach `export/cover-hd/` (nur neue; `--force` alle) |
 | `python download_covers.py` | interaktiver Cover-Download für Listen in `lists/*.txt` |
-| `python summarize_missing_metadata.py` | Übersicht, wo Discogs- oder MusicBrainz-Daten fehlen |
 | `python -m pytest` | Unit-Tests und Snapshot-Test mit simuliertem Netz |
 
 Alle Einstellungen (Quellen, Schritte, Listenlängen, Ordner) stehen in `config.json`.
-
-### 🌐 Die Website
-
-Pro Erscheinungsjahr, Jahrzehnt und Sonderliste (eigene Platten, Favoriten, Sampler, Wunschliste) entsteht eine
-HTML-Seite. Jede Album-Kachel zeigt Cover, Bewertung, Künstler, Titel, Label, Ort und Genre mit Links. Dazu gibt es
-eine Suche über alle Felder, Sortierung nach Bewertung, Künstler oder Datum, Filter und mit <kbd>h</kbd> eine reine
-Cover-Wand.
 
 ---
 
@@ -427,27 +379,25 @@ flowchart TB
         direction TB
         ENR["enrich/<br/><sub>Phasen und Schritte für<br/>Alben, Entitäten, Themen</sub>"]
         COV["covers/<br/><sub>finden, laden,<br/>skalieren, ThumbHash</sub>"]
-        WEB["website/<br/><sub>HTML aus Daten,<br/>nie Netz</sub>"]
-        EXP["export/<br/><sub>JSON für Quarkus,<br/>liest nur</sub>"]
+        EXP["export/<br/><sub>music.db für Quarkus,<br/>liest nur</sub>"]
         SRC["sources/<br/><sub>ein Modul pro Quelle,<br/>nur abfragen und parsen</sub>"]
         CORE["core/<br/><sub>Konfiguration, Logs, Ablagen,<br/>Genres, Städte, Geo, Worker, Konsole</sub>"]
     end
 
-    CLI --> ENR & COV & WEB & EXP
+    CLI --> ENR & COV & EXP
     ENR --> SRC
     COV --> SRC
     EXP -. "nur KI-Texte" .-> SRC
-    ENR & COV & WEB & EXP --> CORE
+    ENR & COV & EXP --> CORE
 ```
 
 ```
 musiccrawler/
-├── core/      gemeinsame Grundlagen, ohne Netz und ohne HTML
+├── core/      gemeinsame Grundlagen, ohne Netz
 ├── sources/   musicbrainz, discogs, bandcamp, wikidata, wikipedia, lastfm, overpass, nominatim, …
-├── enrich/    album · entity · topic (je ein Schritt pro Methode) und *_phase.py (Schleifen, Speichern)
+├── enrich/    selection (welche Alben) · album · entity · topic (je ein Schritt pro Methode) und *_phase.py
 ├── covers/    Cover finden, laden, ablegen, ThumbHash
-├── export/    library, albumArtists, publisher, topics, world, periods, popularity, KI-Texte
-└── website/   Seitenplan, Album-Kacheln, Navigation, page_script.js
+└── export/    run (Ablauf), library, albumArtists, publisher, topics, world, periods, popularity, KI-Texte, database/
 tests/         Unit-Tests und Snapshot-Test (feste Daten, simuliertes Netz)
 ```
 

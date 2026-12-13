@@ -25,3 +25,4 @@ library.json
 !tests/fixtures/log/
 !tests/fixtures/expected/*/log/
 .pytest_cache/
+.antigravityignore
