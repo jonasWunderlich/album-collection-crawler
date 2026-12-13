@@ -14,8 +14,7 @@ from typing import Any, Dict
 log = logging.getLogger(__name__)
 
 DEFAULT_CONFIG: Dict[str, Any] = {
-    "library_path": "lists/library.json",
-    "website": {"enabled": True},  # HTML-Seiten in export/ bauen
+    "library_path": "library.json",
     "workers": 4,  # so viele Alben/Künstler/Cover gleichzeitig; Limits pro Quelle gelten trotzdem (1 = nacheinander)
     "crawlOrder": "addedDate",  # Reihenfolge der Anreicherung: "addedDate" (neueste zuerst) oder "pages"
     "retryAfterDays": 45,  # erfolglose Suchen (Links, Cover, Texte, Künstler/Labels) erst nach so vielen Tagen wiederholen
@@ -61,7 +60,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "musicbrainz": {"enabled": False, "missing_only": False, "full": False},
         "bandcamp": {"enabled": True, "missing_only": False},
     },
-    "pages": {
+    "pages": {  # Auswahl der Alben für den Crawl (musiccrawler/enrich/selection.py)
         "currentYear": {"enabled": True, "include_hidden": False, "sort": "addedDate", "sort_direction": "desc"},
         "years": {"enabled": True, "include_hidden": False, "sort": "rating", "sort_direction": "desc"},
         "decades": {
@@ -73,49 +72,29 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         },
         "owned": {
             "enabled": True,
-            "title": "Meine Platten",
-            "filename": "meine-platten.html",
             "include_hidden": False,
             "sort": "releaseYear",
             "sort_direction": "desc",
         },
         "wishlist": {
             "enabled": True,
-            "title": "Meine Wishlist",
-            "filename": "meine-wishlist.html",
             "include_hidden": False,
             "sort": "releaseYear",
             "sort_direction": "desc",
         },
         "favorites": {
             "enabled": True,
-            "title": "Meine Favoriten",
-            "filename": "meine-favoriten.html",
             "include_hidden": False,
             "sort": "releaseYear",
             "sort_direction": "desc",
         },
         "samplers": {
             "enabled": True,
-            "title": "Meine Sampler",
-            "filename": "meine-sampler.html",
             "label": "Wunderliche Tapes",
             "include_hidden": True,
             "sort": "releaseYear",
             "sort_direction": "desc",
         },
-    },
-    "ratingHoverMesseges": {
-        "1": "It hurts",
-        "2": "There is more music in my farts",
-        "3": "I feel sleepy",
-        "4": "okay",
-        "5": "good",
-        "6": "great",
-        "7": "Very good",
-        "8": "Pretty Awesome",
-        "9": "Insanely Awesome",
-        "10": "I fell the universe bending",
     },
 }
 

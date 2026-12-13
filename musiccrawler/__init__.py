@@ -1,11 +1,10 @@
 """
-musiccrawler - Crawlt Metadaten und Cover für eine Musiksammlung und baut daraus
-eine statische Webseite.
+musiccrawler - Crawlt Metadaten und Cover für eine Musiksammlung und exportiert sie als music.db.
 
 Aufbau:
-    core/     Gemeinsame Grundlagen ohne Netz und ohne HTML (Config, Library, Logs, Namen, Laufsteuerung)
+    core/     Gemeinsame Grundlagen ohne Netz (Config, Library, Logs, Namen, Laufsteuerung, Ablagen)
     sources/  Je externe Quelle ein Modul: nur "abfragen und parsen"
-    enrich/   Was mit den Quellen gemacht wird: Alben (und später Künstler/Labels) anreichern
+    enrich/   Was mit den Quellen gemacht wird: Alben, Künstler/Labels, Genres/Styles, Orte anreichern
     covers/   Cover finden, herunterladen und als webp speichern
-    website/  HTML-Seiten bauen, ausschließlich aus bereits gesammelten Daten
+    export/   Aus den Ablagen auswerten und die music.db schreiben, ohne Netz (außer KI-Texte)
 """

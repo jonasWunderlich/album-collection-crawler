@@ -1,6 +1,5 @@
 from musiccrawler.core.library import normalize_album
-from musiccrawler.website.page_plan import albums_to_enrich, plan_pages
-from musiccrawler.website.records import sort_records
+from musiccrawler.enrich.selection import albums_to_enrich, plan_groups, sort_records
 
 
 def album(**kw):
@@ -13,14 +12,14 @@ def test_sort_by_rating_then_artist():
     assert [r["sort_artist"] for r in sort_records(records, "rating", "desc")] == ["C", "A", "B"]
 
 
-def test_albums_to_enrich_is_unique_and_marks_year_pages():
+def test_albums_to_enrich_is_unique_and_marks_years():
     owned_old = album(title="Old", releaseYear="1999", owned=True, rating="9")
     owned_new = album(title="New", releaseYear="2001", owned=True)
     pages_cfg = {"years": {"enabled": False}}
-    pages = plan_pages([owned_old, owned_new], pages_cfg, only_year="2001")
-    assert [(a["title"], on_year) for a, on_year in albums_to_enrich(pages)] == [("New", True)]
+    groups = plan_groups([owned_old, owned_new], pages_cfg, only_year="2001")
+    assert [(a["title"], on_year) for a, on_year in albums_to_enrich(groups)] == [("New", True)]
 
-    pages = plan_pages([owned_old, owned_new], {})
-    result = {a["title"]: on_year for a, on_year in albums_to_enrich(pages)}
+    groups = plan_groups([owned_old, owned_new], {})
+    result = {a["title"]: on_year for a, on_year in albums_to_enrich(groups)}
     assert result == {"Old": True, "New": True}
-    assert len(albums_to_enrich(pages)) == 2
+    assert len(albums_to_enrich(groups)) == 2
