@@ -91,9 +91,9 @@ def _run_export(tmp_path, *args):
     shutil.copy(repo / "tests" / "fixtures" / "library.json", tmp_path / "library.json")
     shutil.copy(repo / "export_fields.json", tmp_path / "export_fields.json")
     (tmp_path / "config.json").write_text(json.dumps({"library_path": "library.json", "export": {
-        "resources_dir": str(tmp_path / "app" / "resources"), "thumb_hash": {"enabled": False},
+        "database": {"file": str(tmp_path / "app" / "data" / "music.db")}, "thumb_hash": {"enabled": False},
         "entities": {"enabled": False}, "periods": {"texts": {"enabled": False}}}}))
-    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "data").mkdir(parents=True)
     env = {"PYTHONPATH": str(repo), "PATH": "/usr/bin:/bin"}
     result = subprocess.run([sys.executable, str(repo / "export_enriched_library.py"), *args], cwd=tmp_path, env=env,
                             capture_output=True, text=True)
@@ -105,16 +105,16 @@ def test_export_script_writes_only_database(tmp_path):
     app = _run_export(tmp_path)
     db = app / "data" / "music.db"
     assert db.exists()
-    assert not (app / "resources").exists()  # keine JSON-Dateien
+    assert [p.name for p in app.iterdir()] == ["data"]  # keine JSON-Dateien
     conn = sqlite3.connect(db)
     assert conn.execute("SELECT COUNT(*) FROM album").fetchone()[0] == 5
     assert conn.execute("SELECT COUNT(*) FROM artist").fetchone()[0] > 0
 
 
-def test_export_script_json_flag_writes_both(tmp_path):
-    app = _run_export(tmp_path, "--json")
-    assert (app / "data" / "music.db").exists()
-    assert (app / "resources" / "library.json").exists() and (app / "resources" / "world.json").exists()
+def test_export_script_database_out(tmp_path):
+    target = tmp_path / "other.db"
+    _run_export(tmp_path, "--database-out", str(target))
+    assert target.exists() and not (tmp_path / "app" / "data" / "music.db").exists()
 
 
 def test_size_report(tmp_path):

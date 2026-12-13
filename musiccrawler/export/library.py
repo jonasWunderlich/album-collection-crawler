@@ -1,5 +1,5 @@
 """
-library.json für die App: versteckte Alben raus, Cover-Pfad und Links aus den Logs dazu.
+Alben für den Export: versteckte Alben raus, Cover-Pfad und Links aus den Logs dazu.
 
     {
         ... (Original-Attribute)
@@ -11,7 +11,6 @@ library.json für die App: versteckte Alben raus, Cover-Pfad und Links aus den L
         "firstReleaseDate": "1979-10",
         "releaseDate": "1979-10",                         genaueste Angabe, die zum releaseYear passt
         "releaseDateSource": "musicbrainz",              musicbrainz, discogs oder releaseYear
-        "urlTexts": "album-texts/1979/g/germs--gi.json"     (nur wenn es Album-Texte gibt)
     }
 """
 
@@ -141,16 +140,6 @@ def release_date(album_item: Dict[str, Any], crawl_info: Dict[str, Any]) -> Dict
     if first and (not date or _earlier(first, date)):
         source, date = "musicbrainz", first
     return {"releaseDate": date, "releaseDateSource": source} if date else {}
-
-
-def years_and_decades(albums: List[Dict[str, Any]]) -> Dict[str, List[int]]:
-    years = set()
-    for item in albums:
-        try:
-            years.add(int(item.get("releaseYear") or item.get("year")))
-        except (ValueError, TypeError):
-            continue
-    return {"releaseYears": sorted(years), "decades": sorted({(year // 10) * 10 for year in years})}
 
 
 def visible_albums(library: Any) -> List[Dict[str, Any]]:
