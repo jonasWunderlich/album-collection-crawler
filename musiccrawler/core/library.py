@@ -8,7 +8,7 @@ der alle anderen Teile arbeiten. Der Original-Eintrag bleibt unter "raw" erhalte
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from .cities import split_city
 from .genres import sort_genres
@@ -16,7 +16,7 @@ from .genres import sort_genres
 log = logging.getLogger(__name__)
 
 
-def normalize_album(raw: Dict[str, Any]) -> Dict[str, Any]:
+def normalize_album(raw: dict[str, Any]) -> dict[str, Any]:
     """Normalisiert ein Album-Dictionary aus dem JSON in eine einheitliche Struktur."""
     artist_raw = str(raw.get("artist") or "").strip()
     album_artists = raw.get("albumArtist")
@@ -136,13 +136,13 @@ def normalize_album(raw: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def load_library(json_path: Path = Path("lists/library.json")) -> List[Dict[str, Any]]:
+def load_library(json_path: Path = Path("lists/library.json")) -> list[dict[str, Any]]:
     """Lädt die Musikbibliothek aus einer JSON-Datei und normalisiert alle Alben."""
     if not json_path.exists():
         raise FileNotFoundError(f"Bibliotheksdatei nicht gefunden: {json_path}")
 
     log.info("Lade Bibliothek aus %s ...", json_path)
-    with open(json_path, "r", encoding="utf-8") as f:
+    with open(json_path, encoding="utf-8") as f:
         raw_albums = json.load(f)
 
     if not isinstance(raw_albums, list):

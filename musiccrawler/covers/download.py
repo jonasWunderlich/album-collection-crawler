@@ -17,7 +17,7 @@ import datetime
 import logging
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from ..core.album_log import load_data_log, save_data_log
 from ..core.naming import get_cover_filename
@@ -32,14 +32,14 @@ from .storage import move_to_processed, save_cover
 log = logging.getLogger(__name__)
 
 
-def _album_link_from_log(artist: str, album: str, year: str, log_data: Optional[dict]) -> str:
+def _album_link_from_log(artist: str, album: str, year: str, log_data: dict | None) -> str:
     key = f"{artist} - {album}"
     if log_data is None:
         log_data = load_data_log(year)
     return (log_data.get(key, {}).get("links", {}).get("ALBUM_LINK") or "").strip()
 
 
-def _from_online_sources(artist: str, album: str, album_link: str) -> Optional[Tuple[bytes, str]]:
+def _from_online_sources(artist: str, album: str, album_link: str) -> tuple[bytes, str] | None:
     """Fragt die Online-Quellen der Reihe nach ab. Gibt (Bilddaten, Quellenname) zurück."""
     if album_link.startswith("http"):
         data = bandcamp.fetch_cover(album_link)
@@ -59,7 +59,7 @@ def _from_online_sources(artist: str, album: str, album_link: str) -> Optional[T
 _local_files = threading.Lock()
 
 
-def download_cover(album_info: Dict[str, Any], log_data: Optional[dict] = None) -> Tuple[bool, str, Optional[str]]:
+def download_cover(album_info: dict[str, Any], log_data: dict | None = None) -> tuple[bool, str, str | None]:
     """
     Besorgt das Cover eines Albums.
     album_info: {"artist", "album", "date", optional "album_link"}
@@ -116,14 +116,14 @@ def download_cover(album_info: Dict[str, Any], log_data: Optional[dict] = None) 
     return False, "Not found", None
 
 
-def record_result(log_data: Dict[str, Any], key: str, ok: bool, source: str) -> None:
+def record_result(log_data: dict[str, Any], key: str, ok: bool, source: str) -> None:
     """Vermerkt das Ergebnis im Album-Log unter album_art."""
     album_art = {"status": "success" if ok else "failed", "timestamp": time.ctime(), "checked": today()}
     album_art["source" if ok else "reason"] = source
     log_data.setdefault(key, {})["album_art"] = album_art
 
 
-def _checked_date(album_art: Dict[str, Any]) -> str:
+def _checked_date(album_art: dict[str, Any]) -> str:
     """Datum der letzten Suche; ältere Einträge haben nur 'timestamp' im ctime-Format."""
     if album_art.get("checked"):
         return album_art["checked"]
@@ -133,14 +133,14 @@ def _checked_date(album_art: Dict[str, Any]) -> str:
         return ""
 
 
-def failed_recently(album_art: Dict[str, Any], days: int) -> bool:
+def failed_recently(album_art: dict[str, Any], days: int) -> bool:
     """Wurde in den letzten `days` Tagen vergeblich nach dem Cover gesucht?"""
     if not isinstance(album_art, dict) or album_art.get("status") != "failed":
         return False
     return not_found_recently({"status": "not_found", "checked": _checked_date(album_art)}, days)
 
 
-def _album_info(item: Dict[str, Any]) -> Dict[str, Any]:
+def _album_info(item: dict[str, Any]) -> dict[str, Any]:
     return {
         "artist": item.get("display_artist") or item.get("artist"),
         "album": item.get("title") or item.get("album"),
@@ -149,7 +149,7 @@ def _album_info(item: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def download_missing_covers(missing_covers: List[Dict[str, Any]], retry_after_days: int = DEFAULT_RETRY_AFTER_DAYS) -> Phase:
+def download_missing_covers(missing_covers: list[dict[str, Any]], retry_after_days: int = DEFAULT_RETRY_AFTER_DAYS) -> Phase:
     """
     Lädt Cover für eine Liste normalisierter Alben und vermerkt das Ergebnis in den Logs.
     retry_after_days: Alben, die in dieser Zeit schon vergeblich gesucht wurden, auslassen (0 = alle versuchen).
@@ -157,7 +157,7 @@ def download_missing_covers(missing_covers: List[Dict[str, Any]], retry_after_da
     if REPLACEMENTS_DIR.exists():
         process_replacements()
 
-    logs: Dict[str, Dict[str, Any]] = {}
+    logs: dict[str, dict[str, Any]] = {}
     todo = []
     for item in missing_covers:
         info = _album_info(item)
@@ -168,10 +168,10 @@ def download_missing_covers(missing_covers: List[Dict[str, Any]], retry_after_da
     if len(todo) < len(missing_covers):
         log.info("%d Alben übersprungen: in den letzten %d Tagen schon vergeblich gesucht.", len(missing_covers) - len(todo), retry_after_days)
 
-    def key_of(album_info: Dict[str, Any]) -> str:
+    def key_of(album_info: dict[str, Any]) -> str:
         return f"{album_info['artist']} - {album_info['album']}"
 
-    def done(album_info: Dict[str, Any], result: Tuple[bool, str, Optional[str]]) -> None:
+    def done(album_info: dict[str, Any], result: tuple[bool, str, str | None]) -> None:
         ok, source, _ = result
         log_data = logs[album_info["date"]]
         record_result(log_data, key_of(album_info), ok, source)

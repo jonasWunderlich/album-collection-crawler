@@ -18,7 +18,7 @@ import logging
 import os
 import urllib.error
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any
 
 from ..core import cancel
 from . import breaker, http
@@ -67,7 +67,7 @@ def _error_message(err: urllib.error.HTTPError) -> str:
 class ClaudeWriter:
     """Schreibt Texte mit einem Modell."""
 
-    def __init__(self, settings: Optional[ClaudeSettings] = None):
+    def __init__(self, settings: ClaudeSettings | None = None):
         self.settings = settings or ClaudeSettings()
 
     @property
@@ -77,7 +77,7 @@ class ClaudeWriter:
     def available(self) -> bool:
         return bool(os.environ.get(self.settings.api_key_env))
 
-    def request_body(self, system: str, prompt: str) -> Dict[str, Any]:
+    def request_body(self, system: str, prompt: str) -> dict[str, Any]:
         return {
             "model": self.settings.model,
             "max_tokens": self.settings.max_tokens,

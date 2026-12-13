@@ -6,40 +6,41 @@ Begrenzen und Weglassen machen danach die Regeln (rules.py), nicht die Quellen.
 Jede Quelle gibt None zurück, wenn es nichts gibt.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from ..album_artists import is_valid_url, portal_name
 
 
 @dataclass
 class Context:
-    album: Dict[str, Any]                                   # Album aus library.json (angereichert)
-    entry: Dict[str, Any] = field(default_factory=dict)     # Log-Eintrag
-    texts: Dict[str, Any] = field(default_factory=dict)     # Album-Texte
+    album: dict[str, Any]                                   # Album aus library.json (angereichert)
+    entry: dict[str, Any] = field(default_factory=dict)     # Log-Eintrag
+    texts: dict[str, Any] = field(default_factory=dict)     # Album-Texte
 
 
-def _found(value: Any) -> Optional[Dict[str, Any]]:
+def _found(value: Any) -> dict[str, Any] | None:
     """Ein Quellen-Block aus dem Log, None wenn er fehlt oder als nicht gefunden markiert ist."""
     return value if isinstance(value, dict) and value and not value.get("not_found") else None
 
 
-def _discogs(ctx: Context) -> Dict[str, Any]:
+def _discogs(ctx: Context) -> dict[str, Any]:
     data = _found(ctx.entry.get("discogs")) or {}
     raw = data.get("raw_data")
     return raw if isinstance(raw, dict) else {}
 
 
-def _musicbrainz(ctx: Context) -> Dict[str, Any]:
+def _musicbrainz(ctx: Context) -> dict[str, Any]:
     return _found(ctx.entry.get("musicbrainz")) or {}
 
 
-def _text(value: Any) -> Optional[str]:
+def _text(value: Any) -> str | None:
     text = str(value or "").strip()
     return text or None
 
 
-def _list(values: List[Any]) -> Optional[List[Any]]:
+def _list(values: list[Any]) -> list[Any] | None:
     values = [v for v in values if v not in (None, "", [], {})]
     return values or None
 
@@ -56,15 +57,15 @@ def _seconds_to_duration(value: Any) -> str:
 # ── MusicBrainz ──────────────────────────────────────────────────────────
 
 
-def mb_primary_type(ctx: Context) -> Optional[str]:
+def mb_primary_type(ctx: Context) -> str | None:
     return _text(_musicbrainz(ctx).get("primary-type"))
 
 
-def mb_secondary_types(ctx: Context) -> Optional[List[str]]:
+def mb_secondary_types(ctx: Context) -> list[str] | None:
     return _list(list(_musicbrainz(ctx).get("secondary-types") or []))
 
 
-def mb_relations(ctx: Context) -> Optional[List[Dict[str, str]]]:
+def mb_relations(ctx: Context) -> list[dict[str, str]] | None:
     """URL-Links der Release-Group: RateYourMusic, AllMusic, Wikidata, Discogs-Master …"""
     links = []
     for rel in _musicbrainz(ctx).get("relations") or []:
@@ -74,26 +75,26 @@ def mb_relations(ctx: Context) -> Optional[List[Dict[str, str]]]:
     return _list(links)
 
 
-def mb_genres(ctx: Context) -> Optional[List[Dict[str, Any]]]:
+def mb_genres(ctx: Context) -> list[dict[str, Any]] | None:
     return _list([{"name": g.get("name"), "count": g.get("count")} for g in _musicbrainz(ctx).get("genres") or [] if g.get("name")])
 
 
-def mb_annotation(ctx: Context) -> Optional[str]:
+def mb_annotation(ctx: Context) -> str | None:
     return _text(_musicbrainz(ctx).get("annotation"))
 
 
 # ── Discogs (die eingetragene Pressung) ──────────────────────────────────
 
 
-def dc_country(ctx: Context) -> Optional[str]:
+def dc_country(ctx: Context) -> str | None:
     return _text(_discogs(ctx).get("country"))
 
 
-def dc_labels(ctx: Context) -> Optional[List[Dict[str, str]]]:
+def dc_labels(ctx: Context) -> list[dict[str, str]] | None:
     return _list([{"name": l.get("name", ""), "catno": l.get("catno", "")} for l in _discogs(ctx).get("labels") or [] if l.get("name")])
 
 
-def dc_formats(ctx: Context) -> Optional[List[Dict[str, Any]]]:
+def dc_formats(ctx: Context) -> list[dict[str, Any]] | None:
     formats = []
     for f in _discogs(ctx).get("formats") or []:
         if f.get("name"):
@@ -101,11 +102,11 @@ def dc_formats(ctx: Context) -> Optional[List[Dict[str, Any]]]:
     return _list(formats)
 
 
-def _credit(person: Dict[str, Any]) -> Dict[str, str]:
+def _credit(person: dict[str, Any]) -> dict[str, str]:
     return {"name": str(person.get("name") or "").strip(), "role": str(person.get("role") or "").strip()}
 
 
-def _track(item: Dict[str, Any]) -> Dict[str, Any]:
+def _track(item: dict[str, Any]) -> dict[str, Any]:
     return {
         "position": str(item.get("position") or ""),
         "title": str(item.get("title") or ""),
@@ -114,7 +115,7 @@ def _track(item: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def dc_tracklist(ctx: Context) -> Optional[List[Dict[str, Any]]]:
+def dc_tracklist(ctx: Context) -> list[dict[str, Any]] | None:
     """Tracks mit Position (A1 …), Titel, Dauer und Gastmusikern; Überschriften fallen weg, Index-Tracks werden aufgelöst."""
     tracks = []
     for item in _discogs(ctx).get("tracklist") or []:
@@ -126,42 +127,42 @@ def dc_tracklist(ctx: Context) -> Optional[List[Dict[str, Any]]]:
     return _list([t for t in tracks if t["title"]])
 
 
-def dc_extraartists(ctx: Context) -> Optional[List[Dict[str, str]]]:
+def dc_extraartists(ctx: Context) -> list[dict[str, str]] | None:
     return _list([_credit(p) for p in _discogs(ctx).get("extraartists") or [] if p.get("name")])
 
 
-def dc_notes(ctx: Context) -> Optional[str]:
+def dc_notes(ctx: Context) -> str | None:
     return _text(_discogs(ctx).get("notes"))
 
 
-def dc_videos(ctx: Context) -> Optional[List[Dict[str, Any]]]:
+def dc_videos(ctx: Context) -> list[dict[str, Any]] | None:
     return _list([{"url": v.get("uri", ""), "title": v.get("title", ""), "duration": v.get("duration")}
                   for v in _discogs(ctx).get("videos") or [] if v.get("uri")])
 
 
-def dc_companies(ctx: Context) -> Optional[List[Dict[str, str]]]:
+def dc_companies(ctx: Context) -> list[dict[str, str]] | None:
     return _list([{"name": c.get("name", ""), "role": c.get("entity_type_name", "")} for c in _discogs(ctx).get("companies") or [] if c.get("name")])
 
 
 # ── Album-Texte ──────────────────────────────────────────────────────────
 
 
-def tx_wikipedia(ctx: Context) -> Optional[List[Dict[str, Any]]]:
+def tx_wikipedia(ctx: Context) -> list[dict[str, Any]] | None:
     articles = ctx.texts.get("wikipedia")
     return _list([dict(a) for a in articles if isinstance(a, dict) and a.get("text")]) if isinstance(articles, list) else None
 
 
-def tx_reviews(ctx: Context) -> Optional[List[Dict[str, Any]]]:
+def tx_reviews(ctx: Context) -> list[dict[str, Any]] | None:
     reviews = ctx.texts.get("reviews")
     return _list([dict(r) for r in reviews if isinstance(r, dict)]) if isinstance(reviews, list) else None
 
 
-def _bandcamp(ctx: Context) -> Dict[str, Any]:
+def _bandcamp(ctx: Context) -> dict[str, Any]:
     data = ctx.texts.get("bandcamp")
     return data if isinstance(data, dict) else {}
 
 
-def tx_bandcamp(ctx: Context) -> Optional[Dict[str, Any]]:
+def tx_bandcamp(ctx: Context) -> dict[str, Any] | None:
     data = _bandcamp(ctx)
     result = {k: data.get(k) for k in ("about", "credits", "tags", "release_date", "url") if data.get(k)}
     if "release_date" in result:
@@ -173,15 +174,15 @@ def tx_bandcamp(ctx: Context) -> Optional[Dict[str, Any]]:
     return result or None
 
 
-def tx_bandcamp_credits(ctx: Context) -> Optional[str]:
+def tx_bandcamp_credits(ctx: Context) -> str | None:
     return _text(_bandcamp(ctx).get("credits"))
 
 
-def tx_bandcamp_tags(ctx: Context) -> Optional[List[str]]:
+def tx_bandcamp_tags(ctx: Context) -> list[str] | None:
     return _list(list(_bandcamp(ctx).get("tags") or []))
 
 
-def tx_bandcamp_tracks(ctx: Context) -> Optional[List[Dict[str, Any]]]:
+def tx_bandcamp_tracks(ctx: Context) -> list[dict[str, Any]] | None:
     tracks = [{"position": str(t.get("position") or ""), "title": t.get("title", ""), "duration": _seconds_to_duration(t.get("duration")), "credits": []}
               for t in _bandcamp(ctx).get("tracks") or [] if t.get("title")]
     return _list(tracks)
@@ -190,7 +191,7 @@ def tx_bandcamp_tracks(ctx: Context) -> Optional[List[Dict[str, Any]]]:
 # ── bekannte IDs als Links ───────────────────────────────────────────────
 
 
-def _link(url: str) -> Dict[str, str]:
+def _link(url: str) -> dict[str, str]:
     link = {"portal": portal_name(url), "url": url}
     if link["portal"] == "wikipedia":
         link["lang"] = url.split("//", 1)[-1].split(".", 1)[0]
@@ -199,7 +200,7 @@ def _link(url: str) -> Dict[str, str]:
     return link
 
 
-def known_ids(ctx: Context) -> Optional[List[Dict[str, str]]]:
+def known_ids(ctx: Context) -> list[dict[str, str]] | None:
     """Links aus den IDs, die der Crawl schon kennt: Discogs-Release, MusicBrainz, Bandcamp, Wikipedia."""
     urls = []
     release_id = str(ctx.album.get("discogs_release_id") or (_found(ctx.entry.get("discogs")) or {}).get("id") or "").strip()
@@ -226,7 +227,7 @@ def source_kind(name: str) -> str:
     return "text" if name in TEXT_SOURCES else "json"
 
 
-SOURCES: Dict[str, Callable[[Context], Any]] = {
+SOURCES: dict[str, Callable[[Context], Any]] = {
     "musicbrainz.primary-type": mb_primary_type,
     "musicbrainz.secondary-types": mb_secondary_types,
     "musicbrainz.relations": mb_relations,

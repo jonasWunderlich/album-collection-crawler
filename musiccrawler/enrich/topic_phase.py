@@ -5,7 +5,7 @@ regelmäßig gespeichert, ein Abbruch kostet also nichts.
 """
 
 import logging
-from typing import Iterator, List, Tuple
+from collections.abc import Iterator
 
 from ..core.run_control import Phase
 from ..core.workers import run_parallel
@@ -17,13 +17,13 @@ log = logging.getLogger(__name__)
 SAVE_INDEX_EVERY = 25
 
 # (Name der Phase, Typen darin) in der Reihenfolge, in der sie laufen
-TOPIC_PHASES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+TOPIC_PHASES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Genres & Styles", ("genre", "style")),
     ("Länder & Städte", ("country", "city")),
 )
 
 
-def split_topic_phases(refs: List[TopicRef]) -> Iterator[Tuple[str, List[TopicRef]]]:
+def split_topic_phases(refs: list[TopicRef]) -> Iterator[tuple[str, list[TopicRef]]]:
     """Teilt die Themen auf die Phasen auf; Phasen ohne Themen fallen weg."""
     for name, types in TOPIC_PHASES:
         phase_refs = [ref for ref in refs if ref.type in types]
@@ -31,7 +31,7 @@ def split_topic_phases(refs: List[TopicRef]) -> Iterator[Tuple[str, List[TopicRe
             yield name, phase_refs
 
 
-def crawl_topics(refs: List[TopicRef], enricher: TopicEnricher, name: str = "Genres, Styles, Länder & Städte") -> Phase:
+def crawl_topics(refs: list[TopicRef], enricher: TopicEnricher, name: str = "Genres, Styles, Länder & Städte") -> Phase:
     """Eine Phase: reichert die übergebenen Themen an."""
     written = {"count": 0}
 
@@ -50,7 +50,7 @@ def crawl_topics(refs: List[TopicRef], enricher: TopicEnricher, name: str = "Gen
     return phase
 
 
-def crawl_topic_phases(refs: List[TopicRef], enricher: TopicEnricher) -> bool:
+def crawl_topic_phases(refs: list[TopicRef], enricher: TopicEnricher) -> bool:
     """Alle Themen-Phasen nacheinander. False, wenn der Lauf mit [q] beendet wurde."""
     for name, phase_refs in split_topic_phases(refs):
         if crawl_topics(phase_refs, enricher, name).quit_requested:

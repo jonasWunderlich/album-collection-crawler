@@ -13,7 +13,7 @@ Beide liefern {"bounds": [[süd, west], [nord, ost]], "geometry": GeoJSON oder N
 
 import logging
 import urllib.parse
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from .http import RetryPolicy, fetch_json
 
@@ -38,7 +38,7 @@ def _params(**extra: Any) -> str:
     return urllib.parse.urlencode({"format": "jsonv2", "polygon_geojson": 1, "polygon_threshold": POLYGON_THRESHOLD, "extratags": 1, **extra})
 
 
-def _place(result: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _place(result: dict[str, Any]) -> dict[str, Any] | None:
     box = result.get("boundingbox") or []  # [süd, nord, west, ost] als Text
     if len(box) != 4:
         return None
@@ -48,20 +48,20 @@ def _place(result: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return {"bounds": [[round(south, 4), round(west, 4)], [round(north, 4), round(east, 4)]], "geometry": geometry, "osm": osm}
 
 
-def lookup(osm_relation: str) -> Optional[Dict[str, Any]]:
+def lookup(osm_relation: str) -> dict[str, Any] | None:
     relation = str(osm_relation or "").lstrip("Rr")
     if not relation.isdigit():
         return None
-    results: List[Dict[str, Any]] = fetch_json(f"{API}/lookup?{_params(osm_ids='R' + relation)}", timeout=20, retry=RETRY) or []
+    results: list[dict[str, Any]] = fetch_json(f"{API}/lookup?{_params(osm_ids='R' + relation)}", timeout=20, retry=RETRY) or []
     return _place(results[0]) if results else None
 
 
-def search(name: str, country_iso: str = "", qid: str = "") -> Optional[Dict[str, Any]]:
+def search(name: str, country_iso: str = "", qid: str = "") -> dict[str, Any] | None:
     """Nur ein Treffer mit derselben Wikidata-ID; ohne qid der erste Ort (Stadt, Gemeinde, ...)."""
     extra = {"q": name, "limit": 5}
     if country_iso:
         extra["countrycodes"] = country_iso.lower()
-    results: List[Dict[str, Any]] = fetch_json(f"{API}/search?{_params(**extra)}", timeout=20, retry=RETRY) or []
+    results: list[dict[str, Any]] = fetch_json(f"{API}/search?{_params(**extra)}", timeout=20, retry=RETRY) or []
     for result in results:
         if qid:
             if (result.get("extratags") or {}).get("wikidata") == qid:

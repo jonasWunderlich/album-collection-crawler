@@ -43,7 +43,8 @@ Künstler ohne gesammelte Daten stehen trotzdem drin (Name, Bewertung, Genres/St
 import logging
 import re
 import urllib.parse
-from typing import Any, Dict, Iterable, List, Optional
+from collections.abc import Iterable
+from typing import Any
 
 from ..core.entities import EntityStore
 from ..core.genre_pool import GenrePool
@@ -71,7 +72,7 @@ PORTALS = {
 KNOWN_PORTALS = {"bandcamp", "facebook", "instagram", "twitter", "youtube", "soundcloud", "myspace", "spotify", "lastfm", "discogs", "wikipedia"}
 
 
-def _host(url: str) -> Optional[str]:
+def _host(url: str) -> str | None:
     """Hostname einer URL, None wenn sie sich nicht parsen lässt (z. B. '[' im Host)."""
     try:
         return urllib.parse.urlsplit(url).netloc.lower().split(":")[0]
@@ -98,7 +99,7 @@ def portal_name(url: str) -> str:
     return parts[-2] if len(parts) >= 2 else host
 
 
-def _unique(values: Iterable[str]) -> List[str]:
+def _unique(values: Iterable[str]) -> list[str]:
     seen, result = set(), []
     for value in values:
         value = (value or "").strip()
@@ -108,15 +109,15 @@ def _unique(values: Iterable[str]) -> List[str]:
     return result
 
 
-def _split(value: Any) -> List[str]:
+def _split(value: Any) -> list[str]:
     if isinstance(value, list):
         return [str(v).strip() for v in value if v]
     return [v.strip() for v in str(value or "").split(",") if v.strip()]
 
 
 def genres_styles_tags(
-    albums: List[Dict[str, Any]], source_genres: Iterable[str], tags: Iterable[str], pool: Optional[GenrePool] = None
-) -> Dict[str, List[str]]:
+    albums: list[dict[str, Any]], source_genres: Iterable[str], tags: Iterable[str], pool: GenrePool | None = None
+) -> dict[str, list[str]]:
     """
     genres, styles und tags eines Künstlers oder Labels. Genres sind nur die 15 Discogs-Hauptgenres.
 
@@ -125,8 +126,8 @@ def genres_styles_tags(
     ("post punk" -> "Post-Punk"). Der Rest ist reiner Text und steht hinten bei den Tags.
     """
     pool = pool if pool is not None else GenrePool.from_albums(albums)
-    genres: List[str] = []
-    styles: List[str] = []
+    genres: list[str] = []
+    styles: list[str] = []
     for item in albums:
         album_genres, album_styles = sort_genres(item.get("genre"), item.get("style"))
         genres += album_genres
@@ -139,19 +140,19 @@ def genres_styles_tags(
     }
 
 
-def _artists(item: Dict[str, Any]) -> List[str]:
+def _artists(item: dict[str, Any]) -> list[str]:
     value = item.get("albumArtist") or item.get("artist")
     return _split(value) if isinstance(value, list) else ([str(value).strip()] if value else [])
 
 
-def _match_key(item: Dict[str, Any]) -> str:
+def _match_key(item: dict[str, Any]) -> str:
     return make_match_key(item.get("albumArtist") or item.get("artist"), item.get("title") or item.get("album"))
 
 
-def _links(data: Dict[str, Any]) -> List[Dict[str, str]]:
+def _links(data: dict[str, Any]) -> list[dict[str, str]]:
     """Alle Links: eigene Seiten der Quellen zuerst, dann die gesammelten Links."""
     ids = data.get("ids", {})
-    urls: List[str] = []
+    urls: list[str] = []
     if ids.get("musicbrainz"):
         urls.append(f"https://musicbrainz.org/artist/{ids['musicbrainz']}")
     urls += [d.get("url", "") for d in data.get("discogs", [])]
@@ -174,7 +175,7 @@ def _links(data: Dict[str, Any]) -> List[Dict[str, str]]:
     return result
 
 
-def _as_id(value: Any) -> Optional[int]:
+def _as_id(value: Any) -> int | None:
     try:
         return int(str(value).strip())
     except (TypeError, ValueError):
@@ -186,7 +187,7 @@ def _discogs_name(name: str) -> str:
     return re.sub(r"\s*\(\d+\)$", "", name or "").strip().lower()
 
 
-def _library_discogs_id(name: str, albums: List[Dict[str, Any]]) -> Optional[int]:
+def _library_discogs_id(name: str, albums: list[dict[str, Any]]) -> int | None:
     """discogs_artist_id aus library.json; bei mehreren albumArtists nur, wenn es gleich viele IDs gibt."""
     for item in albums:
         artists = _artists(item)
@@ -196,7 +197,7 @@ def _library_discogs_id(name: str, albums: List[Dict[str, Any]]) -> Optional[int
     return None
 
 
-def discogs_id(name: str, data: Dict[str, Any], entries: List[Dict[str, Any]], albums: Optional[List[Dict[str, Any]]] = None) -> Optional[int]:
+def discogs_id(name: str, data: dict[str, Any], entries: list[dict[str, Any]], albums: list[dict[str, Any]] | None = None) -> int | None:
     """
     Discogs-ID des Künstlers, in dieser Reihenfolge:
     library.json (discogs_artist_id), entity.json (ids.discogs), jeder Discogs-Link des Künstlers (/artist/<id>),
@@ -222,14 +223,14 @@ def discogs_id(name: str, data: Dict[str, Any], entries: List[Dict[str, Any]], a
     return None
 
 
-def _website(data: Dict[str, Any]) -> str:
+def _website(data: dict[str, Any]) -> str:
     for link in data.get("links", []):
         if link.get("type") == "official homepage":
             return link["url"]
     return (data.get("wikidata") or {}).get("website", "")
 
 
-def _life_span(mb: Dict[str, Any], wd: Dict[str, Any], is_person: bool) -> Dict[str, str]:
+def _life_span(mb: dict[str, Any], wd: dict[str, Any], is_person: bool) -> dict[str, str]:
     span = mb.get("life_span") or {}
     begin = span.get("begin") or (wd.get("born") if is_person else wd.get("inception")) or ""
     end = span.get("end") or (wd.get("died") if is_person else wd.get("dissolved")) or ""
@@ -238,7 +239,7 @@ def _life_span(mb: Dict[str, Any], wd: Dict[str, Any], is_person: bool) -> Dict[
     return {"founded": begin, "dissolved": end, "born": "", "died": ""}
 
 
-def _source_rating(pairs: List[tuple]) -> Optional[Dict[str, Any]]:
+def _source_rating(pairs: list[tuple]) -> dict[str, Any] | None:
     """[(durchschnitt, stimmen), ...] -> nach Stimmen gewichteter Durchschnitt (Maßstab 0-5)."""
     pairs = [(float(avg), int(votes)) for avg, votes in pairs if avg and votes]
     votes = sum(v for _, v in pairs)
@@ -247,7 +248,7 @@ def _source_rating(pairs: List[tuple]) -> Optional[Dict[str, Any]]:
     return {"average": round(sum(a * v for a, v in pairs) / votes, 2), "votes": votes, "albums": len(pairs)}
 
 
-def community_ratings(entries: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+def community_ratings(entries: list[dict[str, Any]], data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Community-Bewertungen aus den Album-Logs (Discogs, MusicBrainz) und vom Künstler selbst (MusicBrainz), Maßstab 0-5."""
     discogs = [(((e.get("discogs") or {}).get("raw_data") or {}).get("community") or {}).get("rating") or {} for e in entries]
     musicbrainz = [(e.get("musicbrainz") or {}).get("rating") or {} for e in entries]
@@ -268,13 +269,13 @@ def community_ratings(entries: List[Dict[str, Any]], data: Dict[str, Any]) -> Di
 
 def build_artist(
     name: str,
-    data: Dict[str, Any],
-    albums: List[Dict[str, Any]],
+    data: dict[str, Any],
+    albums: list[dict[str, Any]],
     image_base: str = "",
-    entries: Optional[List[Dict[str, Any]]] = None,
-    cities: Optional[CityPoints] = None,
-    pool: Optional[GenrePool] = None,
-) -> Dict[str, Any]:
+    entries: list[dict[str, Any]] | None = None,
+    cities: CityPoints | None = None,
+    pool: GenrePool | None = None,
+) -> dict[str, Any]:
     """
     Ein Eintrag der albumArtists.json aus entity.json (darf leer sein), den Alben des Künstlers
     und deren Log-Einträgen (für die Community-Bewertungen).
@@ -334,11 +335,11 @@ def build_artist(
 
 
 def build_album_artists(
-    albums: List[Dict[str, Any]],
-    store: Optional[EntityStore] = None,
+    albums: list[dict[str, Any]],
+    store: EntityStore | None = None,
     image_prefix: str = "",
-    crawl_lookup: Optional[Dict[str, Dict[str, Any]]] = None,
-) -> List[Dict[str, Any]]:
+    crawl_lookup: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """
     Alle Künstler der Alben, alphabetisch.
 
@@ -347,7 +348,7 @@ def build_album_artists(
     """
     crawl_lookup = crawl_lookup or {}
     store = store or EntityStore()
-    by_artist: Dict[str, List[Dict[str, Any]]] = {}
+    by_artist: dict[str, list[dict[str, Any]]] = {}
     for item in albums:
         for name in _artists(item):
             by_artist.setdefault(name, []).append(item)

@@ -1,9 +1,6 @@
 {
     "workers": 4,
     "library_path": "library.json",
-    "website": {
-        "enabled": false
-    },
     "crawlOrder": "addedDate",
     "retryAfterDays": 45,
     "albumTexts": {
@@ -45,26 +42,21 @@
         "images": { "enabled": true, "full": false }
     },
     "export": {
-        "resources_dir": "/Users/za_jonas/repos/hss/Quarkus/src/main/resources",
-        "database": { "enabled": true, "file": "/Users/za_jonas/repos/hss/Quarkus/src/main/data/music.db", "fields_file": "export_fields.json", "json": false },
-        "library_file": "library.json",
-        "years_file": "releaseYears.json",
+        "database": { "file": "/Users/za_jonas/repos/hss/Quarkus/src/main/data/music.db", "fields_file": "export_fields.json" },
         "cover_base_dir": "cover",
         "thumb_hash": { "enabled": true, "cache_file": "export/thumbhash-cache.json", "workers": 0 },
         "cover_hd": { "enabled": true, "source_dir": "album_covers/org", "out_dir": "export/cover-hd", "quality": 65, "speed": 6, "workers": 0 },
-        "album_texts": { "enabled": true, "out_dir": "export/album-texts", "url_prefix": "album-texts" },
-        "album_artists": { "enabled": true, "file": "albumArtists.json" },
-        "publishers": { "enabled": true, "file": "publisher.json" },
+        "album_artists": { "enabled": true },
+        "publishers": { "enabled": true },
         "topics": {
             "enabled": true,
-            "files": { "genre": "genres.json", "style": "styles.json", "country": "countries.json", "city": "cities.json" },
             "limits": {
                 "genre": { "max_styles": 100, "max_typical_styles": 25, "max_artists": 50, "max_labels": 50, "max_countries": 0, "max_cities": 0 }
             }
         },
-        "world": { "enabled": true, "file": "world.json", "max_cities": 2000, "max_styles": 50, "max_labels": 25, "max_artists": 25 },
+        "world": { "enabled": true, "max_cities": 2000, "max_styles": 50, "max_labels": 25, "max_artists": 25 },
         "periods": {
-            "enabled": true, "year_file": "year.json", "decade_file": "decade.json",
+            "enabled": true,
             "max_styles": 15, "max_countries": 0, "max_cities": 0, "max_labels": 10, "max_artists": 10, "max_highlights": 10,
             "decade": { "max_styles": 50, "max_typical_styles": 20, "max_countries": 25, "max_cities": 30, "max_labels": 30, "max_artists": 30, "max_highlights": 10 },
             "texts": {
@@ -119,48 +111,28 @@
         },
         "owned": {
             "enabled": true,
-            "title": "Meine Platten",
-            "filename": "meine-platten.html",
             "include_hidden": false,
             "sort": "releaseYear",
             "sort_direction": "desc"
         },
         "wishlist": {
             "enabled": true,
-            "title": "Meine Wishlist",
-            "filename": "meine-wishlist.html",
             "include_hidden": false,
             "sort": "releaseYear",
             "sort_direction": "desc"
         },
         "favorites": {
             "enabled": true,
-            "title": "Meine Favoriten",
-            "filename": "meine-favoriten.html",
             "include_hidden": false,
             "sort": "releaseYear",
             "sort_direction": "desc"
         },
         "samplers": {
             "enabled": true,
-            "title": "Meine Sampler",
-            "filename": "meine-sampler.html",
             "label": "Wunderliche Tapes",
             "include_hidden": true,
             "sort": "releaseYear",
             "sort_direction": "desc"
         }
-    },
-    "ratingHoverMesseges": {
-        "1": "It hurts",
-        "2": "There is more music in my farts",
-        "3": "I feel sleepy",
-        "4": "okay",
-        "5": "good",
-        "6": "great",
-        "7": "Very good",
-        "8": "Pretty Awesome",
-        "9": "Insanely Awesome",
-        "10": "I fell the universe bending"
     }
 }

@@ -3,14 +3,13 @@
 import json
 import re
 import urllib.parse
-from typing import Optional
 
 from .http import fetch_bytes_or_none
 
 API = "https://itunes.apple.com/search"
 
 
-def fetch_album_cover(artist: str, album: str, size: int = 1400) -> Optional[bytes]:
+def fetch_album_cover(artist: str, album: str, size: int = 1400) -> bytes | None:
     """Lädt das Album-Cover in der gewünschten Größe (iTunes skaliert serverseitig)."""
     params = urllib.parse.urlencode({"term": f"{artist} {album}", "media": "music", "entity": "album", "limit": "5"})
     data = fetch_bytes_or_none(f"{API}?{params}")

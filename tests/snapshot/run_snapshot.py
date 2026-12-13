@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Führt generate_site.py eines Repos mit festen Testdaten und simuliertem Netz aus
-und schreibt alle erzeugten HTML-Seiten und Log-Dateien in einen Ausgabeordner.
+und schreibt alle erzeugten Log-Dateien in einen Ausgabeordner.
 
 Damit lässt sich prüfen, dass ein Umbau nichts am Ergebnis ändert:
 
@@ -42,7 +42,6 @@ def run(repo: Path, out_dir: Path, extra_args=()) -> None:
     shutil.copy(repo / "replacements.json", work / "replacements.json")
     config = json.loads((repo / "config.json").read_text(encoding="utf-8"))
     config["library_path"] = "library.json"
-    config["website"] = {"enabled": True}
     config["crawlOrder"] = "pages"
     config["albumTexts"] = {"enabled": os.environ.get("SNAPSHOT_TEXTS") == "1"}
     config["entities"] = {"enabled": False}
@@ -66,9 +65,7 @@ def run(repo: Path, out_dir: Path, extra_args=()) -> None:
     generate_site.main()
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    for sub in ("export", "log"):
-        if (work / sub).exists():
-            shutil.copytree(work / sub, out_dir / sub, dirs_exist_ok=True)
+    shutil.copytree(work / "log", out_dir / "log", dirs_exist_ok=True)
     (out_dir / "calls.txt").write_text("\n".join(sorted(fake_network.CALLS)) + "\n", encoding="utf-8")
 
 

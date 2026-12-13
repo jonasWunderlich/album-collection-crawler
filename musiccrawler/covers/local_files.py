@@ -11,7 +11,7 @@ import logging
 import re
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..core.album_log import load_data_log, save_data_log
 from ..core.naming import get_cover_filename, get_cover_stem, sanitize_filename
@@ -34,7 +34,7 @@ def _similarity(a: str, b: str) -> int:
     return max(fuzz.ratio(a, b), fuzz.ratio(_normalize(a), _normalize(b)))
 
 
-def fuzzy_local_search(artist: str, album: str, search_dirs: List[Path], threshold: int) -> Optional[Path]:
+def fuzzy_local_search(artist: str, album: str, search_dirs: list[Path], threshold: int) -> Path | None:
     """Sucht in den Ordnern das Bild, dessen Dateiname am besten zu Künstler und Album passt."""
     if not fuzz:
         log.warning("thefuzz ist nicht installiert. Fuzzy search deaktiviert.")
@@ -58,11 +58,11 @@ def fuzzy_local_search(artist: str, album: str, search_dirs: List[Path], thresho
     return None
 
 
-def _album_artist_and_title(item: Dict[str, Any]):
+def _album_artist_and_title(item: dict[str, Any]):
     return item.get("albumArtist") or item.get("artist"), item.get("title") or item.get("album")
 
 
-def _match_album(target_stem: str, albums: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+def _match_album(target_stem: str, albums: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Findet das Album zu einem Datei-Stamm: erst exakt, dann per Fuzzy-Suche."""
     for item in albums:
         if get_cover_stem(*_album_artist_and_title(item)) == target_stem:
@@ -106,7 +106,7 @@ def process_replacements(library_file: Path = Path("library.json")) -> int:
     albums = library if isinstance(library, list) else library.get("albums", [])
 
     replaced = 0
-    logs: Dict[str, Dict[str, Any]] = {}
+    logs: dict[str, dict[str, Any]] = {}
     for file in files:
         if " - " in file.stem:
             artist_part, album_part = file.stem.split(" - ", 1)

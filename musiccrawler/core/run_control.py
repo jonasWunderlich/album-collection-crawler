@@ -34,7 +34,7 @@ import signal
 import sys
 import threading
 import time
-from typing import Any, Dict, Optional
+from typing import Any
 
 from . import cancel
 from .console import console, fancy_enabled, progress_display
@@ -65,7 +65,7 @@ class Phase:
         self.quit_requested = False
         self._started = 0.0
         self._interrupts = 0
-        self._key_thread: Optional[threading.Thread] = None
+        self._key_thread: threading.Thread | None = None
         self._stop_keys = threading.Event()
         self._old_term = None
         self._old_sigint = None
@@ -73,8 +73,8 @@ class Phase:
         self._task: Any = None
         self._keys = False
         self.worker_count = 1
-        self._worker_labels: Dict[int, str] = {}
-        self._worker_tasks: Dict[int, Any] = {}
+        self._worker_labels: dict[int, str] = {}
+        self._worker_tasks: dict[int, Any] = {}
 
     # ── Status ────────────────────────────────────────────────────────────
 

@@ -19,7 +19,8 @@ fix_library_cities() schreibt das Ergebnis für den Export in die Alben: "city" 
 """
 
 import re
-from typing import Any, Dict, Iterable, Tuple
+from collections.abc import Iterable
+from typing import Any
 
 US_STATES = {
     "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
@@ -51,12 +52,7 @@ def region_name(state: str) -> str:
     return REGIONS.get(state.upper(), "") if _CODE.fullmatch(state.upper()) and state.upper() in REGIONS else state
 
 
-def region_country(code: str) -> str:
-    """'IL' -> 'US', 'ON' -> 'CA', '' wenn unbekannt."""
-    return "US" if code in US_STATES else "CA" if code in CA_PROVINCES else ""
-
-
-def split_city(value: Any, country: str = "") -> Tuple[str, str]:
+def split_city(value: Any, country: str = "") -> tuple[str, str]:
     """(Stadt, state): alles vor dem ersten Komma ist die Stadt, der Rest der state (außer Ländercodes)."""
     text = str(value or "").strip()
     if "," not in text:
@@ -73,14 +69,14 @@ def split_city(value: Any, country: str = "") -> Tuple[str, str]:
     return name, rest
 
 
-def _first_country(album: Dict[str, Any]) -> str:
+def _first_country(album: dict[str, Any]) -> str:
     country = album.get("country")
     if isinstance(country, list):
         country = country[0] if country else ""
     return str(country or "").split(",")[0].strip()
 
 
-def fix_album_city(album: Dict[str, Any]) -> bool:
+def fix_album_city(album: dict[str, Any]) -> bool:
     """"city": "Chicago, IL" -> "city": "Chicago", "state": "IL". True, wenn sich etwas geändert hat."""
     city = album.get("city")
     if not isinstance(city, str):
@@ -94,6 +90,6 @@ def fix_album_city(album: Dict[str, Any]) -> bool:
     return True
 
 
-def fix_library_cities(albums: Iterable[Dict[str, Any]]) -> int:
+def fix_library_cities(albums: Iterable[dict[str, Any]]) -> int:
     """fix_album_city für alle Alben; gibt zurück, wie viele sich geändert haben."""
     return sum(1 for album in albums if fix_album_city(album))

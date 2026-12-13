@@ -1,8 +1,8 @@
 """Worker-Pool und gemeinsame Rate-Limits über mehrere Threads."""
 
 import email.message
-import logging
 import io
+import logging
 import threading
 import time
 import urllib.error

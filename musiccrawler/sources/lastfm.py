@@ -6,7 +6,7 @@ import os
 import re
 import urllib.error
 import urllib.parse
-from typing import Any, Dict, Optional
+from typing import Any
 
 from .http import fetch_bytes_or_none, fetch_json
 
@@ -17,7 +17,7 @@ def api_key() -> str:
     return os.environ.get("LAST_FM_API_KEY", "")
 
 
-def fetch_album_cover(artist: str, album: str) -> Optional[bytes]:
+def fetch_album_cover(artist: str, album: str) -> bytes | None:
     """Lädt das größte Album-Cover, das Last.fm kennt."""
     key = api_key()
     if not key:
@@ -50,7 +50,7 @@ def _strip_bio(text: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
 
 
-def artist_info(name: str, mbid: str = "", lang: str = "en") -> Optional[Dict[str, Any]]:
+def artist_info(name: str, mbid: str = "", lang: str = "en") -> dict[str, Any] | None:
     """
     Biografie, Tags, Hörerzahlen und ähnliche Künstler.
     None, wenn kein API-Key gesetzt ist oder Last.fm den Künstler nicht kennt.
@@ -84,7 +84,7 @@ def artist_info(name: str, mbid: str = "", lang: str = "en") -> Optional[Dict[st
     }
 
 
-def tag_info(tag: str, lang: str = "en") -> Optional[Dict[str, Any]]:
+def tag_info(tag: str, lang: str = "en") -> dict[str, Any] | None:
     """Reichweite und Beschreibung eines Tags (Genre/Style). None ohne API-Key oder bei unbekanntem Tag."""
     key = api_key()
     if not key:

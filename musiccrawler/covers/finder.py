@@ -1,7 +1,8 @@
 """Sucht das vorhandene Cover eines Albums auf der Platte (ohne Netz)."""
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from ..core.album_log import AlbumLogStore
 from ..core.naming import get_cover_stem, load_replacements, with_custom_replacements
@@ -15,9 +16,9 @@ def find_cover_file(
     release_year: str,
     thumb_dir: Path = THUMBS_DIR,
     org_dir: Path = ORIGINALS_DIR,
-    naming_config: Optional[Dict[str, Any]] = None,
-    custom_replacements: Optional[Dict[str, str]] = None,
-) -> Tuple[str, bool]:
+    naming_config: dict[str, Any] | None = None,
+    custom_replacements: dict[str, str] | None = None,
+) -> tuple[str, bool]:
     """
     Sucht ein Cover für ein Album und gibt (relativer_html_pfad, gefunden) zurück.
 
@@ -44,7 +45,7 @@ def find_cover_file(
     return f"thumb/{year}/{default_stem}.webp", False
 
 
-def find_album_cover(album: Dict[str, Any], config: Dict[str, Any]) -> Tuple[str, bool]:
+def find_album_cover(album: dict[str, Any], config: dict[str, Any]) -> tuple[str, bool]:
     """find_cover_file() für ein normalisiertes Album mit den Namensregeln aus config.json."""
     return find_cover_file(
         display_artist=album["display_artist"],
@@ -56,12 +57,12 @@ def find_album_cover(album: Dict[str, Any], config: Dict[str, Any]) -> Tuple[str
     )
 
 
-def find_missing_covers(albums: Iterable[Dict[str, Any]], config: Dict[str, Any], album_log: AlbumLogStore) -> List[Dict[str, Any]]:
+def find_missing_covers(albums: Iterable[dict[str, Any]], config: dict[str, Any], album_log: AlbumLogStore) -> list[dict[str, Any]]:
     """
     Alle Alben ohne Cover-Thumbnail, jedes nur einmal (gleicher Log-Schlüssel = gleiches Album).
     Der Bandcamp-Albumlink aus dem Log wird mitgegeben, damit der Download ihn nutzen kann.
     """
-    missing: Dict[str, Dict[str, Any]] = {}
+    missing: dict[str, dict[str, Any]] = {}
     for album in albums:
         key = album["log_key"].lower().strip()
         if key in missing:

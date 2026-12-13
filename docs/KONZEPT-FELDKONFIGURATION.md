@@ -1,8 +1,8 @@
 # Konzept: Feld-Konfiguration für die Album-Details
 
 > Status: **Feld-Konfiguration umgesetzt in #48** (`export_fields.json`, `musiccrawler/export/fields/`). Zusätzlich
-> zu den Regeln unten gibt es `pick: "merge"` (Links). Der Analysebericht ist noch nicht gebaut. Gehört zu [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md) und
-> [KONZEPT-SQLITE-BEISPIEL.md](KONZEPT-SQLITE-BEISPIEL.md).
+> zu den Regeln unten gibt es `pick: "merge"` (Links). Der Analysebericht ist noch nicht gebaut. Gehört zu [KONZEPT-SQLITE.md](archiv/KONZEPT-SQLITE.md) und
+> [KONZEPT-SQLITE-BEISPIEL.md](archiv/KONZEPT-SQLITE-BEISPIEL.md).
 
 ## Ziel
 

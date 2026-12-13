@@ -3,7 +3,7 @@ Album-Details bauen: für jedes Attribut aus export_fields.json die Quelle(n) ho
 oder zusammenführen, dann die Regeln anwenden. Ausgeschaltete Attribute und leere Ergebnisse sind None.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from .config import FieldSpec
 from .rules import apply_rules
@@ -18,8 +18,8 @@ def _size(value: Any) -> int:
     return 0 if value is None else 1
 
 
-def _merge(values: List[Any]) -> Optional[List[Any]]:
-    merged: List[Any] = []
+def _merge(values: list[Any]) -> list[Any] | None:
+    merged: list[Any] = []
     seen = set()
     for value in values:
         for item in value if isinstance(value, list) else [value]:
@@ -51,7 +51,7 @@ def resolve(spec: FieldSpec, ctx: Context) -> Any:
     return None if _empty(value) else value
 
 
-def build_details(specs: List[FieldSpec], album: Dict[str, Any], entry: Dict[str, Any], texts: Dict[str, Any]) -> Dict[str, Any]:
+def build_details(specs: list[FieldSpec], album: dict[str, Any], entry: dict[str, Any], texts: dict[str, Any]) -> dict[str, Any]:
     """{"type": "Album", "tracks": [...], "labels": None, …} in der Reihenfolge von export_fields.json."""
     ctx = Context(album=album, entry=entry or {}, texts=texts or {})
     return {spec.name: resolve(spec, ctx) for spec in specs}

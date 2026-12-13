@@ -7,7 +7,6 @@ antwortet die API mit 404.
 
 import urllib.error
 import urllib.parse
-from typing import Dict, Optional
 
 from .http import RetryPolicy, fetch_json
 
@@ -20,7 +19,7 @@ RETRY = RetryPolicy(
 )
 
 
-def fetch_lyrics(artist: str, track: str, album: str = "", duration: Optional[int] = None) -> Optional[Dict]:
+def fetch_lyrics(artist: str, track: str, album: str = "", duration: int | None = None) -> dict | None:
     """
     Lyrics eines Tracks: {plain, synced, instrumental, source, url} oder None.
 

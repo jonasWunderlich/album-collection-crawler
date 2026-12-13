@@ -1,13 +1,11 @@
 import os
+import shutil
 
 import pytest
 from PIL import Image
 
-import shutil
-
 import musiccrawler.covers.hd as hd
 from musiccrawler.covers.hd import CoverHdSettings, avif_supported, build_cover_hd, find_sources, target_for
-
 
 
 def _settings(tmp_path):

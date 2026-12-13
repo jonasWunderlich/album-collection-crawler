@@ -5,7 +5,8 @@ Der Index wird regelmäßig geschrieben, ein Abbruch kostet also nichts.
 """
 
 import logging
-from typing import Any, Dict, Iterable, List, Optional
+from collections.abc import Iterable
+from typing import Any
 
 from ..core.album_log import AlbumLogStore
 from ..core.run_control import Phase
@@ -19,17 +20,17 @@ SAVE_INDEX_EVERY = 25  # nach so vielen geschriebenen Entitäten wird die index.
 
 
 def entity_refs(
-    albums: Iterable[Dict[str, Any]],
+    albums: Iterable[dict[str, Any]],
     log_store: AlbumLogStore,
     types: Iterable[str],
-    names: Optional[Iterable[str]] = None,
-) -> List[EntityRef]:
+    names: Iterable[str] | None = None,
+) -> list[EntityRef]:
     """Künstler und Labels der Alben in deren Reihenfolge, mit den IDs aus den Album-Logs."""
     pairs = ((album, log_store.year(album["releaseYear"]).get(album["log_key"], {})) for album in albums)
     return collect_entities(pairs, types, names)
 
 
-def crawl_entities(refs: List[EntityRef], enricher: EntityEnricher) -> Phase:
+def crawl_entities(refs: list[EntityRef], enricher: EntityEnricher) -> Phase:
     """Reichert die Entitäten der Reihe nach an. Gibt die Phase zurück (abgebrochen?)."""
     written = {"count": 0}
 

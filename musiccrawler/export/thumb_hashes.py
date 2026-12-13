@@ -14,7 +14,7 @@ import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from ..core.run_control import Phase
 from ..covers.paths import IMAGE_EXTENSIONS, ORIGINALS_DIR, THUMBS_DIR
@@ -35,7 +35,7 @@ class ThumbHashSettings:
     workers: int = 0  # Prozesse für die Berechnung, 0 = alle CPU-Kerne
 
     @classmethod
-    def from_config(cls, cfg: Optional[Dict[str, Any]]) -> "ThumbHashSettings":
+    def from_config(cls, cfg: dict[str, Any] | None) -> "ThumbHashSettings":
         cfg = cfg or {}
         return cls(**{k: cfg[k] for k in cls.__dataclass_fields__ if k in cfg})
 
@@ -45,7 +45,7 @@ class ThumbHashCache:
 
     def __init__(self, path: Path):
         self.path = path
-        self.entries: Dict[str, Dict[str, Any]] = {}
+        self.entries: dict[str, dict[str, Any]] = {}
         self.changed = False
         if path.exists():
             try:
@@ -54,7 +54,7 @@ class ThumbHashCache:
             except Exception as exc:
                 log.warning("ThumbHash-Cache %s nicht lesbar, wird neu aufgebaut: %s", path, exc)
 
-    def get(self, key: str, file: Path) -> Optional[str]:
+    def get(self, key: str, file: Path) -> str | None:
         entry = self.entries.get(key)
         if not entry:
             return None
@@ -84,7 +84,7 @@ def _cover_key(url_cover: str) -> str:
     return f"{parts[-2]}/{Path(parts[-1]).stem}"
 
 
-def find_cover_file(key: str, settings: ThumbHashSettings) -> Optional[Path]:
+def find_cover_file(key: str, settings: ThumbHashSettings) -> Path | None:
     """Lokale Cover-Datei zum Schlüssel: Thumbnail (webp) vor Original."""
     year, stem = key.split("/", 1)
     for folder in (Path(settings.thumbs_dir), Path(settings.originals_dir)):
@@ -95,7 +95,7 @@ def find_cover_file(key: str, settings: ThumbHashSettings) -> Optional[Path]:
     return None
 
 
-def _compute(path: str) -> Tuple[str, str]:
+def _compute(path: str) -> tuple[str, str]:
     """Im Worker-Prozess: (thumbHash, "") oder ("", Fehlermeldung)."""
     try:
         return image_thumb_hash(Path(path)), ""
@@ -107,7 +107,7 @@ def _worker_count(settings: ThumbHashSettings) -> int:
     return max(1, int(settings.workers or 0) or os.cpu_count() or 1)
 
 
-def add_thumb_hashes(albums: List[Dict[str, Any]], settings: ThumbHashSettings) -> Dict[str, int]:
+def add_thumb_hashes(albums: list[dict[str, Any]], settings: ThumbHashSettings) -> dict[str, int]:
     """
     Setzt thumbHash (Base64) bei allen Alben mit lokalem Cover. Gibt Zähler für die Ausgabe zurück.
 
@@ -117,7 +117,7 @@ def add_thumb_hashes(albums: List[Dict[str, Any]], settings: ThumbHashSettings) 
     """
     counts = {"albums": 0, "computed": 0, "cached": 0, "missing": 0, "failed": 0, "skipped": 0}
     cache = ThumbHashCache(Path(settings.cache_file))
-    todo: Dict[str, Tuple[Path, List[Dict[str, Any]]]] = {}  # gleiches Cover bei mehreren Alben nur einmal rechnen
+    todo: dict[str, tuple[Path, list[dict[str, Any]]]] = {}  # gleiches Cover bei mehreren Alben nur einmal rechnen
     for item in albums:
         key = _cover_key(str(item.get("urlCover") or ""))
         file = find_cover_file(key, settings) if key else None

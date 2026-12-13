@@ -1,11 +1,8 @@
 import json
 
-from musiccrawler.core import album_texts
 from musiccrawler.core.entities import EntityStore
-from musiccrawler.core.library import normalize_album
-from musiccrawler.export.album_texts import export_album_texts
 from musiccrawler.export.entities import export_entities
-from musiccrawler.export.library import enrich_library, visible_albums, years_and_decades
+from musiccrawler.export.library import enrich_library, visible_albums
 
 LIBRARY = [
     {"albumArtist": ["Germs"], "publisher": ["Slash"], "title": "(GI)", "releaseYear": "1979", "video": "https://youtu.be/x"},
@@ -22,7 +19,6 @@ def test_library_export_keeps_old_fields():
     assert albums[0]["urlCover"] == "cover/1979/germs--gi.webp"
     assert albums[0]["urlWikipedia"] == "https://en.wikipedia.org/wiki/GI" and "urlAlbum" not in albums[0]
     assert albums[0]["urlVideo"] == "https://youtu.be/x" and albums[0]["firstReleaseDate"] == "1979-10"
-    assert years_and_decades(albums) == {"releaseYears": [1979], "decades": [1970]}
     assert (albums[0]["releaseDate"], albums[0]["releaseDateSource"]) == ("1979-10", "musicbrainz")
 
 
@@ -44,17 +40,6 @@ def test_release_date_prefers_precise_matching_year():
     assert release_date(album, {**older, **discogs("1979-02-02")}) == {"releaseDate": "1978-12-01", "releaseDateSource": "musicbrainz"}
     assert release_date(album, older) == {"releaseDate": "1978-12-01", "releaseDateSource": "musicbrainz"}
     assert release_date({"releaseYear": "1979", "firstReleaseDate": "1979-10"}, discogs("1979-10-23"))["releaseDate"] == "1979-10-23"
-
-
-def test_album_texts_are_copied_and_linked(tmp_path):
-    source = tmp_path / "album_texts"
-    album_texts.save_texts(normalize_album(LIBRARY[0]), {"wikipedia": []}, source)
-    albums = visible_albums([dict(a) for a in LIBRARY])
-
-    assert export_album_texts(albums, tmp_path / "out" / "album-texts", "album-texts", source) == {"albums": 1, "copied": 1}
-    assert albums[0]["urlTexts"] == "album-texts/1979/g/germs--gi.json"
-    assert (tmp_path / "out" / "album-texts" / "1979" / "g" / "germs--gi.json").exists()
-    assert export_album_texts(albums, tmp_path / "out" / "album-texts", "album-texts", source)["copied"] == 0  # unverändert
 
 
 def test_entities_export_only_visible_without_status(tmp_path):

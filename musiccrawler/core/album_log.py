@@ -9,7 +9,7 @@ gefunden haben (links, discogs, musicbrainz, wikipedia, album_art, ...).
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, Set
+from typing import Any
 
 log = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ def get_log_path(year: str, log_dir: Path = DEFAULT_LOG_DIR) -> Path:
     return log_dir / f"{clean_year}.json"
 
 
-def load_data_log(year: str, log_dir: Path = DEFAULT_LOG_DIR) -> Dict[str, Any]:
+def load_data_log(year: str, log_dir: Path = DEFAULT_LOG_DIR) -> dict[str, Any]:
     """Lädt die Log-Daten eines Jahres (leeres Dict, falls nicht vorhanden oder defekt)."""
     log_file = get_log_path(year, log_dir)
     if not log_file.exists():
@@ -36,7 +36,7 @@ def load_data_log(year: str, log_dir: Path = DEFAULT_LOG_DIR) -> Dict[str, Any]:
         return {}
 
 
-def save_data_log(year: str, data: Dict[str, Any], log_dir: Path = DEFAULT_LOG_DIR) -> None:
+def save_data_log(year: str, data: dict[str, Any], log_dir: Path = DEFAULT_LOG_DIR) -> None:
     """Speichert die Log-Daten eines Jahres."""
     log_dir.mkdir(parents=True, exist_ok=True)
     log_file = get_log_path(year, log_dir)
@@ -59,16 +59,16 @@ class AlbumLogStore:
 
     def __init__(self, log_dir: Path = DEFAULT_LOG_DIR):
         self.log_dir = log_dir
-        self._years: Dict[str, Dict[str, Any]] = {}
-        self._dirty: Set[str] = set()
+        self._years: dict[str, dict[str, Any]] = {}
+        self._dirty: set[str] = set()
 
-    def year(self, year: str) -> Dict[str, Any]:
+    def year(self, year: str) -> dict[str, Any]:
         """Alle Einträge eines Jahres (wird beim ersten Zugriff geladen)."""
         if year not in self._years:
             self._years[year] = load_data_log(year, self.log_dir)
         return self._years[year]
 
-    def entry(self, year: str, key: str) -> Dict[str, Any]:
+    def entry(self, year: str, key: str) -> dict[str, Any]:
         """Der Eintrag eines Albums; wird bei Bedarf leer angelegt."""
         return self.year(year).setdefault(key, {})
 

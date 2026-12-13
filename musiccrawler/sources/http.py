@@ -16,12 +16,12 @@ Die Quellen-Module rufen nur noch fetch() / fetch_json() auf.
 import json
 import logging
 import os
-import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Optional, Union
+from typing import Any
 
 from ..core import cancel
 from . import breaker, rate_limit
@@ -53,7 +53,7 @@ class RetryPolicy:
     attempts: int = 1
     retry_status: Callable[[int], bool] = field(default=lambda status: False)
     status_wait: Callable[[int, int], float] = field(default=lambda status, attempt: 0.0)
-    error_wait: Union[float, Callable[[int], float]] = 2.0
+    error_wait: float | Callable[[int], float] = 2.0
 
     def wait_after_error(self, attempt: int) -> float:
         return float(self.error_wait(attempt) if callable(self.error_wait) else self.error_wait)
@@ -74,9 +74,9 @@ class HttpResponse:
 def fetch(
     url: str,
     *,
-    data: Optional[bytes] = None,
-    headers: Optional[Dict[str, str]] = None,
-    method: Optional[str] = None,
+    data: bytes | None = None,
+    headers: dict[str, str] | None = None,
+    method: str | None = None,
     timeout: float = 12,
     retry: RetryPolicy = NO_RETRY,
 ) -> HttpResponse:
@@ -130,7 +130,7 @@ def _wait(seconds: float) -> None:
     cancel.sleep(seconds)
 
 
-def _request(url: str, data: Optional[bytes], headers: Dict[str, str], method: Optional[str], timeout: float) -> HttpResponse:
+def _request(url: str, data: bytes | None, headers: dict[str, str], method: str | None, timeout: float) -> HttpResponse:
     """Eine Anfrage, mit den Limits aus rate_limit.py."""
     with rate_limit.slot(url):
         breaker.check(url)  # während des Wartens auf den Slot kann ein anderer Worker den Host gesperrt haben
@@ -150,7 +150,7 @@ def fetch_json(url: str, **kwargs) -> Any:
     return fetch(url, **kwargs).json()
 
 
-def fetch_bytes_or_none(url: str, *, timeout: float = 15) -> Optional[bytes]:
+def fetch_bytes_or_none(url: str, *, timeout: float = 15) -> bytes | None:
     """Lädt eine Datei (z. B. ein Bild). Gibt bei jedem Fehler None zurück."""
     try:
         return fetch(url, timeout=timeout).body

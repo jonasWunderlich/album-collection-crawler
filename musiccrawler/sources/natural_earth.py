@@ -12,7 +12,7 @@ import logging
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from .http import RetryPolicy, fetch
 
@@ -25,10 +25,10 @@ CACHE_DAYS = 365  # Grenzen ändern sich selten
 RETRY = RetryPolicy(attempts=3, retry_status=lambda status: status in (500, 502, 503, 504), status_wait=lambda status, attempt: 10 * (attempt + 1), error_wait=10)
 
 _lock = threading.Lock()
-_countries: Dict[str, Dict[str, Dict[str, Any]]] = {}  # cache_dir -> ISO -> Eintrag
+_countries: dict[str, dict[str, dict[str, Any]]] = {}  # cache_dir -> ISO -> Eintrag
 
 
-def _iso(props: Dict[str, Any]) -> str:
+def _iso(props: dict[str, Any]) -> str:
     """ISO_A2_EH statt ISO_A2: Frankreich und Norwegen haben dort "-99"."""
     for key in ("ISO_A2_EH", "ISO_A2"):
         value = props.get(key) or ""
@@ -37,7 +37,7 @@ def _iso(props: Dict[str, Any]) -> str:
     return ""
 
 
-def _load_file(cache_dir: Path) -> Dict[str, Any]:
+def _load_file(cache_dir: Path) -> dict[str, Any]:
     path = cache_dir / CACHE_FILE
     if path.exists() and time.time() - path.stat().st_mtime < CACHE_DAYS * 86400:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -49,9 +49,9 @@ def _load_file(cache_dir: Path) -> Dict[str, Any]:
     return data
 
 
-def _index(data: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+def _index(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """ISO -> Eintrag. Gibt es mehrere Teile mit demselben Code (Australien und seine Außengebiete), zählt das Hauptgebiet."""
-    result: Dict[str, Dict[str, Any]] = {}
+    result: dict[str, dict[str, Any]] = {}
     for feature in data.get("features", []):
         props = feature.get("properties") or {}
         iso = _iso(props)
@@ -64,7 +64,7 @@ def _index(data: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     return result
 
 
-def countries(cache_dir: Path) -> Dict[str, Dict[str, Any]]:
+def countries(cache_dir: Path) -> dict[str, dict[str, Any]]:
     """Alle Länder, ISO -> {"name", "wikidata", "geometry"}; lädt die Datei höchstens einmal, auch mit mehreren Workern."""
     key = str(cache_dir)
     with _lock:
@@ -73,5 +73,5 @@ def countries(cache_dir: Path) -> Dict[str, Dict[str, Any]]:
         return _countries[key]
 
 
-def country(iso: str, cache_dir: Path) -> Optional[Dict[str, Any]]:
+def country(iso: str, cache_dir: Path) -> dict[str, Any] | None:
     return countries(cache_dir).get((iso or "").upper()) if iso else None

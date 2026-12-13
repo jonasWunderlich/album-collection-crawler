@@ -13,8 +13,9 @@ neuesten Album vorkommt, kommt zuerst dran.
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from ..sources.discogs import strip_number_suffix
 from ..sources.musicbrainz import credited_artists
@@ -29,10 +30,10 @@ class EntityRef:
 
     type: str  # Album-Attribut: "albumArtist" oder "publisher"
     name: str  # exakt wie in library.json
-    albums: List[str] = field(default_factory=list)  # log_keys, neueste zuerst
-    discogs_ids: List[int] = field(default_factory=list)
-    musicbrainz_ids: List[str] = field(default_factory=list)
-    release_groups: List[str] = field(default_factory=list)  # MusicBrainz-Release-Groups der Alben
+    albums: list[str] = field(default_factory=list)  # log_keys, neueste zuerst
+    discogs_ids: list[int] = field(default_factory=list)
+    musicbrainz_ids: list[str] = field(default_factory=list)
+    release_groups: list[str] = field(default_factory=list)  # MusicBrainz-Release-Groups der Alben
 
     @property
     def kind(self) -> str:
@@ -58,12 +59,12 @@ def _add(items: list, value: Any) -> None:
         items.append(value)
 
 
-def _match(names: List[str], candidates: List[Tuple[str, Any]]) -> Dict[str, List[Any]]:
+def _match(names: list[str], candidates: list[tuple[str, Any]]) -> dict[str, list[Any]]:
     """
     Ordnet Kandidaten (Name, ID) den Namen zu: über gleichen Namen oder,
     wenn es nur einen Namen und einen Kandidaten gibt, direkt.
     """
-    result: Dict[str, List[Any]] = {name: [] for name in names}
+    result: dict[str, list[Any]] = {name: [] for name in names}
     candidates = [c for c in candidates if not _ignored(c[0])]
     if len(names) == 1 and len(candidates) == 1:
         result[names[0]].append(candidates[0][1])
@@ -76,15 +77,15 @@ def _match(names: List[str], candidates: List[Tuple[str, Any]]) -> Dict[str, Lis
     return result
 
 
-def _artist_names(album: Dict[str, Any]) -> List[str]:
+def _artist_names(album: dict[str, Any]) -> list[str]:
     return album["albumArtist"] or ([album["artist"]] if album["artist"] else [])
 
 
 def collect_entities(
-    albums: Iterable[Tuple[Dict[str, Any], Dict[str, Any]]],
+    albums: Iterable[tuple[dict[str, Any], dict[str, Any]]],
     types: Iterable[str] = ("albumArtist", "publisher"),
-    names: Optional[Iterable[str]] = None,
-) -> List[EntityRef]:
+    names: Iterable[str] | None = None,
+) -> list[EntityRef]:
     """
     Alle Entitäten der Alben, jede nur einmal.
 
@@ -94,9 +95,9 @@ def collect_entities(
     """
     wanted_types = set(types)
     wanted_names = set(names) if names else None
-    refs: Dict[Tuple[str, str], EntityRef] = {}
+    refs: dict[tuple[str, str], EntityRef] = {}
 
-    def ref(entity_type: str, name: str) -> Optional[EntityRef]:
+    def ref(entity_type: str, name: str) -> EntityRef | None:
         if entity_type not in wanted_types or _ignored(name):
             return None
         if wanted_names is not None and name not in wanted_names:

@@ -37,21 +37,21 @@ Labels ohne gesammelte Daten stehen trotzdem drin (Name, Jahre, Bewertung, Genre
 """
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..core.entities import EntityStore
 from ..core.genre_pool import GenrePool
-from .topic_places import CityPoints, collection_cities, home_city
 from .album_artists import _as_id, _discogs_name, _links, _match_key, _split, _unique, _website, community_ratings, genres_styles_tags
+from .topic_places import CityPoints, collection_cities, home_city
 
 ENTITY_TYPE = "publisher"
 
 
-def _publishers(item: Dict[str, Any]) -> List[str]:
+def _publishers(item: dict[str, Any]) -> list[str]:
     return _split(item.get("publisher"))
 
 
-def discogs_label_id(name: str, data: Dict[str, Any], entries: List[Dict[str, Any]]) -> Optional[int]:
+def discogs_label_id(name: str, data: dict[str, Any], entries: list[dict[str, Any]]) -> int | None:
     """Discogs-ID des Labels: entity.json (ids.discogs), Discogs-Links (/label/<id>), sonst die Labels in den Discogs-Daten der Alben."""
     for value in (data.get("ids") or {}).get("discogs") or []:
         if _as_id(value):
@@ -77,7 +77,7 @@ def _label_code(value: Any) -> str:
     return f"LC {int(value):05d}" if str(value).isdigit() else str(value)
 
 
-def _my_rating(albums: List[Dict[str, Any]]) -> List[int]:
+def _my_rating(albums: list[dict[str, Any]]) -> list[int]:
     ratings = []
     for item in albums:
         try:
@@ -89,13 +89,13 @@ def _my_rating(albums: List[Dict[str, Any]]) -> List[int]:
 
 def build_publisher(
     name: str,
-    data: Dict[str, Any],
-    albums: List[Dict[str, Any]],
+    data: dict[str, Any],
+    albums: list[dict[str, Any]],
     image_base: str = "",
-    entries: Optional[List[Dict[str, Any]]] = None,
-    cities: Optional[CityPoints] = None,
-    pool: Optional[GenrePool] = None,
-) -> Dict[str, Any]:
+    entries: list[dict[str, Any]] | None = None,
+    cities: CityPoints | None = None,
+    pool: GenrePool | None = None,
+) -> dict[str, Any]:
     """Ein Eintrag der publisher.json aus entity.json (darf leer sein), den Alben des Labels und deren Log-Einträgen."""
     entries = entries or []
     mb = data.get("musicbrainz") or {}
@@ -146,15 +146,15 @@ def build_publisher(
 
 
 def build_publishers(
-    albums: List[Dict[str, Any]],
-    store: Optional[EntityStore] = None,
+    albums: list[dict[str, Any]],
+    store: EntityStore | None = None,
     image_prefix: str = "",
-    crawl_lookup: Optional[Dict[str, Dict[str, Any]]] = None,
-) -> List[Dict[str, Any]]:
+    crawl_lookup: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Alle Labels der Alben, alphabetisch. Parameter wie export/album_artists.build_album_artists."""
     crawl_lookup = crawl_lookup or {}
     store = store or EntityStore()
-    by_label: Dict[str, List[Dict[str, Any]]] = {}
+    by_label: dict[str, list[dict[str, Any]]] = {}
     for item in albums:
         for name in _publishers(item):
             by_label.setdefault(name, []).append(item)

@@ -1,19 +1,20 @@
 """Kleine Geo-Helfer für Karten: Entfernungen, Kartenausschnitte und vereinfachte Umrisse."""
 
 import math
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from collections.abc import Iterable
+from typing import Any
 
-Point = Tuple[Optional[float], Optional[float]]
+Point = tuple[float | None, float | None]
 
 
-def distance_km(a: Tuple[float, float], b: Tuple[float, float]) -> float:
+def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
     """Entfernung zweier Punkte (Breite, Länge) in km."""
     lat1, lon1, lat2, lon2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
     return 6371 * 2 * math.asin(math.sqrt(h))
 
 
-def bounds(points: Iterable[Point], pad: float = 0.0) -> Optional[List[List[float]]]:
+def bounds(points: Iterable[Point], pad: float = 0.0) -> list[list[float]] | None:
     """Kartenausschnitt [[süd, west], [nord, ost]] um alle Punkte mit Koordinaten (Leaflet: fitBounds)."""
     points = [(lat, lon) for lat, lon in points if lat is not None and lon is not None]
     if not points:
@@ -26,10 +27,10 @@ def bounds(points: Iterable[Point], pad: float = 0.0) -> Optional[List[List[floa
 #
 # GeoJSON speichert Punkte als [länge, breite]; bounds() und die Kartenausschnitte als [breite, länge].
 
-Ring = List[List[float]]
+Ring = list[list[float]]
 
 
-def polygons(geometry: Optional[Dict[str, Any]]) -> List[List[Ring]]:
+def polygons(geometry: dict[str, Any] | None) -> list[list[Ring]]:
     """Alle Polygone eines Polygon/MultiPolygon, jedes als Liste von Ringen (erster = Außenrand)."""
     if not geometry:
         return []
@@ -45,17 +46,17 @@ def ring_area(ring: Ring) -> float:
     return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(ring, ring[1:]))) / 2
 
 
-def _box(ring: Ring) -> List[float]:
+def _box(ring: Ring) -> list[float]:
     """[süd, west, nord, ost]"""
     lons, lats = [p[0] for p in ring], [p[1] for p in ring]
     return [min(lats), min(lons), max(lats), max(lons)]
 
 
-def _near(a: List[float], b: List[float], margin: float) -> bool:
+def _near(a: list[float], b: list[float], margin: float) -> bool:
     return a[0] <= b[2] + margin and a[2] >= b[0] - margin and a[1] <= b[3] + margin and a[3] >= b[1] - margin
 
 
-def main_bounds(geometry: Optional[Dict[str, Any]], margin: float = 3.0) -> Optional[List[List[float]]]:
+def main_bounds(geometry: dict[str, Any] | None, margin: float = 3.0) -> list[list[float]] | None:
     """
     Kartenausschnitt [[süd, west], [nord, ost]] um das Kerngebiet: das größte Polygon und alles, was
     höchstens `margin` Grad davon entfernt liegt (Inseln, Exklaven). Weit entfernte Teile wie Französisch-Guayana,
@@ -100,7 +101,7 @@ def _douglas_peucker(points: Ring, tolerance: float) -> Ring:
     return [p for p, k in zip(points, keep) if k]
 
 
-def simplify(geometry: Optional[Dict[str, Any]], detail: int = 300, digits: int = 3) -> Optional[Dict[str, Any]]:
+def simplify(geometry: dict[str, Any] | None, detail: int = 300, digits: int = 3) -> dict[str, Any] | None:
     """
     Vereinfachter Umriss als GeoJSON-MultiPolygon, klein genug für die JSON-Dateien der App.
 
@@ -129,7 +130,7 @@ def simplify(geometry: Optional[Dict[str, Any]], detail: int = 300, digits: int 
     return {"type": "MultiPolygon", "coordinates": result}
 
 
-def square_bounds(lat: float, lon: float, area_km2: float) -> List[List[float]]:
+def square_bounds(lat: float, lon: float, area_km2: float) -> list[list[float]]:
     """Quadratischer Ausschnitt mit der Fläche eines Orts um seinen Mittelpunkt (wenn kein Umriss bekannt ist)."""
     half_km = math.sqrt(max(area_km2, 1.0)) / 2
     dlat = half_km / 111.32
@@ -137,7 +138,7 @@ def square_bounds(lat: float, lon: float, area_km2: float) -> List[List[float]]:
     return [[round(lat - dlat, 4), round(lon - dlon, 4)], [round(lat + dlat, 4), round(lon + dlon, 4)]]
 
 
-def union(*boxes: Optional[List[List[float]]]) -> Optional[List[List[float]]]:
+def union(*boxes: list[list[float]] | None) -> list[list[float]] | None:
     """Ausschnitt, der alle angegebenen Ausschnitte enthält."""
     boxes = [b for b in boxes if b]
     return bounds([p for b in boxes for p in ((b[0][0], b[0][1]), (b[1][0], b[1][1]))]) if boxes else None

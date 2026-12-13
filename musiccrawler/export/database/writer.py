@@ -6,9 +6,9 @@ os.replace auf das Ziel. Schlägt etwas fehl, bleibt die alte Datei unverändert
 import logging
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from . import checks
 from .rows import SQL_TYPES, Column, infer_columns, to_rows
@@ -21,7 +21,7 @@ class DatabaseError(RuntimeError):
     pass
 
 
-def _unique(table: Table, entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _unique(table: Table, entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Doppelte Schlüssel: der erste Eintrag gewinnt (mit Warnung), Einträge ohne Schlüssel fallen weg."""
     seen = set()
     result = []
@@ -38,7 +38,7 @@ def _unique(table: Table, entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]
     return result
 
 
-def _create(conn: sqlite3.Connection, table: Table, columns: List[Column]) -> None:
+def _create(conn: sqlite3.Connection, table: Table, columns: list[Column]) -> None:
     cols = ", ".join(f"{quote(c.name)} {SQL_TYPES[c.kind]}" for c in columns)
     key = ", ".join(quote(k) for k in table.key)
     conn.execute(f"CREATE TABLE {quote(table.name)} ({cols}, PRIMARY KEY ({key}))")
@@ -46,8 +46,8 @@ def _create(conn: sqlite3.Connection, table: Table, columns: List[Column]) -> No
         conn.execute(f"CREATE INDEX {quote(table.name + '_' + column)} ON {quote(table.name)} ({quote(column)})")
 
 
-def build(path: Path, data: Dict[str, List[Dict[str, Any]]], extra_columns: Optional[Dict[str, Dict[str, str]]] = None,
-          meta: Optional[Dict[str, Any]] = None, expected_counts: Optional[Dict[str, int]] = None) -> Dict[str, int]:
+def build(path: Path, data: dict[str, list[dict[str, Any]]], extra_columns: dict[str, dict[str, str]] | None = None,
+          meta: dict[str, Any] | None = None, expected_counts: dict[str, int] | None = None) -> dict[str, int]:
     """
     data:           Tabellenname -> Einträge (Tabellen siehe schema.TABLES; fehlende Tabellen bleiben leer)
     extra_columns:  Tabelle -> {Spalte: Typ}: gibt es immer mit diesem Typ (z. B. Album-Details, auch ausgeschaltete)
@@ -64,7 +64,7 @@ def build(path: Path, data: Dict[str, List[Dict[str, Any]]], extra_columns: Opti
     if tmp.exists():
         tmp.unlink()
 
-    counts: Dict[str, int] = {}
+    counts: dict[str, int] = {}
     conn = sqlite3.connect(tmp)
     try:
         conn.execute("PRAGMA journal_mode = OFF")
@@ -85,7 +85,7 @@ def build(path: Path, data: Dict[str, List[Dict[str, Any]]], extra_columns: Opti
                 counts[table.name] = len(entries)
             values = {
                 "schemaVersion": SCHEMA_VERSION,
-                "exportedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "exportedAt": datetime.now(UTC).isoformat(timespec="seconds"),
                 **{f"{name}Count": count for name, count in counts.items()},
                 **(meta or {}),
             }

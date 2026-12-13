@@ -61,7 +61,7 @@ Legende für die Spalte „Genutzt“:
 
 | Schritt | Inhalt | Genutzt |
 |---------|--------|---------|
-| `wikipedia` | vollständige Artikel en + de (Titel, URL, Text, Lizenz) | ✅ als Datei in `export/album-texts`, `urlTexts`; 🟡 `popularity`; 🆕 in die DB |
+| `wikipedia` | vollständige Artikel en + de (Titel, URL, Text, Lizenz) | 🟡 `popularity`; 🆕 in die DB |
 | `bandcamp` | Beschreibung, Credits, Tags, Veröffentlichungsdatum, Tracks mit Dauer und Lyrics, Bandcamp-ID (`album_id` bzw. `track_id`) | ✅ Datei; 🆕 `bandcamp.about`, `bandcamp.albumId`/`trackId` (Embedded Player), `bandcampCredits`, Tracks als Ersatz; ⏸ `bandcampTags` |
 | `bandcampId` | holt nur die Bandcamp-ID für Alben nach, deren Bandcamp-Details schon vorher gespeichert waren (Seite wird nur bei fehlender ID geladen, übrige Texte bleiben unverändert) | ✅ füllt `bandcamp.albumId`/`trackId` |
 | `reviews` | Quelle, URL, Titel, Autor, Datum, Wertung, Text | ✅ Datei; 🟡 `popularity`; 🆕 in die DB |
@@ -114,5 +114,5 @@ Legende für die Spalte „Genutzt“:
 
 | Was | Genutzt |
 |-----|---------|
-| Kennzahlen, Listen, Highlights aus der Sammlung | ✅ year.json, decade.json, releaseYears.json |
-| KI-Texte (Claude, Cache `export/period-texts`) | ✅ `text` in year.json/decade.json |
+| Kennzahlen, Listen, Highlights aus der Sammlung | nur als Grundlage der KI-Texte; die App rechnet die Zusammenfassungen selbst |
+| KI-Texte (Claude, Cache `export/period-texts`) | ✅ Tabelle `periodText` |

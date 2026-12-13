@@ -17,7 +17,7 @@ import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from ..core.run_control import Phase
 from .paths import IMAGE_EXTENSIONS, ORIGINALS_DIR
@@ -38,12 +38,12 @@ class CoverHdSettings:
     workers: int = 0  # Prozesse, 0 = alle CPU-Kerne
 
     @classmethod
-    def from_config(cls, cfg: Optional[Dict[str, Any]]) -> "CoverHdSettings":
+    def from_config(cls, cfg: dict[str, Any] | None) -> "CoverHdSettings":
         cfg = cfg or {}
         return cls(**{k: cfg[k] for k in cls.__dataclass_fields__ if k in cfg})
 
 
-def avif_problem() -> Optional[str]:
+def avif_problem() -> str | None:
     """None, wenn Pillow wirklich AVIF schreiben kann (Probebild), sonst der Grund."""
     try:
         import io
@@ -60,7 +60,7 @@ def avif_supported() -> bool:
     return avif_problem() is None
 
 
-def avifenc_path() -> Optional[str]:
+def avifenc_path() -> str | None:
     """Kommandozeilen-Encoder aus libavif (macOS: brew install libavif), Ausweichweg ohne Pillow-AVIF."""
     return shutil.which("avifenc")
 
@@ -88,7 +88,7 @@ def target_for(source: Path, settings: CoverHdSettings) -> Path:
     return Path(settings.out_dir) / relative.parent / (source.stem + HD_EXTENSION)
 
 
-def find_sources(settings: CoverHdSettings) -> List[Path]:
+def find_sources(settings: CoverHdSettings) -> list[Path]:
     """Alle Bilder <jahr>/<stem>.<ext> im Quellordner (keine .DS_Store, .zip usw.)."""
     root = Path(settings.source_dir)
     if not root.is_dir():
@@ -193,7 +193,7 @@ def _convert_avifenc(source: Path, target: Path, quality: int, speed: int) -> No
         shutil.move(str(out), str(target))
 
 
-def _convert_job(job: Tuple[str, str, int, int, str]) -> Tuple[int, str]:
+def _convert_job(job: tuple[str, str, int, int, str]) -> tuple[int, str]:
     """Im Worker-Prozess: (Bytes, "") oder (0, Fehlermeldung)."""
     source, target, quality, speed, encoder = job
     try:
@@ -204,9 +204,9 @@ def _convert_job(job: Tuple[str, str, int, int, str]) -> Tuple[int, str]:
         return 0, str(exc) or type(exc).__name__
 
 
-def build_cover_hd(settings: CoverHdSettings, force: bool = False) -> Dict[str, int]:
+def build_cover_hd(settings: CoverHdSettings, force: bool = False) -> dict[str, int]:
     """Wandelt alle neuen/geänderten Cover um. Gibt Zähler zurück."""
-    failed: List[str] = []
+    failed: list[str] = []
     counts = {"sources": 0, "converted": 0, "existing": 0, "failed": 0, "skipped": 0, "bytes_in": 0, "bytes_out": 0}
     sources = find_sources(settings)
     counts["sources"] = len(sources)
@@ -224,7 +224,7 @@ def build_cover_hd(settings: CoverHdSettings, force: bool = False) -> Dict[str, 
         executor = ProcessPoolExecutor(max_workers=workers) if workers > 1 else None
         try:
             results = executor.map(_convert_job, jobs, chunksize=8) if executor else map(_convert_job, jobs)
-            for (source, target), (size, error) in zip(todo, results):
+            for (source, _target), (size, error) in zip(todo, results):
                 phase.step(f"{source.parent.name}/{source.stem}")
                 if error:
                     log.info("  Cover nicht umgewandelt (%s): %s", source, error)
@@ -250,7 +250,7 @@ def failed_list_file(settings: CoverHdSettings) -> Path:
     return out.with_name(out.name + "-fehler.txt")
 
 
-def _write_failed(settings: CoverHdSettings, failed: List[str]) -> None:
+def _write_failed(settings: CoverHdSettings, failed: list[str]) -> None:
     path = failed_list_file(settings)
     if failed:
         path.parent.mkdir(parents=True, exist_ok=True)

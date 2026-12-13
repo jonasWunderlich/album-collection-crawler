@@ -16,7 +16,7 @@ gefunden hat.
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from .naming import get_cover_stem
 
@@ -25,14 +25,14 @@ log = logging.getLogger(__name__)
 DEFAULT_TEXTS_DIR = Path("album_texts")
 
 
-def texts_path(album: Dict[str, Any], base_dir: Path = DEFAULT_TEXTS_DIR) -> Path:
+def texts_path(album: dict[str, Any], base_dir: Path = DEFAULT_TEXTS_DIR) -> Path:
     """Pfad der Text-Datei eines normalisierten Albums."""
     stem = get_cover_stem(album["display_artist"], album["title"])
     shard = stem[0] if stem[0].isalpha() else "0-9"
     return base_dir / (album["releaseYear"] or "0000") / shard / f"{stem}.json"
 
 
-def load_texts(album: Dict[str, Any], base_dir: Path = DEFAULT_TEXTS_DIR) -> Dict[str, Any]:
+def load_texts(album: dict[str, Any], base_dir: Path = DEFAULT_TEXTS_DIR) -> dict[str, Any]:
     path = texts_path(album, base_dir)
     if not path.exists():
         return {}
@@ -43,7 +43,7 @@ def load_texts(album: Dict[str, Any], base_dir: Path = DEFAULT_TEXTS_DIR) -> Dic
         return {}
 
 
-def save_texts(album: Dict[str, Any], texts: Dict[str, Any], base_dir: Path = DEFAULT_TEXTS_DIR) -> Path:
+def save_texts(album: dict[str, Any], texts: dict[str, Any], base_dir: Path = DEFAULT_TEXTS_DIR) -> Path:
     path = texts_path(album, base_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
     texts = {"album": album["log_key"], **{k: v for k, v in texts.items() if k != "album"}}

@@ -9,7 +9,7 @@ Die übrigen Tabellen (artist, label, genre, style, country, city) übernehmen d
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from ...core.album_texts import DEFAULT_TEXTS_DIR, load_texts
 from ...core.library import normalize_album
@@ -33,8 +33,8 @@ def _unique_key(key: str, used: set) -> str:
     return f"{key}-{number}"
 
 
-def album_rows(albums: List[Dict[str, Any]], crawl_lookup: Dict[str, Dict[str, Any]], specs: List[FieldSpec],
-               texts_dir: Path = DEFAULT_TEXTS_DIR) -> List[Dict[str, Any]]:
+def album_rows(albums: list[dict[str, Any]], crawl_lookup: dict[str, dict[str, Any]], specs: list[FieldSpec],
+               texts_dir: Path = DEFAULT_TEXTS_DIR) -> list[dict[str, Any]]:
     rows = []
     used: set = set()
     for item in albums:
@@ -54,7 +54,7 @@ def album_rows(albums: List[Dict[str, Any]], crawl_lookup: Dict[str, Dict[str, A
     return rows
 
 
-def period_text_rows(years: List[Dict[str, Any]], decades: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def period_text_rows(years: list[dict[str, Any]], decades: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Eine Zeile pro Zeitraum und Sprache: kind year/decade, period 1979 bzw. 1970, lang, text, model, generatedAt."""
     rows = []
     for kind, entries in (("year", years), ("decade", decades)):
@@ -66,5 +66,5 @@ def period_text_rows(years: List[Dict[str, Any]], decades: List[Dict[str, Any]])
     return rows
 
 
-def overview_rows(world: Dict[str, Any]) -> List[Dict[str, Any]]:
+def overview_rows(world: dict[str, Any]) -> list[dict[str, Any]]:
     return [{"name": "world", "content": world}] if world else []

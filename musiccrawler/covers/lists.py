@@ -7,12 +7,11 @@ import html
 import logging
 import re
 from pathlib import Path
-from typing import Dict, List
 
 log = logging.getLogger(__name__)
 
 
-def parse_music_html(filepath: Path) -> List[Dict[str, str]]:
+def parse_music_html(filepath: Path) -> list[dict[str, str]]:
     """Liest Alben aus einer HTML-Tabelle (mit oder ohne Cover-Spalte)."""
     if not filepath.exists():
         return []
@@ -45,7 +44,7 @@ def parse_music_html(filepath: Path) -> List[Dict[str, str]]:
     return albums
 
 
-def parse_tags(text: str) -> Dict[str, str]:
+def parse_tags(text: str) -> dict[str, str]:
     """Liest alle TAG_KEY=VALUE-Paare aus einem Textblock."""
     matches = list(re.finditer(r"TAG_(\w+)=", text))
     data = {}
@@ -55,7 +54,7 @@ def parse_tags(text: str) -> Dict[str, str]:
     return data
 
 
-def parse_music_txt(filepath: Path) -> List[Dict[str, str]]:
+def parse_music_txt(filepath: Path) -> list[dict[str, str]]:
     """Liest Alben aus einer TAG-Textdatei (Einträge beginnen mit TAG_HIDDEN=)."""
     if not filepath.exists():
         return []

@@ -10,7 +10,8 @@ import html as html_lib
 import json
 import re
 import urllib.parse
-from typing import Any, Dict, Iterable, List, Optional
+from collections.abc import Iterable
+from typing import Any
 
 from .http import fetch
 
@@ -18,7 +19,7 @@ from .http import fetch
 REVIEW_RELATION_TYPES = ("review",)
 
 
-def review_links(release_group: Dict[str, Any]) -> List[str]:
+def review_links(release_group: dict[str, Any]) -> list[str]:
     """Alle Review-URLs aus den Relationen einer MusicBrainz-Release-Group."""
     links = []
     for rel in (release_group or {}).get("relations", []):
@@ -34,7 +35,7 @@ def source_name(url: str) -> str:
     return host[4:] if host.startswith("www.") else host
 
 
-def _iter_ld_json(page: str) -> Iterable[Dict[str, Any]]:
+def _iter_ld_json(page: str) -> Iterable[dict[str, Any]]:
     for block in re.findall(r'<script[^>]+type="application/ld\+json"[^>]*>(.*?)</script>', page, re.DOTALL):
         try:
             data = json.loads(block)
@@ -69,9 +70,9 @@ def _article_text(page: str) -> str:
     return "\n\n".join(t for t in texts if len(t) > 40)
 
 
-def parse_review_page(page: str, url: str) -> Optional[Dict[str, Any]]:
+def parse_review_page(page: str, url: str) -> dict[str, Any] | None:
     """Liest Autor, Datum, Wertung, Titel und Text einer Review-Seite."""
-    review: Dict[str, Any] = {}
+    review: dict[str, Any] = {}
     for item in _iter_ld_json(page):
         types = item.get("@type")
         types = types if isinstance(types, list) else [types]
@@ -97,7 +98,7 @@ def parse_review_page(page: str, url: str) -> Optional[Dict[str, Any]]:
     }
 
 
-def fetch_review(url: str) -> Optional[Dict[str, Any]]:
+def fetch_review(url: str) -> dict[str, Any] | None:
     """Lädt eine Review-Seite. None, wenn kein Text gefunden wurde."""
     headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"}
     page = fetch(url, headers=headers, timeout=15).body.decode("utf-8", errors="ignore")

@@ -28,6 +28,12 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 
 ## Umgesetzt
 
+### Aufräumen (Dezember 2026)
+
+- **Altlasten entfernt:** alter JSON-Export (`--json`, Album-Texte-Kopie mit `urlTexts`), statische HTML-Website
+  (Crawl-Auswahl jetzt in `musiccrawler/enrich/selection.py`), `summarize_missing_metadata.py`. Export-Ablauf in
+  `musiccrawler/export/run.py`. Ruff (`pyproject.toml`) und GitHub Actions (pytest + ruff bei jedem PR).
+
 ### Export (`export_enriched_library.py`)
 
 - **Bandcamp-ID für den Embedded Player (PR #55):** `album.bandcamp` enthält `albumId` (bzw. `trackId` bei einer
@@ -42,7 +48,7 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
   Discogs-Credits, Bandcamp-Credits (getrennt), Notizen, Videos, Links, Wikipedia, Reviews, Bandcamp-Text; aus
   (vorerst) secondaryTypes, Labels, Format, Bandcamp-Tags, Firmen, MusicBrainz-Genres. `--json` schreibt
   zusätzlich die alten Dateien. Aufbau für die App: [SQLITE-SCHNITTSTELLE.md](SQLITE-SCHNITTSTELLE.md),
-  Konzept: [KONZEPT-SQLITE.md](KONZEPT-SQLITE.md), [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md). (#48)
+  Konzept: [KONZEPT-SQLITE.md](archiv/KONZEPT-SQLITE.md), [KONZEPT-FELDKONFIGURATION.md](KONZEPT-FELDKONFIGURATION.md). (#48)
 - **Quarkus-Ordner (`export.resources_dir`):** Dort landen nur JSON-Dateien: `library.json`, `albumArtists.json`,
   `publisher.json`, `releaseYears.json`, `genres.json`, `styles.json`, `countries.json`, `cities.json`, `world.json`, `year.json`, `decade.json`. Album-Texte und Künstler/Labels liegen
   außerhalb, unter `export/album-texts` und `export/entities`; beide Pfade sind konfigurierbar. (#11)

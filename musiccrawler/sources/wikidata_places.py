@@ -4,7 +4,7 @@ Die allgemeinen Wikidata-Helfer (Suche, Entitäten, Claims) stehen in wikidata.p
 Konzertorte mit Koordinaten kommen aus OpenStreetMap (overpass.py); die Abfrage hier lief zu oft in Timeouts.
 """
 
-from typing import Any, Dict, List
+from typing import Any
 
 from .wikidata import qid, sparql
 
@@ -26,7 +26,7 @@ SCENE_QUERIES = {
     "venues_city": "?type wdt:P279* wd:Q8719053 . ?item wdt:P31 ?type . ?item wdt:P131 wd:{place} .",
 }
 
-def scene(place_qid: str, query_name: str, limit: int = 15) -> List[Dict[str, Any]]:
+def scene(place_qid: str, query_name: str, limit: int = 15) -> list[dict[str, Any]]:
     """Die bekanntesten Einträge einer SCENE_QUERIES-Abfrage: [{'id', 'label': {'en', 'de'}, 'sitelinks'}]"""
     where = SCENE_QUERIES[query_name].replace("{place}", place_qid)
     query = f"""

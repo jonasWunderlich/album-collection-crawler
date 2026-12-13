@@ -18,8 +18,9 @@ unter "texts.<schritt>" nur der Status: found, not_found oder error, mit Datum.
 """
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 from ..core.album_texts import load_texts, save_texts
 from ..sources import bandcamp, lrclib, musicbrainz, reviews, wikidata, wikipedia
@@ -37,12 +38,12 @@ RECEPTION_SECTIONS = ("Critical reception", "Reception", "Rezeption", "Kritik", 
 
 @dataclass(frozen=True)
 class AlbumTextSettings:
-    steps: Dict[str, StepSwitch]
+    steps: dict[str, StepSwitch]
     languages: tuple = ("en", "de")
     max_tracks: int = 40
 
     @classmethod
-    def from_config(cls, config: Dict[str, Any], crawlers_enabled: bool = True) -> "AlbumTextSettings":
+    def from_config(cls, config: dict[str, Any], crawlers_enabled: bool = True) -> "AlbumTextSettings":
         cfg = config.get("albumTexts", {})
         return cls(
             steps={
@@ -58,7 +59,7 @@ class AlbumTextSettings:
         return any(step.enabled for step in self.steps.values())
 
 
-def _parse_duration(value: str) -> Optional[int]:
+def _parse_duration(value: str) -> int | None:
     """'3:21' oder '1:02:03' -> Sekunden."""
     parts = (value or "").strip().split(":")
     if not all(p.isdigit() for p in parts) or len(parts) not in (2, 3):
@@ -78,7 +79,7 @@ class AlbumTextEnricher:
 
     def __init__(self, settings: AlbumTextSettings):
         self.settings = settings
-        self._steps: Dict[str, Callable[[Dict, Dict, Dict], bool]] = {
+        self._steps: dict[str, Callable[[dict, dict, dict], bool]] = {
             "wikipedia": self._wikipedia,
             "bandcamp": self._bandcamp,
             "bandcampId": self._bandcamp_id,
@@ -88,18 +89,18 @@ class AlbumTextEnricher:
 
     # ── Ablauf ────────────────────────────────────────────────────────────
 
-    def _needed(self, name: str, entry: Dict[str, Any]) -> bool:
+    def _needed(self, name: str, entry: dict[str, Any]) -> bool:
         texts = entry.get("texts")
         return is_due(self.settings.steps[name], texts.get(name) if isinstance(texts, dict) else None)
 
-    def enrich(self, album: Dict[str, Any], entry: Dict[str, Any]) -> bool:
+    def enrich(self, album: dict[str, Any], entry: dict[str, Any]) -> bool:
         """Führt alle fälligen Schritte aus. True, wenn sich der Log-Eintrag geändert hat."""
         due = [name for name in STEPS if self._needed(name, entry)]
         if not due:
             return False
 
         texts = load_texts(album)
-        status: Dict[str, Any] = {}
+        status: dict[str, Any] = {}
         for name in due:
             try:
                 found = self._steps[name](album, entry, texts)
@@ -123,8 +124,8 @@ class AlbumTextEnricher:
 
     # ── Wikipedia ─────────────────────────────────────────────────────────
 
-    def _wikipedia(self, album, entry, texts) -> Optional[bool]:
-        urls: Dict[str, str] = {}
+    def _wikipedia(self, album, entry, texts) -> bool | None:
+        urls: dict[str, str] = {}
         wikidata_url = musicbrainz.wikidata_url(entry.get("musicbrainz") or {})
         if wikidata_url:
             urls = wikidata.wikipedia_urls(wikidata_url, self.settings.languages)
@@ -146,7 +147,7 @@ class AlbumTextEnricher:
 
     # ── Bandcamp ──────────────────────────────────────────────────────────
 
-    def _bandcamp(self, album, entry, texts) -> Optional[bool]:
+    def _bandcamp(self, album, entry, texts) -> bool | None:
         link = (entry.get("links", {}).get("ALBUM_LINK") or "").strip()
         if not link.startswith("http"):
             return None
@@ -157,7 +158,7 @@ class AlbumTextEnricher:
         texts["bandcamp"] = details
         return bool(details.get("about") or details.get("credits") or details.get("tracks"))
 
-    def _bandcamp_id(self, album, entry, texts) -> Optional[bool]:
+    def _bandcamp_id(self, album, entry, texts) -> bool | None:
         link = (entry.get("links", {}).get("ALBUM_LINK") or "").strip()
         if not link.startswith("http"):
             return None
@@ -173,7 +174,7 @@ class AlbumTextEnricher:
 
     # ── Lyrics ────────────────────────────────────────────────────────────
 
-    def _tracklist(self, entry, texts) -> List[Dict[str, Any]]:
+    def _tracklist(self, entry, texts) -> list[dict[str, Any]]:
         """Tracks aus den Discogs-Rohdaten, sonst von Bandcamp."""
         raw = (entry.get("discogs") or {}).get("raw_data") or {}
         tracks = []
@@ -196,7 +197,7 @@ class AlbumTextEnricher:
             if t.get("title")
         ]
 
-    def _lyrics(self, album, entry, texts) -> Optional[bool]:
+    def _lyrics(self, album, entry, texts) -> bool | None:
         tracks = self._tracklist(entry, texts)[: self.settings.max_tracks]
         if not tracks:
             return False
@@ -227,7 +228,7 @@ class AlbumTextEnricher:
 
     # ── Kritiken ──────────────────────────────────────────────────────────
 
-    def _reviews(self, album, entry, texts) -> Optional[bool]:
+    def _reviews(self, album, entry, texts) -> bool | None:
         collected = []
         for url in reviews.review_links(entry.get("musicbrainz") or {}):
             try:

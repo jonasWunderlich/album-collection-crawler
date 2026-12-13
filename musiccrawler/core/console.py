@@ -12,12 +12,12 @@ Sonst bleibt alles bei der schlichten Ausgabe "Uhrzeit  LEVEL  Meldung"; plain_r
 
 import os
 import sys
-from typing import Any, Optional
+from typing import Any
 
 try:
     from rich.console import Console
-    from rich.table import Column
     from rich.progress import BarColumn, MofNCompleteColumn, Progress, ProgressColumn, SpinnerColumn, TaskProgressColumn, TextColumn, TimeRemainingColumn
+    from rich.table import Column
     from rich.text import Text
     from rich.theme import Theme
 except ImportError:  # rich fehlt: schlichte Ausgabe
@@ -37,7 +37,7 @@ THEME = {
     "log.time": "dim",
 }
 
-_console: Optional[Any] = None
+_console: Any | None = None
 
 
 def _forced() -> bool:

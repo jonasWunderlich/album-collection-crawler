@@ -13,7 +13,7 @@ import re
 import urllib.error
 import urllib.parse
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from .http import RetryPolicy, fetch
 
@@ -44,7 +44,7 @@ def _token() -> str:
     return token
 
 
-def _headers() -> Dict[str, str]:
+def _headers() -> dict[str, str]:
     headers = {"Accept": "application/vnd.discogs.v2.plaintext+json"}
     token = _token()
     if token:
@@ -52,7 +52,7 @@ def _headers() -> Dict[str, str]:
     return headers
 
 
-def _raw_log(release_id: str, data: Dict[str, Any]) -> None:
+def _raw_log(release_id: str, data: dict[str, Any]) -> None:
     """Schreibt die komplette JSON-Antwort in die Rohdaten-Logdatei."""
     global _raw_logger
     if _raw_logger is None:
@@ -66,7 +66,7 @@ def _raw_log(release_id: str, data: Dict[str, Any]) -> None:
     _raw_logger.info(f"RELEASE_ID: {release_id} | RAW_JSON: {json.dumps(data, ensure_ascii=False)}")
 
 
-def fetch_release(release_id: Any) -> Dict[str, Any]:
+def fetch_release(release_id: Any) -> dict[str, Any]:
     """
     Lädt ein Discogs-Release und gibt die wichtigsten Felder plus Rohdaten zurück.
     Gibt {} zurück, wenn das Release nicht existiert oder nicht geladen werden konnte.
@@ -95,7 +95,7 @@ def _respect_rate_limit(response) -> None:
     """Das Restkontingent (X-Discogs-Ratelimit-Remaining) beachtet schon sources/http.py für alle Worker."""
 
 
-def parse_release(data: Dict[str, Any]) -> Dict[str, Any]:
+def parse_release(data: dict[str, Any]) -> dict[str, Any]:
     """Extrahiert Barcodes, Katalognummern, Master-ID und Metadaten aus einer Release-Antwort."""
     if not data:
         return {}
@@ -131,7 +131,7 @@ def parse_release(data: Dict[str, Any]) -> Dict[str, Any]:
 # ── Künstler und Labels ───────────────────────────────────────────────────
 
 
-def fetch_entity(kind: str, entity_id: Any) -> Dict[str, Any]:
+def fetch_entity(kind: str, entity_id: Any) -> dict[str, Any]:
     """
     Lädt einen Künstler (kind='artist') oder ein Label (kind='label').
     Gibt {} zurück, wenn es die ID nicht gibt.
@@ -170,7 +170,7 @@ def strip_number_suffix(name: str) -> str:
 # ── Genres und Styles ─────────────────────────────────────────────────────
 
 
-def count_releases(kind: str, name: str) -> Optional[int]:
+def count_releases(kind: str, name: str) -> int | None:
     """
     Wie viele Releases es bei Discogs mit diesem Genre (kind='genre') oder Style (kind='style') gibt.
     Die Suche braucht einen DISCOGS_TOKEN; ohne gibt es None.

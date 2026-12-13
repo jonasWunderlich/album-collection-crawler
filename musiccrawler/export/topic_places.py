@@ -17,7 +17,7 @@ Die Ausdehnung sammelt der Schritt "area" (enrich/topic_area.py).
 """
 
 from collections import Counter
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from ..core.entities import EntityStore
 from ..core.genre_pool import GenrePool
@@ -32,23 +32,23 @@ MAX_VENUES = 150  # pro Stadt in cities.json (bekannteste zuerst); alle stehen i
 class CityPoints:
     """Name, Schlüssel und Koordinaten aller Städte der Sammlung, für Städte-Listen und Karten."""
 
-    def __init__(self, keys, city_names: Dict[str, str], store: EntityStore):
+    def __init__(self, keys, city_names: dict[str, str], store: EntityStore):
         index = store.index("city")
-        self._points: Dict[str, Dict[str, Any]] = {}
+        self._points: dict[str, dict[str, Any]] = {}
         for key in keys:
             wd = (store.load("city", key) if key in index else {}).get("wikidata") or {}
             self._points[key] = {"name": city_names.get(key, key), "key": key, "country": city_parts(key)[1],
                                  "lat": wd.get("lat"), "lon": wd.get("lon")}
 
     @staticmethod
-    def _unknown(key: str) -> Dict[str, Any]:
+    def _unknown(key: str) -> dict[str, Any]:
         name, country = city_parts(key)
         return {"name": name, "key": key, "country": country, "lat": None, "lon": None}
 
-    def point(self, key: str) -> Dict[str, Any]:
+    def point(self, key: str) -> dict[str, Any]:
         return dict(self._points.get(key) or self._unknown(key))
 
-    def weighted(self, counter: Counter, total: int, limit: Optional[int] = TOP) -> List[Dict[str, Any]]:
+    def weighted(self, counter: Counter, total: int, limit: int | None = TOP) -> list[dict[str, Any]]:
         """Städte mit Gewichtung: [{"name", "key", "country", "lat", "lon", "albums", "share"}]; limit 0 oder None: alle."""
         if not total:
             return []
@@ -56,24 +56,24 @@ class CityPoints:
                 for key, n in counter.most_common(limit or None)]
 
 
-def collection_cities(albums: List[Dict[str, Any]], store: EntityStore) -> CityPoints:
+def collection_cities(albums: list[dict[str, Any]], store: EntityStore) -> CityPoints:
     """Koordinaten aller Städte der Alben, für home_city()."""
     keys = {key for item in albums for key, _ in album_topics(item)["city"]}
     return CityPoints(keys, {k: city_parts(k)[0] for k in keys}, store)
 
 
-def home_city(albums: List[Dict[str, Any]], cities: CityPoints) -> Optional[Dict[str, Any]]:
+def home_city(albums: list[dict[str, Any]], cities: CityPoints) -> dict[str, Any] | None:
     """Häufigste Stadt der Alben eines Künstlers oder Labels: {"name", "key", "lat", "lon"} oder None."""
     counter = Counter(key for item in albums for key, _ in album_topics(item)["city"])
     return cities.point(counter.most_common(1)[0][0]) if counter else None
 
 
-def _area(data: Dict[str, Any]) -> Dict[str, Any]:
+def _area(data: dict[str, Any]) -> dict[str, Any]:
     area = data.get("area") or {}
     return area if area.get("bounds") else {}
 
 
-def country_map(cities: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str, Any]:
+def country_map(cities: list[dict[str, Any]], data: dict[str, Any]) -> dict[str, Any]:
     """{"bounds", "outline", "boundsSource"} für die Länderkarte."""
     area = _area(data)
     if area:
@@ -81,13 +81,13 @@ def country_map(cities: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str,
     return {"bounds": bounds((c["lat"], c["lon"]) for c in cities), "outline": None, "boundsSource": "collection"}
 
 
-def venues(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+def venues(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Konzertorte für die Stadtkarte; historic = geschlossen ("closed" "?" = Jahr unbekannt)."""
     found = [v for v in data.get("venues", []) if v.get("lat") is not None]
     return [{f: v.get(f, "") for f in VENUE_FIELDS} for v in found[:MAX_VENUES]]
 
 
-def city_map(lat: Optional[float], lon: Optional[float], city_venues: List[Dict[str, Any]], data: Dict[str, Any]) -> Dict[str, Any]:
+def city_map(lat: float | None, lon: float | None, city_venues: list[dict[str, Any]], data: dict[str, Any]) -> dict[str, Any]:
     """{"bounds", "outline", "boundsSource"} für die Stadtkarte; Konzertorte am Stadtrand bleiben im Ausschnitt."""
     area = _area(data)
     if area:
@@ -96,14 +96,14 @@ def city_map(lat: Optional[float], lon: Optional[float], city_venues: List[Dict[
     return {"bounds": bounds([(lat, lon)] + [(v["lat"], v["lon"]) for v in city_venues], pad=0.02), "outline": None, "boundsSource": "collection"}
 
 
-def scene(data: Dict[str, Any], pool: Optional[GenrePool] = None) -> Dict[str, List[Dict[str, Any]]]:
+def scene(data: dict[str, Any], pool: GenrePool | None = None) -> dict[str, list[dict[str, Any]]]:
     """
     Bekannteste Bands, Genres, Labels und Konzertorte des Orts laut Wikidata.
 
     Genres/Szenen bekommen "type" ("genre"/"style") und "key" (Name in genres.json/styles.json), wenn es sie in
     der Sammlung gibt (pool, core/genre_pool.py); sonst sind beide leer und der Eintrag ist reiner Text.
     """
-    result: Dict[str, List[Dict[str, Any]]] = {}
+    result: dict[str, list[dict[str, Any]]] = {}
     for part, entries in (data.get("scene") or {}).items():
         items = []
         for e in entries:

@@ -17,7 +17,7 @@ falsch exportiert wird.
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any
 
 from .rules import RULES
 from .sources import SOURCES, source_kind
@@ -34,10 +34,10 @@ class FieldsConfigError(ValueError):
 class FieldSpec:
     name: str
     enabled: bool = True
-    sources: List[str] = field(default_factory=list)
+    sources: list[str] = field(default_factory=list)
     pick: str = "first"
     fallback: str = ""
-    rules: Dict[str, Any] = field(default_factory=dict)
+    rules: dict[str, Any] = field(default_factory=dict)
     note: str = ""
 
     @property
@@ -79,14 +79,14 @@ def parse_field(name: str, raw: Any) -> FieldSpec:
                      fallback=fallback, rules=rules, note=str(raw.get("note") or ""))
 
 
-def parse_fields(data: Dict[str, Any]) -> List[FieldSpec]:
+def parse_fields(data: dict[str, Any]) -> list[FieldSpec]:
     album = data.get("album")
     if not isinstance(album, dict):
         raise FieldsConfigError("export_fields.json: Abschnitt \"album\" fehlt")
     return [parse_field(name, raw) for name, raw in album.items()]
 
 
-def load_fields(path: Path) -> List[FieldSpec]:
+def load_fields(path: Path) -> list[FieldSpec]:
     """Liest export_fields.json. Fehlt die Datei, gibt es keine Album-Details (nur die Felder aus library.json)."""
     if not path.exists():
         return []

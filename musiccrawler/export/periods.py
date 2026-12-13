@@ -21,8 +21,9 @@ Den KI-Text (text, textSource) hängt export/period_texts.py an.
 """
 
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, fields, replace
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 from ..enrich.topic_ids import album_topics, city_parts, split_values
 from .topic_stats import Stats, avg, rating, typical, weighted
@@ -41,16 +42,16 @@ class PeriodSettings:
     max_highlights: int = 10
 
     @classmethod
-    def from_config(cls, cfg: Dict[str, Any]) -> "PeriodSettings":
+    def from_config(cls, cfg: dict[str, Any]) -> "PeriodSettings":
         """Grenzen für year.json: export.periods.max_*."""
         return cls().updated(cfg)
 
     @classmethod
-    def decade_from_config(cls, cfg: Dict[str, Any]) -> "PeriodSettings":
+    def decade_from_config(cls, cfg: dict[str, Any]) -> "PeriodSettings":
         """Grenzen für decade.json: export.periods.decade.max_*, sonst die längeren DECADE_SETTINGS."""
         return DECADE_SETTINGS.updated((cfg or {}).get("decade"))
 
-    def updated(self, cfg: Optional[Dict[str, Any]]) -> "PeriodSettings":
+    def updated(self, cfg: dict[str, Any] | None) -> "PeriodSettings":
         cfg = cfg or {}
         return replace(self, **{f.name: int(cfg[f.name] or 0) for f in fields(self) if f.name in cfg})
 
@@ -60,7 +61,7 @@ DECADE_SETTINGS = PeriodSettings(max_styles=50, max_typical_styles=20, max_count
                                  max_labels=30, max_artists=30, max_highlights=10)
 
 
-def release_year(item: Dict[str, Any]) -> Optional[int]:
+def release_year(item: dict[str, Any]) -> int | None:
     try:
         year = int(str(item.get("releaseYear") or item.get("year") or "").strip()[:4])
     except ValueError:
@@ -68,7 +69,7 @@ def release_year(item: Dict[str, Any]) -> Optional[int]:
     return year if year > 0 else None
 
 
-def album_score(item: Dict[str, Any]) -> float:
+def album_score(item: dict[str, Any]) -> float:
     """Wie sehr ein Album für die Sammlung steht: eigene Bewertung (1-10) und popularity (0-100) gemittelt."""
     values = []
     if rating(item):
@@ -79,7 +80,7 @@ def album_score(item: Dict[str, Any]) -> float:
     return score + (5 if item.get("favorite") is True else 0)
 
 
-def album_ref(item: Dict[str, Any]) -> Dict[str, Any]:
+def album_ref(item: dict[str, Any]) -> dict[str, Any]:
     return {
         # wie library.json "albumArtist" (nicht "artist"); jeder Name = albumArtists.json "name"
         "albumArtists": split_values(item.get("albumArtist") or item.get("artist")),
@@ -90,7 +91,7 @@ def album_ref(item: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def favorite_albums(albums: Iterable[Dict[str, Any]], limit: Optional[int]) -> List[Dict[str, Any]]:
+def favorite_albums(albums: Iterable[dict[str, Any]], limit: int | None) -> list[dict[str, Any]]:
     """Die am besten selbst bewerteten Alben (nur bewertete); bei gleicher Bewertung entscheidet popularity."""
     rated = [a for a in albums if rating(a)]
     ordered = sorted(rated, key=lambda a: (-rating(a), -(a.get("popularity") if isinstance(a.get("popularity"), (int, float)) else -1),
@@ -98,12 +99,12 @@ def favorite_albums(albums: Iterable[Dict[str, Any]], limit: Optional[int]) -> L
     return [album_ref(a) for a in ordered[:limit]]
 
 
-def ranked_albums(albums: Iterable[Dict[str, Any]], limit: Optional[int]) -> List[Dict[str, Any]]:
+def ranked_albums(albums: Iterable[dict[str, Any]], limit: int | None) -> list[dict[str, Any]]:
     ordered = sorted(albums, key=lambda a: (-album_score(a), str(a.get("title") or "")))
     return [album_ref(a) for a in ordered[:limit]]
 
 
-def _cities(counter: Counter, total: int, limit: Optional[int]) -> List[Dict[str, Any]]:
+def _cities(counter: Counter, total: int, limit: int | None) -> list[dict[str, Any]]:
     """Städte mit Name und Land getrennt; key bleibt der Verweis auf cities.json."""
     result = []
     for entry in weighted(counter, total, limit, key="key"):
@@ -112,7 +113,7 @@ def _cities(counter: Counter, total: int, limit: Optional[int]) -> List[Dict[str
     return result
 
 
-def _limit(value: int) -> Optional[int]:
+def _limit(value: int) -> int | None:
     return value or None
 
 
@@ -121,11 +122,11 @@ class _Period:
 
     def __init__(self):
         self.stats = Stats()
-        self.items: List[Dict[str, Any]] = []
-        self.counts: Dict[str, Counter] = defaultdict(Counter)
+        self.items: list[dict[str, Any]] = []
+        self.counts: dict[str, Counter] = defaultdict(Counter)
         self.years: Counter = Counter()
 
-    def add(self, item: Dict[str, Any], topics: Dict[str, List[Tuple[str, str]]], year: int) -> None:
+    def add(self, item: dict[str, Any], topics: dict[str, list[tuple[str, str]]], year: int) -> None:
         self.stats.add(item, {})
         self.items.append(item)
         self.years[year] += 1
@@ -134,7 +135,7 @@ class _Period:
                 self.counts[topic_type][key] += 1
 
 
-def _entry(period: _Period, total: int, overall: Dict[str, Counter], settings: PeriodSettings) -> Dict[str, Any]:
+def _entry(period: _Period, total: int, overall: dict[str, Counter], settings: PeriodSettings) -> dict[str, Any]:
     stats, n = period.stats, period.stats.albums
     return {
         "totals": {
@@ -158,8 +159,8 @@ def _entry(period: _Period, total: int, overall: Dict[str, Counter], settings: P
     }
 
 
-def build_periods(albums: List[Dict[str, Any]], settings: Optional[PeriodSettings] = None,
-                  decade_settings: Optional[PeriodSettings] = None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Dict[int, List[Dict[str, Any]]]]]:
+def build_periods(albums: list[dict[str, Any]], settings: PeriodSettings | None = None,
+                  decade_settings: PeriodSettings | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, dict[int, list[dict[str, Any]]]]]:
     """
     (year.json, decade.json, Alben pro Zeitraum) aus den Alben der Sammlung.
 
@@ -168,9 +169,9 @@ def build_periods(albums: List[Dict[str, Any]], settings: Optional[PeriodSetting
     settings = settings or PeriodSettings()
     decade_settings = decade_settings or DECADE_SETTINGS
     total = len(albums)
-    years: Dict[int, _Period] = defaultdict(_Period)
-    decades: Dict[int, _Period] = defaultdict(_Period)
-    overall: Dict[str, Counter] = defaultdict(Counter)
+    years: dict[int, _Period] = defaultdict(_Period)
+    decades: dict[int, _Period] = defaultdict(_Period)
+    overall: dict[str, Counter] = defaultdict(Counter)
     for item in albums:
         topics = album_topics(item)
         for topic_type, values in topics.items():
