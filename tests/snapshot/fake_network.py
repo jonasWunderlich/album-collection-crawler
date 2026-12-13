@@ -2,7 +2,7 @@
 Deterministischer Ersatz für urllib.request.urlopen in Tests.
 
 Beantwortet die Anfragen an Bandcamp, Discogs, MusicBrainz und Wikidata mit
-festen Antworten, damit ein kompletter Lauf von generate_site.py ohne Netz
+festen Antworten, damit ein kompletter Lauf von crawl.py ohne Netz
 reproduzierbar ist. Jede Anfrage wird in CALLS protokolliert.
 """
 

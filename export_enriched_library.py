@@ -13,7 +13,7 @@ Außerhalb der Datenbank, relativ zum Crawler-Ordner:
                                   -> config.json -> export.periods.texts.cache_dir
     export/thumbhash-cache.json   ThumbHashes der Cover, nur neu gerechnet, wenn sich die Cover-Datei ändert
                                   -> config.json -> export.thumb_hash.cache_file
-    export/entities/...           Künstler und Labels mit Bildern -> config.json -> export.entities.out_dir
+    export/entities/...           Bilder der Künstler, Labels und Themen -> config.json -> export.entities.out_dir
 
 Beispiele:
     python export_enriched_library.py
@@ -28,7 +28,6 @@ from pathlib import Path
 
 from musiccrawler.core.config import load_config
 from musiccrawler.core.logging_setup import setup_logging
-from musiccrawler.export.entities import TEXT_MODES
 from musiccrawler.export.run import ExportError, ExportOptions, run_export
 
 
@@ -38,10 +37,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--library", "-l", type=Path, default=None, help="Pfad zur library.json")
     parser.add_argument("--database-out", type=Path, default=None, help="Datei der Datenbank (statt export.database.file)")
     parser.add_argument("--fields", type=Path, default=None, help="Feld-Konfiguration der Album-Details (statt export.database.fields_file)")
-    parser.add_argument("--no-entities", action="store_true", help="Künstler und Labels nicht nach export/entities kopieren")
-    parser.add_argument("--entities-out", type=Path, default=None, help="Zielordner der Künstler/Labels (statt export.entities.out_dir)")
-    parser.add_argument("--entity-texts", choices=TEXT_MODES, default=None, help="Texte der Künstler/Labels: full, summary oder none")
-    parser.add_argument("--no-images", action="store_true", help="Keine Künstler-/Label-Bilder kopieren")
+    parser.add_argument("--no-images", action="store_true", help="Keine Bilder der Künstler/Labels/Themen kopieren (Spalte image bleibt leer)")
+    parser.add_argument("--images-out", type=Path, default=None, help="Zielordner der Bilder (statt export.entities.out_dir)")
     parser.add_argument("--no-album-artists", action="store_true", help="Tabelle artist leer lassen")
     parser.add_argument("--no-publishers", action="store_true", help="Tabelle label leer lassen")
     parser.add_argument("--no-topics", action="store_true", help="Tabellen genre, style, country, city leer lassen")
@@ -65,10 +62,8 @@ def main() -> None:
         library=args.library,
         database=args.database_out,
         fields=args.fields,
-        entities=not args.no_entities,
-        entities_out=args.entities_out,
-        entity_texts=args.entity_texts,
         images=not args.no_images,
+        images_out=args.images_out,
         album_artists=not args.no_album_artists,
         publishers=not args.no_publishers,
         topics=not args.no_topics,

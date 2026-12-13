@@ -4,7 +4,7 @@
 
 ## Project Structure
 
-    generate_site.py            CLI (crawl): select albums -> enrich albums -> download missing covers (--no-covers)
+    crawl.py            CLI (crawl): select albums -> enrich albums -> download missing covers (--no-covers)
                                 -> artists & labels -> genres, styles, countries, cities (--no-entities)
     crawl_entities.py           CLI: targeted runs for artists, labels, genres, styles, countries, cities (--name, --step, --force, --older-than, --dry-run, ...)
     download_covers.py          CLI: interactive cover download for lists in lists/*.txt
@@ -71,7 +71,7 @@ Albums are processed newest first (`"crawlOrder": "addedDate"`; `"pages"` keeps 
 
 ### Artists and labels (entities)
 
-The last phase of `generate_site.py` (or `crawl_entities.py` for targeted runs) collects information for every
+The last phase of `crawl.py` (or `crawl_entities.py` for targeted runs) collects information for every
 `albumArtist` entry and every `publisher` of the albums, newest albums first.
 
 IDs come from what the album enrichment already found, so a name search is the last resort:
@@ -111,7 +111,7 @@ and `links`, and `status` per step (same retry rules as the album texts, see `re
 
 ### Genres, styles, countries and cities (topics)
 
-After artists and labels, `generate_site.py` (two phases: "Genres & Styles", then "Länder & Städte", each skippable with [s]) and `crawl_entities.py` collect information
+After artists and labels, `crawl.py` (two phases: "Genres & Styles", then "Länder & Städte", each skippable with [s]) and `crawl_entities.py` collect information
 for every genre, style, country and city of the albums. Cities are keyed `"<city>, <country code>"`
 (`"Manchester, UK"`), so Manchester UK and Manchester NH stay apart; spellings like "Los Angeles, CA" are merged.
 
@@ -157,13 +157,13 @@ Errors (timeouts, ...) are retried on the next run. Old entries without a date g
 so they are not all searched again at once. Per source, `full: true` ignores the threshold;
 a single step can override it with its own `retry_after_days`.
 
-    python generate_site.py --retry-after 0      # this run: search again everything that found nothing
+    python crawl.py --retry-after 0      # this run: search again everything that found nothing
     python crawl_entities.py --retry-after 90
 
 ### Parallel crawling (workers)
 
 Albums, artists/labels, genres/styles/places and cover downloads run several entries at the same time:
-`"workers": 4` in config.json, or `--workers N` for `generate_site.py`, `crawl_entities.py` and `download_covers.py`.
+`"workers": 4` in config.json, or `--workers N` for `crawl.py`, `crawl_entities.py` and `download_covers.py`.
 `1` runs one after the other as before. The limits per source still hold for the whole process, however many workers
 run (`sources/http.py`):
 
@@ -218,12 +218,12 @@ and every phase ends with its speed (`fertig in 12:30 min · 85/min, 4 Worker`).
     pip install -r requirements.txt
     python -m pytest
 
-`tests/test_snapshot.py` runs `generate_site.py` with the data in `tests/fixtures/` and a simulated network and
+`tests/test_snapshot.py` runs `crawl.py` with the data in `tests/fixtures/` and a simulated network and
 compares every log file with the expected output.
 
 ## Scripts
 
-### generate_site.py
+### crawl.py
 
 This reads the imported ***library.json***, crawls for metadata and saves it in ***log/{{releaseYear}}.json***.
 
@@ -276,16 +276,16 @@ lists size per table, the largest columns, the long texts inside json columns an
 
 Options: `--database-out FILE`, `--fields FILE` (instead of `export.database.fields_file`).
 
-Artists and labels with their images also go into their own folder (relative to the crawler folder); the `image`
-columns of the database point there:
+The downloaded images of artists, labels, genres, styles, countries and cities are copied into their own folder
+(relative to the crawler folder, only for entries on exported albums, only new or changed files); the `image` columns
+of the database point there:
 
-    export/entities/albumArtist/index.json               artist name from library.json -> path, album count, image, description, sources
-    export/entities/albumArtist/g/ge/germs/entity.json
     export/entities/albumArtist/g/ge/germs/images/wikipedia-1.webp
     export/entities/publisher/...
 
-The folder is set in `config.json -> export.entities.out_dir` (or `--entities-out DIR`); image paths start with
-`url_prefix` (default `entities`).
+The folder is set in `config.json -> export.entities.out_dir` (or `--images-out DIR`); image paths start with
+`url_prefix` (default `entities`). `--no-images` (or `export.entities.enabled: false`) copies nothing and leaves `image`
+empty.
 
 Each album (table `album`) gets, on top of its library.json fields:
 
@@ -447,15 +447,10 @@ API fails, the cached texts are used and the export goes on. Requests run one af
 (the text being written is finished first, cached texts stay in the files), `q` ends it as well. `--no-period-texts` uses the cache only, `--max-period-texts N`
 limits new texts.
 
-A filter page for an artist or label looks up the value in `entities/<attribute>/index.json` and loads the file in `path`.
-Only artists and labels of exported albums are exported; internal fields (`status`) are left out, downloaded images
-get a `src` path.
-
 Options (config.json -> export, or on the command line):
 
-    python export_enriched_library.py --no-entities               # no copies of artists/labels and their images
-    python export_enriched_library.py --entity-texts summary     # artists/labels with summaries only (full | summary | none)
-    python export_enriched_library.py --no-images
+    python export_enriched_library.py --no-images                # no image copies, image columns stay empty
+    python export_enriched_library.py --no-period-texts          # no new AI texts, cache only
 
 This script uses the same implementation for normalizing cover file names as the rest of the project.
 

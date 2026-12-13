@@ -1,5 +1,5 @@
 """
-Welche Alben ein Crawl-Lauf (generate_site.py) bearbeitet und in welcher Reihenfolge.
+Welche Alben ein Crawl-Lauf (crawl.py) bearbeitet und in welcher Reihenfolge.
 
 Die Auswahl stammt aus der früheren HTML-Website (dort eine Seite pro Gruppe) und wird über config.json -> pages gesteuert:
     years / currentYear  alle Alben eines Jahres (höchstes Jahr zuerst)

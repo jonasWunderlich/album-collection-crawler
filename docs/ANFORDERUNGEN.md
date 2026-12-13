@@ -33,6 +33,9 @@ erledigte wandern mit PR-Nummer nach **Umgesetzt**.
 - **Altlasten entfernt:** alter JSON-Export (`--json`, Album-Texte-Kopie mit `urlTexts`), statische HTML-Website
   (Crawl-Auswahl jetzt in `musiccrawler/enrich/selection.py`), `summarize_missing_metadata.py`. Export-Ablauf in
   `musiccrawler/export/run.py`. Ruff (`pyproject.toml`) und GitHub Actions (pytest + ruff bei jedem PR).
+- **`crawl.py` statt `generate_site.py`, nur noch Bilder in `export/entities`:** der Crawl heißt jetzt `crawl.py`
+  (`generate_site.py` startet ihn noch für alte Aufrufe); der Export kopiert nur noch die Bilder, keine
+  `entity.json`/`index.json` mehr (las niemand).
 
 ### Export (`export_enriched_library.py`)
 

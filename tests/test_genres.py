@@ -2,7 +2,6 @@ from musiccrawler.core.genre_pool import GenrePool
 from musiccrawler.core.genres import DISCOGS_GENRES, fix_album_genres, main_genres, sort_genres, split_tags
 from musiccrawler.enrich.topic_ids import album_topics
 from musiccrawler.export.album_artists import genres_styles_tags
-from musiccrawler.export.entities import export_entity
 
 
 def test_fifteen_main_genres():
@@ -51,15 +50,6 @@ def test_musicbrainz_genres_only_from_collection():
     result = genres_styles_tags(albums, ["post punk", "jazz", "punk", "rock"], ["seen live"], pool)
     # post punk -> Post-Punk (Schreibweise der Sammlung), jazz ist nicht in der Sammlung -> nur Text bei den Tags
     assert result == {"genres": ["Rock"], "styles": ["Punk", "Indie", "Post-Punk"], "tags": ["seen live", "jazz"]}
-
-
-def test_entity_export_sorts_musicbrainz_genres():
-    pool = GenrePool(["Rock"], ["Post-Punk"])
-    data = {"musicbrainz": {"genres": ["rock", "Post Punk", "hardcore punk"], "tags": ["seen live"]}, "images": []}
-    exported = export_entity(data, "x", "full", pool)
-    assert exported["musicbrainz"]["genres"] == ["Rock"]
-    assert exported["musicbrainz"]["styles"] == ["Post-Punk"]
-    assert exported["musicbrainz"]["tags"] == ["seen live", "hardcore punk"]
 
 
 def test_split_tags():
