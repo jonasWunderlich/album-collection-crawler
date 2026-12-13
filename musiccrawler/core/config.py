@@ -47,7 +47,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "album_artists": {"enabled": True},
         "publishers": {"enabled": True},
         "topics": {"enabled": True},
-        "entities": {"enabled": True, "dir": "entities", "types": ["albumArtist", "publisher", "genre", "style", "country", "city"], "texts": "full", "images": True},
+        "entities": {"enabled": True, "dir": "entities", "types": ["albumArtist", "publisher", "genre", "style", "country", "city"]},
     },
     "characterReplacements": {},
     "naming": {

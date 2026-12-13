@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Führt generate_site.py eines Repos mit festen Testdaten und simuliertem Netz aus
+Führt crawl.py eines Repos mit festen Testdaten und simuliertem Netz aus
 und schreibt alle erzeugten Log-Dateien in einen Ausgabeordner.
 
 Damit lässt sich prüfen, dass ein Umbau nichts am Ergebnis ändert:
@@ -60,9 +60,9 @@ def run(repo: Path, out_dir: Path, extra_args=()) -> None:
     os.chdir(work)
     sys.path.insert(0, str(repo))
     _fix_today("2026-01-01")  # Suchdaten im Log sollen bei jedem Lauf gleich sein
-    sys.argv = ["generate_site.py", "--no-covers", *extra_args]
-    import generate_site
-    generate_site.main()
+    sys.argv = ["crawl.py", "--no-covers", *extra_args]
+    import crawl
+    crawl.main()
 
     out_dir.mkdir(parents=True, exist_ok=True)
     shutil.copytree(work / "log", out_dir / "log", dirs_exist_ok=True)

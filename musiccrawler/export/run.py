@@ -3,7 +3,7 @@ Ablauf des Exports (export_enriched_library.py): library.json + Crawl-Ablagen ->
 
     1. Alben lesen, versteckte entfernen, Genres/Städte bereinigen, mit den Crawl-Logs anreichern
     2. popularity und thumbHash ergänzen
-    3. Künstler/Labels mit Bildern nach export/entities kopieren
+    3. Bilder der Künstler, Labels und Themen nach export/entities kopieren
     4. Künstler, Labels, Genres, Styles, Länder, Städte, Weltübersicht, Jahre/Jahrzehnte (mit KI-Texten) auswerten
     5. alles in eine neue music.db schreiben, die alte erst ersetzen, wenn alles geklappt hat
 
@@ -25,7 +25,7 @@ from ..sources.claude import ClaudeSettings, ClaudeWriter
 from .album_artists import build_album_artists
 from .database import writer as database_writer
 from .database.tables import album_rows, overview_rows, period_text_rows
-from .entities import export_entities
+from .entity_images import export_entity_images
 from .fields.config import FieldsConfigError, load_fields
 from .library import enrich_library, load_crawled_year_data, visible_albums
 from .period_texts import TextCache, TextSettings, add_period_texts
@@ -40,7 +40,7 @@ from .world import WorldSettings, build_world
 log = logging.getLogger("export")
 
 DEFAULT_DATABASE = "export/music.db"
-DEFAULT_ENTITIES_OUT = "export/entities"  # Künstler/Labels mit Bildern, relativ zum Crawler-Ordner
+DEFAULT_ENTITIES_OUT = "export/entities"  # Bilder der Künstler/Labels/Themen, relativ zum Crawler-Ordner
 TOPICS = ("genre", "style", "country", "city")
 
 
@@ -55,10 +55,8 @@ class ExportOptions:
     library: Path | None = None
     database: Path | None = None
     fields: Path | None = None
-    entities: bool = True
-    entities_out: Path | None = None
-    entity_texts: str | None = None
     images: bool = True
+    images_out: Path | None = None
     album_artists: bool = True
     publishers: bool = True
     topics: bool = True
@@ -110,7 +108,7 @@ def run_export(config: dict[str, Any], options: ExportOptions) -> Path:
     log.info("-> %d versteckte Alben (hidden: true) komplett entfernt.", hidden_count)
     data = ExportData(albums, crawl_lookup)
 
-    image_prefix = _export_entities(albums, cfg, options)
+    image_prefix = _export_images(albums, cfg, options)
     if cfg.get("album_artists", {}).get("enabled", True) and options.album_artists:
         data.artists = build_album_artists(albums, image_prefix=image_prefix, crawl_lookup=crawl_lookup)
         missing = [a["name"] for a in data.artists if not a.get("discogsId")]
@@ -172,24 +170,15 @@ def _prepare_albums(albums: list[dict[str, Any]], cfg: dict[str, Any], options: 
     return crawl_lookup
 
 
-def _export_entities(albums: list[dict[str, Any]], cfg: dict[str, Any], options: ExportOptions) -> str:
-    """Künstler/Labels mit Bildern nach export/entities; gibt den Bild-Präfix für die Datenbank zurück ("" ohne Bilder)."""
+def _export_images(albums: list[dict[str, Any]], cfg: dict[str, Any], options: ExportOptions) -> str:
+    """Bilder nach export/entities; gibt den Bild-Präfix für die Datenbank zurück ("" ohne Bilder)."""
     entities_cfg = cfg.get("entities", {})
-    exported = entities_cfg.get("enabled", True) and options.entities
-    images = exported and entities_cfg.get("images", True) and options.images
-    prefix = entities_cfg.get("url_prefix", entities_cfg.get("dir", "entities"))
-    if exported:
-        out = options.entities_out or Path(entities_cfg.get("out_dir") or DEFAULT_ENTITIES_OUT)
-        result = export_entities(
-            albums,
-            out,
-            prefix,
-            types=entities_cfg.get("types", ("albumArtist", "publisher")),
-            text_mode=options.entity_texts or entities_cfg.get("texts", "full"),
-            images=images,
-        )
-        log.info("-> %d Künstler/Labels (%d Dateien und %d Bilder neu oder geändert) in %s/", result["entities"], result["written"], result["images"], out)
-    return prefix if images else ""
+    if not (entities_cfg.get("enabled", True) and options.images):
+        return ""
+    out = options.images_out or Path(entities_cfg.get("out_dir") or DEFAULT_ENTITIES_OUT)
+    result = export_entity_images(albums, out, types=entities_cfg.get("types", ("albumArtist", "publisher")))
+    log.info("-> Bilder von %d Künstlern/Labels/Themen (%d neu oder geändert) in %s/", result["entities"], result["images"], out)
+    return entities_cfg.get("url_prefix", entities_cfg.get("dir", "entities"))
 
 
 def _build_world(albums, topics, world_cfg: dict[str, Any], options: ExportOptions) -> dict[str, Any]:

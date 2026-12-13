@@ -1,7 +1,6 @@
-import json
 
 from musiccrawler.core.entities import EntityStore
-from musiccrawler.export.entities import export_entities
+from musiccrawler.export.entity_images import export_entity_images
 from musiccrawler.export.library import enrich_library, visible_albums
 
 LIBRARY = [
@@ -42,35 +41,25 @@ def test_release_date_prefers_precise_matching_year():
     assert release_date({"releaseYear": "1979", "firstReleaseDate": "1979-10"}, discogs("1979-10-23"))["releaseDate"] == "1979-10-23"
 
 
-def test_entities_export_only_visible_without_status(tmp_path):
+def test_entity_images_only_visible_albums(tmp_path):
     store = EntityStore(tmp_path / "entities")
-    image_dir = store.image_dir("albumArtist", "Germs")
-    image_dir.mkdir(parents=True)
-    (image_dir / "wikipedia-1.webp").write_bytes(b"webp")
-    store.save("albumArtist", "Germs", {
-        "name": "Germs", "album_count": 1, "status": {"wikipedia": {"status": "found"}},
-        "wikidata": {"description": {"en": "American punk rock band"}},
-        "texts": [{"source": "wikipedia", "lang": "en", "summary": "Short.", "text": "Short.\n\nLong."}],
-        "images": [{"source": "wikipedia", "url": "https://x/1.jpg", "file": "images/wikipedia-1.webp"},
-                   {"source": "discogs", "url": "https://x/2.jpg"}],
-    })
-    store.save("albumArtist", "Hidden Band", {"name": "Hidden Band"})
+    for name in ("Germs", "Hidden Band"):
+        image_dir = store.image_dir("albumArtist", name)
+        image_dir.mkdir(parents=True)
+        (image_dir / "wikipedia-1.webp").write_bytes(b"webp")
+        store.save("albumArtist", name, {
+            "name": name, "images": [{"source": "wikipedia", "url": "https://x/1.jpg", "file": "images/wikipedia-1.webp"},
+                                     {"source": "discogs", "url": "https://x/2.jpg"}],
+        })
     store.save_index()
 
     out = tmp_path / "out"
-    counts = export_entities(visible_albums(LIBRARY), out, "entities", types=["albumArtist"], text_mode="summary", store=EntityStore(tmp_path / "entities"))
-    assert counts == {"entities": 1, "written": 1, "images": 1}
-
-    index = json.loads((out / "albumArtist" / "index.json").read_text())
-    assert index == {"Germs": {
-        "path": "albumArtist/g/ge/germs/entity.json", "albums": 1,
-        "image": "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp",
-        "description": {"en": "American punk rock band"}, "sources": ["wikipedia"]}}
-    entity = json.loads((out / "albumArtist" / "g" / "ge" / "germs" / "entity.json").read_text())
-    assert "status" not in entity
-    assert entity["texts"] == [{"source": "wikipedia", "lang": "en", "text": "Short."}]
-    assert entity["images"][0]["src"] == "entities/albumArtist/g/ge/germs/images/wikipedia-1.webp"
+    albums = visible_albums(LIBRARY)
+    assert export_entity_images(albums, out, types=["albumArtist"], store=store) == {"entities": 1, "images": 1}
     assert (out / "albumArtist" / "g" / "ge" / "germs" / "images" / "wikipedia-1.webp").read_bytes() == b"webp"
+    assert not list(out.rglob("*.json"))  # nur Bilder, keine entity.json/index.json
+    assert not (out / "albumArtist" / "h").exists()  # versteckte Alben zählen nicht
+    assert export_entity_images(albums, out, types=["albumArtist"], store=store)["images"] == 0  # unverändert
 
 
 def test_album_artists_json(tmp_path):

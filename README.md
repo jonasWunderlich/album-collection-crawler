@@ -57,7 +57,7 @@ flowchart TB
     LIB[("<b>📄 library.json</b><br/>Alben der Sammlung")]
     SRC["<b>🌍 Quellen</b><br/>MusicBrainz · Discogs<br/>Bandcamp · Last.fm<br/>Wikidata · Wikipedia<br/>Cover Art Archive<br/>iTunes · LRCLIB<br/>OpenStreetMap<br/>Natural Earth"]
 
-    CRAWL{{"<b>⚙️ Crawler</b><br/>generate_site.py<br/>crawl_entities.py<br/>6 Phasen, parallel, fortsetzbar"}}
+    CRAWL{{"<b>⚙️ Crawler</b><br/>crawl.py<br/>crawl_entities.py<br/>6 Phasen, parallel, fortsetzbar"}}
 
     STORE[("<b>💾 Datenablagen</b><br/>log/ · album_covers/<br/>album_texts/ · entities/")]
 
@@ -108,7 +108,7 @@ Discogs und Musikdateien zusammenträgt. Ein Album sieht so aus:
 
 ## 🔄 Ein Lauf in sechs Phasen
 
-`generate_site.py` arbeitet die Sammlung in festen Phasen ab, die neuesten Alben zuerst. Jede Phase zeigt einen
+`crawl.py` arbeitet die Sammlung in festen Phasen ab, die neuesten Alben zuerst. Jede Phase zeigt einen
 Fortschrittsbalken, lässt sich mit <kbd>s</kbd> überspringen oder mit <kbd>q</kbd> beenden und speichert
 zwischendurch, sodass der nächste Lauf genau dort weitermacht.
 
@@ -352,8 +352,8 @@ ANTHROPIC_API_KEY=...                            # nur für die KI-Texte
 
 | Befehl | Was passiert |
 |---|---|
-| `python generate_site.py` | kompletter Crawl: alle sechs Phasen |
-| `python generate_site.py --year 1979` | nur ein Jahr (`--decade 1980s`, `--specials-only`) |
+| `python crawl.py` | kompletter Crawl: alle sechs Phasen |
+| `python crawl.py --year 1979` | nur ein Jahr (`--decade 1980s`, `--specials-only`) |
 | `python crawl_entities.py --type city --step venues` | gezielt Künstler, Labels oder Themen nachholen |
 | `python crawl_entities.py --name "Germs" --force` | einen Eintrag komplett neu abfragen |
 | `python export_enriched_library.py` | die SQLite-Datenbank für die Quarkus-App (`--database-out` für ein anderes Ziel) |
@@ -374,7 +374,7 @@ Jede Aufgabe hat ihr eigenes Modul, und die Abhängigkeiten zeigen nur in eine R
 
 ```mermaid
 flowchart TB
-    CLI["🖥️ Skripte<br/>generate_site · crawl_entities · export_enriched_library · download_covers"]
+    CLI["🖥️ Skripte<br/>crawl · crawl_entities · export_enriched_library · download_covers"]
 
     subgraph PKG["musiccrawler/"]
         direction TB

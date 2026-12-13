@@ -1,5 +1,5 @@
 """
-End-to-End: generate_site.py mit festen Testdaten und simuliertem Netz.
+End-to-End: crawl.py mit festen Testdaten und simuliertem Netz.
 
 Die erwarteten Dateien in fixtures/expected/ wurden mit dem Code vor dem Umbau
 erzeugt. Solange dieser Test grün ist, schreibt der Crawler dieselben Logs wie vorher.

@@ -3,7 +3,7 @@
 crawl_entities.py - Sammelt Infos zu Künstlern (albumArtist), Labels (publisher),
 Genres, Styles, Ländern und Städten (genre, style, country, city).
 
-Dieselbe Phase läuft auch am Ende von generate_site.py. Dieses Skript ist für
+Dieselbe Phase läuft auch am Ende von crawl.py. Dieses Skript ist für
 gezielte Läufe: einzelne Namen, einzelne Quellen, alles neu abfragen, ...
 Während des Laufs: [s] oder [q] beendet die Phase, Strg+C ebenso. Alles bis dahin ist gespeichert.
 
